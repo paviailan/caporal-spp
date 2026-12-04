@@ -23,6 +23,28 @@ const base: InitialProgramInput = {
 };
 
 describe("generateInitialProgram", () => {
+  it("rebalances chapter sessions to avoid an unschedulable remainder below 20 minutes", () => {
+    const program = generateInitialProgram({
+      ...base,
+      examDate: "2026-12-20",
+      availability: [{ weekday: 1, minutes: 60 }, { weekday: 3, minutes: 60 }],
+      chapters: [{
+        id: "MATH-75",
+        track: "external-classic",
+        domain: "maths",
+        title: "Chapitre de 75 minutes",
+        estimatedMinutes: 75,
+        importance: 4
+      }]
+    });
+    const sessions = program.weeks.flatMap((week) => week.sessions)
+      .filter((session) => session.chapterId === "MATH-75" && session.type !== "review");
+    expect(program.unscheduledChapterIds).toEqual([]);
+    expect(sessions.reduce((sum, session) => sum + session.durationMinutes, 0)).toBe(75);
+    expect(sessions.every((session) => session.durationMinutes >= 20 && session.durationMinutes <= 60)).toBe(true);
+    expect(sessions.map((session) => session.durationMinutes)).toEqual([55, 20]);
+  });
+
   it("generates a deterministic multi-week programme within weekly availability", () => {
     const first = generateInitialProgram(base);
     expect(first).toEqual(generateInitialProgram(base));

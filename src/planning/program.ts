@@ -373,7 +373,11 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
 
     while (dayRemaining >= 20 && chapterIndex < orderedChapters.length) {
       const chapter = orderedChapters[chapterIndex];
-      const duration = Math.min(MAX_SESSION_MINUTES, dayRemaining, remainingChapterMinutes);
+      let duration = Math.min(MAX_SESSION_MINUTES, dayRemaining, remainingChapterMinutes);
+      const remainder = remainingChapterMinutes - duration;
+      // Never strand a sub-20-minute tail: rebalance this session so that the
+      // remaining part can be scheduled as a valid future session.
+      if (remainder > 0 && remainder < 20) duration -= 20 - remainder;
       if (duration < 20) break;
       const assessment = assessmentByChapter.get(chapter.id);
       const status = assessment?.status;

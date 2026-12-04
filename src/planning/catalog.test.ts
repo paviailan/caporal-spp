@@ -127,6 +127,7 @@ describe("pedagogical track catalogues", () => {
         .map((session) => session.chapterId));
       expect(program.track).toBe(track);
       expect(program.unscheduledChapterIds).toEqual([]);
+      expect(program.totalPlannedMinutes).toBeGreaterThan(0);
       expect(scheduledChapterIds.size).toBe(chapters.length);
       expect(program.weeks.every((week) => week.plannedMinutes <= week.availableMinutes)).toBe(true);
     }
