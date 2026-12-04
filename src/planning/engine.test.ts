@@ -36,8 +36,8 @@ describe("createWeeklyProposal", () => {
   it("is deterministic for identical input", () => {
     expect(createWeeklyProposal(input)).toEqual(createWeeklyProposal(input));
   });
-  it("rejects duplicate task identifiers", () => {
-    expect(() => createWeeklyProposal({ ...input, tasks: [...tasks, tasks[0]] })).toThrow(/unique/);
+  it("rejects duplicate task identifiers, including whitespace variants", () => {
+    expect(() => createWeeklyProposal({ ...input, tasks: [...tasks, { ...tasks[0], id: " done-1 " }] })).toThrow(/unique/);
   });
   it("rejects mixed exam tracks", () => {
     expect(() => createWeeklyProposal({ ...input, tasks: [{ ...tasks[0], track: "external-spv" }] })).toThrow(/mix exam tracks/);
@@ -45,6 +45,11 @@ describe("createWeeklyProposal", () => {
   it("rejects invalid availability and malformed dates", () => {
     expect(() => createWeeklyProposal({ ...input, availableMinutes: -1 })).toThrow(/availableMinutes/);
     expect(() => createWeeklyProposal({ ...input, weekStart: "next monday" })).toThrow(/YYYY-MM-DD/);
+    expect(() => createWeeklyProposal({ ...input, weekStart: "2026-02-30" })).toThrow(/real calendar date/);
+  });
+  it("requires a Monday week start and tasks within that ISO week", () => {
+    expect(() => createWeeklyProposal({ ...input, weekStart: "2026-12-01" })).toThrow(/Monday/);
+    expect(() => createWeeklyProposal({ ...input, tasks: [...tasks, { ...tasks[0], id: "outside", scheduledDate: "2026-12-07" }] })).toThrow(/outside the planning week/);
   });
 });
 
@@ -72,10 +77,18 @@ describe("applyProposalDecision", () => {
   });
   it("never deletes a completed task even if a proposal is malformed", () => {
     const malformed = { ...proposal, changes: proposal.changes.map((change) => change.taskId === "done-1" ? { ...change, type: "remove" as const } : change) };
-    const result = applyProposalDecision(tasks, 3, malformed, { type: "accept-all" });
-    expect(result.tasks.map((task) => task.id)).toContain("done-1");
+    expect(() => applyProposalDecision(tasks, 3, malformed, { type: "accept-all" })).toThrow(/completed task cannot be removed/);
   });
   it("rejects unknown selected change identifiers", () => {
     expect(() => applyProposalDecision(tasks, 3, proposal, { type: "accept-selected", changeIds: ["not-a-change"] })).toThrow(/Unknown proposal change IDs/);
+  });
+  it("rejects duplicate selections and duplicate proposal changes", () => {
+    expect(() => applyProposalDecision(tasks, 3, proposal, { type: "accept-selected", changeIds: ["low-1", "low-1"] })).toThrow(/must be unique/);
+    const malformed = { ...proposal, changes: [...proposal.changes, proposal.changes[0]] };
+    expect(() => applyProposalDecision(tasks, 3, malformed, { type: "accept-all" })).toThrow(/duplicate task changes/);
+  });
+  it("rejects proposal changes for tasks absent from the active plan", () => {
+    const malformed = { ...proposal, changes: [...proposal.changes, { ...proposal.changes[0], taskId: "ghost-task" }] };
+    expect(() => applyProposalDecision(tasks, 3, malformed, { type: "accept-all" })).toThrow(/unknown active task/);
   });
 });
