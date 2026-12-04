@@ -59,6 +59,25 @@ const SPV_PROGRAM_SOURCE: OfficialExamSource = {
   verifiedAt: "2026-12-04"
 };
 
+const ORAL_EXAM_SOURCE: OfficialExamSource = {
+  id: "decree-2020-1474-article-4",
+  title: "Décret n° 2020-1474 du 30 novembre 2020",
+  url: "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000042580186",
+  reference: "Article 4 — entretien individuel du concours externe de caporal",
+  publishedAt: "2020-12-01",
+  effectiveFrom: "2020-12-02",
+  verifiedAt: "2026-12-04"
+};
+
+export interface OfficialOralExamFormat {
+  track: ExamTrack;
+  durationMinutes: 15;
+  presentationMaxMinutes: 5;
+  source: OfficialExamSource;
+  purpose: string;
+  verifiedAt: string;
+}
+
 const COMMON_SCOPE_NOTE = "Référentiel réglementaire national vérifié le 04/12/2026. Avant chaque session, contrôler également l'arrêté d'ouverture et les consignes de l'autorité organisatrice : ils peuvent préciser les modalités pratiques. Cette politique ne couvre que les deux QCM écrits, pas les épreuves physiques ni l'entretien.";
 
 const OFFICIAL_MOCK_EXAM_POLICIES: Record<ExamTrack, OfficialMockExamPolicyRecord> = {
@@ -109,6 +128,24 @@ const OFFICIAL_MOCK_EXAM_POLICIES: Record<ExamTrack, OfficialMockExamPolicyRecor
     ]
   }
 };
+
+/**
+ * Official interview format for the external caporal competition, shared by both tracks.
+ * Practice themes remain pedagogical choices and are not presented as regulatory headings.
+ */
+export function getOfficialOralExamFormat(track: ExamTrack): OfficialOralExamFormat {
+  if (track !== "external-classic" && track !== "external-spv") {
+    throw new Error("No official oral exam format exists for this track");
+  }
+  return {
+    track,
+    durationMinutes: 15,
+    presentationMaxMinutes: 5,
+    source: { ...ORAL_EXAM_SOURCE },
+    purpose: "Apprécier la personnalité, la motivation, les capacités à exercer les emplois de caporal et les connaissances de l'environnement professionnel.",
+    verifiedAt: "2026-12-04"
+  };
+}
 
 /**
  * Returns a detached copy so callers cannot mutate the shared verified catalogue.

@@ -41,3 +41,9 @@ Les durées et intitulés sont reliés au décret n° 2020-1474, article 2, et l
 
 - À partir de quatre semaines, la répartition des phases garantit une phase de fondations, d'application, de consolidation puis de révision finale. Sur les périodes plus courtes, seules les phases compatibles avec la durée sont affichées.
 - Lorsqu'un bilan de maîtrise existe, le score de priorité calculé à partir des résultats, erreurs récurrentes et de l'importance du chapitre pilote l'ordre de programmation. Sans bilan, le moteur utilise l'importance éditoriale du catalogue.
+
+## Préparation orale (optionnelle)
+
+Le décret n° 2020-1474, article 4, fixe l'entretien du concours externe de caporal à 15 minutes, dont 5 minutes au plus de présentation. Le module conserve cette durée comme format officiel de l'épreuve, mais distingue clairement les séances d'entraînement : elles sont configurables (durée, cadence et thèmes) et ne prétendent pas reproduire à chaque fois la durée de l'entretien réel.
+
+Le générateur peut ajouter des séances de préparation orale en utilisant uniquement les disponibilités restantes, après les apprentissages et examens blancs, avant les rappels espacés. Les thèmes tournent dans l'ordre fourni par le catalogue pédagogique. Les semaines sans créneau suffisant sont signalées ; aucune séance n'est ajoutée en surcharge. La préparation orale reste désactivable en omettant sa politique dans l'entrée.

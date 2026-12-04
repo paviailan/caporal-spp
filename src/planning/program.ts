@@ -17,7 +17,7 @@ export interface WeeklyAvailability {
   minutes: number;
 }
 
-export type ProgramSessionType = "learning" | "practice" | "review" | "mock-exam";
+export type ProgramSessionType = "learning" | "practice" | "review" | "mock-exam" | "oral-practice";
 export type ProgramPhase = "foundations" | "application" | "consolidation" | "final-review";
 
 export interface ProgramSession {
@@ -30,6 +30,7 @@ export interface ProgramSession {
   type: ProgramSessionType;
   mockExamId?: string;
   examPartId?: string;
+  oralTopicId?: string;
   durationMinutes: number;
   priority: number;
 }
@@ -56,6 +57,7 @@ export interface InitialProgram {
   unscheduledChapterIds: string[];
   unscheduledReviewChapterIds: string[];
   unscheduledMockExamWeeks: number[];
+  unscheduledOralPracticeWeeks: number[];
 }
 
 export interface MockExamPart {
@@ -71,6 +73,19 @@ export interface MockExamPolicy {
   parts: MockExamPart[];
 }
 
+export interface OralPreparationTopic {
+  id: string;
+  title: string;
+}
+
+export interface OralPreparationPolicy {
+  track: ExamTrack;
+  firstWeekNumber: number;
+  cadenceWeeks: number;
+  durationMinutes: number;
+  topics: OralPreparationTopic[];
+}
+
 export interface InitialProgramInput {
   track: ExamTrack;
   startDate: string;
@@ -81,6 +96,7 @@ export interface InitialProgramInput {
   chapters: ProgramChapter[];
   assessments?: ChapterAssessment[];
   mockExamPolicy?: MockExamPolicy;
+  oralPreparationPolicy?: OralPreparationPolicy;
 }
 
 const DAY_MS = 86_400_000;
@@ -271,6 +287,36 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
     }
   }
 
+  if (input.oralPreparationPolicy) {
+    const policy = input.oralPreparationPolicy;
+    if (policy.track !== input.track) throw new Error("Oral preparation policy belongs to a different exam track");
+    if (!Number.isInteger(policy.firstWeekNumber) || policy.firstWeekNumber < 1) {
+      throw new Error("oralPreparationPolicy.firstWeekNumber must be a positive integer");
+    }
+    if (!Number.isInteger(policy.cadenceWeeks) || policy.cadenceWeeks < 1) {
+      throw new Error("oralPreparationPolicy.cadenceWeeks must be a positive integer");
+    }
+    if (!Number.isInteger(policy.durationMinutes) || policy.durationMinutes < 20 || policy.durationMinutes > 60) {
+      throw new Error("oralPreparationPolicy.durationMinutes must be between 20 and 60");
+    }
+    if (!Array.isArray(policy.topics) || policy.topics.length === 0) {
+      throw new Error("oralPreparationPolicy must contain at least one topic");
+    }
+    const topicIds = new Set<string>();
+    for (const topic of policy.topics) {
+      if (!topic || typeof topic !== "object" || typeof topic.id !== "string" || typeof topic.title !== "string") {
+        throw new Error("Each oral preparation topic must have a string ID and title");
+      }
+      if (!topic.id.trim() || topic.id !== topic.id.trim() || topicIds.has(topic.id)) {
+        throw new Error("Oral preparation topic IDs must be unique, non-empty and trimmed");
+      }
+      topicIds.add(topic.id);
+      if (!topic.title.trim() || topic.title !== topic.title.trim()) {
+        throw new Error(`Oral preparation topic ${topic.id} needs a trimmed title`);
+      }
+    }
+  }
+
   const weeks: ProgramWeek[] = [];
   let totalAvailableMinutes = 0;
   let totalPlannedMinutes = 0;
@@ -288,6 +334,7 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
   const unscheduledChapterIds: string[] = [];
   const unscheduledReviewChapterIds: string[] = [];
   const unscheduledMockExamWeeks: number[] = [];
+  const unscheduledOralPracticeWeeks: number[] = [];
   const completionDateByChapter = new Map<string, number>();
   const remainingMinutesByDate = new Map<string, number>();
   const warnings: string[] = [];
@@ -418,6 +465,47 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
     }
   }
 
+  // Optional oral preparation uses remaining capacity after learning and mock exams,
+  // but before spaced reviews. It never exceeds declared availability.
+  if (input.oralPreparationPolicy) {
+    const policy = input.oralPreparationPolicy;
+    if (policy.firstWeekNumber > weeks.length) {
+      throw new Error("oralPreparationPolicy.firstWeekNumber exceeds the programme length");
+    }
+    let topicIndex = 0;
+    for (let weekNumber = policy.firstWeekNumber; weekNumber <= weeks.length; weekNumber += policy.cadenceWeeks) {
+      const targetWeek = weeks[weekNumber - 1];
+      if (!targetWeek) continue;
+      let scheduled = false;
+      for (let day = parseDate(targetWeek.startDate, "oral practice week start");
+        day <= parseDate(targetWeek.endDate, "oral practice week end"); day += DAY_MS) {
+        const date = dateString(day);
+        const remaining = remainingMinutesByDate.get(date) ?? 0;
+        if (remaining < policy.durationMinutes) continue;
+        if (targetWeek.plannedMinutes + policy.durationMinutes > targetWeek.availableMinutes) continue;
+        const topic = policy.topics[topicIndex % policy.topics.length];
+        targetWeek.sessions.push({
+          id: `oral-${input.planVersion}-w${weekNumber}-${topic.id}`,
+          track: input.track,
+          date,
+          weekNumber,
+          title: `Préparation orale · ${topic.title}`,
+          type: "oral-practice",
+          oralTopicId: topic.id,
+          durationMinutes: policy.durationMinutes,
+          priority: 90
+        });
+        targetWeek.plannedMinutes += policy.durationMinutes;
+        totalPlannedMinutes += policy.durationMinutes;
+        remainingMinutesByDate.set(date, remaining - policy.durationMinutes);
+        topicIndex += 1;
+        scheduled = true;
+        break;
+      }
+      if (!scheduled) unscheduledOralPracticeWeeks.push(weekNumber);
+    }
+  }
+
   // Schedule spaced retrieval only after the chapter's first learning pass is complete.
   // Remaining capacity is reused; no extra workload is placed on unavailable days.
   const reviewCandidates = orderedChapters
@@ -478,6 +566,9 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
   if (unscheduledMockExamWeeks.length > 0) {
     warnings.push(`Aucun créneau continu suffisant pour ${unscheduledMockExamWeeks.length} examen(s) blanc(s) prévu(s).`);
   }
+  if (unscheduledOralPracticeWeeks.length > 0) {
+    warnings.push(`Aucune séance de préparation orale n'a pu être placée pour ${unscheduledOralPracticeWeeks.length} semaine(s).`);
+  }
   if (uniqueUnscheduledReviewChapterIds.length > 0) {
     warnings.push(`${uniqueUnscheduledReviewChapterIds.length} chapitre(s) ont au moins une révision espacée impossible à placer avant le concours.`);
   }
@@ -500,6 +591,7 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
     warnings,
     unscheduledChapterIds,
     unscheduledReviewChapterIds: uniqueUnscheduledReviewChapterIds,
-    unscheduledMockExamWeeks
+    unscheduledMockExamWeeks,
+    unscheduledOralPracticeWeeks
   };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createOfficialMockExamPolicy, getOfficialMockExamPolicyRecord } from "./official-exam-policy";
+import { createOfficialMockExamPolicy, getOfficialMockExamPolicyRecord, getOfficialOralExamFormat } from "./official-exam-policy";
 import { generateInitialProgram } from "./program";
 
 describe("official mock exam policies", () => {
@@ -70,6 +70,16 @@ describe("official mock exam policies", () => {
     const second = getOfficialMockExamPolicyRecord("external-classic");
     expect(second.parts[0].title).toBe("QCM à partir d'un texte ou dossier documentaire");
     expect(second.sources[0].url).toContain("legifrance.gouv.fr");
+  });
+
+  it("exposes the official oral duration and presentation limit for both tracks", () => {
+    for (const track of ["external-classic", "external-spv"] as const) {
+      const format = getOfficialOralExamFormat(track);
+      expect(format.durationMinutes).toBe(15);
+      expect(format.presentationMaxMinutes).toBe(5);
+      expect(format.source.reference).toContain("Article 4");
+      expect(format.purpose).toContain("motivation");
+    }
   });
 
   it("rejects invalid scheduling settings", () => {

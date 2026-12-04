@@ -181,6 +181,72 @@ describe("generateInitialProgram", () => {
     })).toThrow(/unsupported mastery status/);
   });
 
+  it("schedules optional oral practice at the requested cadence and rotates topics", () => {
+    const program = generateInitialProgram({
+      ...base,
+      examDate: "2027-01-03",
+      availability: [{ weekday: 1, minutes: 180 }],
+      chapters: [{ ...chapters[0], estimatedMinutes: 20 }],
+      oralPreparationPolicy: {
+        track: "external-classic",
+        firstWeekNumber: 1,
+        cadenceWeeks: 2,
+        durationMinutes: 30,
+        topics: [
+          { id: "motivation", title: "Motivation" },
+          { id: "environment", title: "Environnement professionnel" }
+        ]
+      }
+    });
+    const oral = program.weeks.flatMap((week) => week.sessions)
+      .filter((session) => session.type === "oral-practice");
+    expect(oral).toHaveLength(2);
+    expect(oral.map((session) => session.weekNumber)).toEqual([1, 3]);
+    expect(oral.map((session) => session.oralTopicId)).toEqual(["motivation", "environment"]);
+    expect(oral.every((session) => session.durationMinutes === 30)).toBe(true);
+    for (const week of program.weeks) {
+      expect(week.plannedMinutes).toBeLessThanOrEqual(week.availableMinutes);
+    }
+  });
+
+  it("reports oral practice weeks when remaining availability is insufficient", () => {
+    const program = generateInitialProgram({
+      ...base,
+      examDate: "2026-12-13",
+      availability: [{ weekday: 1, minutes: 30 }],
+      chapters: [{ ...chapters[0], estimatedMinutes: 20 }],
+      oralPreparationPolicy: {
+        track: "external-classic",
+        firstWeekNumber: 1,
+        cadenceWeeks: 1,
+        durationMinutes: 30,
+        topics: [{ id: "motivation", title: "Motivation" }]
+      }
+    });
+    expect(program.unscheduledOralPracticeWeeks).toEqual([1]);
+    expect(program.warnings.some((warning) => warning.includes("préparation orale"))).toBe(true);
+  });
+
+  it("rejects cross-track and malformed oral preparation policies", () => {
+    const policy = {
+      track: "external-spv" as const,
+      firstWeekNumber: 1,
+      cadenceWeeks: 1,
+      durationMinutes: 30,
+      topics: [{ id: "motivation", title: "Motivation" }]
+    };
+    expect(() => generateInitialProgram({ ...base, oralPreparationPolicy: policy }))
+      .toThrow(/different exam track/);
+    expect(() => generateInitialProgram({
+      ...base,
+      oralPreparationPolicy: { ...policy, track: "external-classic", topics: [null] }
+    } as unknown as InitialProgramInput)).toThrow(/string ID and title/);
+    expect(() => generateInitialProgram({
+      ...base,
+      oralPreparationPolicy: { ...policy, track: "external-classic", durationMinutes: 10 }
+    })).toThrow(/between 20 and 60/);
+  });
+
   it("does not mutate the source chapter catalogue", () => {
     const before = structuredClone(chapters);
     generateInitialProgram(base);
