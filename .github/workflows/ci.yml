@@ -17,13 +17,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: npm install
-      - name: Export generated lockfile (temporary)
-        run: |
-          echo LOCKFILE_BEGIN
-          base64 -w0 package-lock.json
-          echo
-          echo LOCKFILE_END
+        run: npm ci
       - name: Dependency audit report
         run: |
           npm audit --json > /tmp/npm-audit.json || true
