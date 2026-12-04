@@ -83,18 +83,18 @@ describe("assessChapterMastery", () => {
     evidence.attempts.push({ ...evidence.attempts[0] });
     expect(() => assessChapterMastery(evidence, "2026-11-25")).toThrow(/attempt IDs/);
     expect(() => assessChapterMastery({
-      chapterId: "MATH-04", importance: 3,
+      track: "external-classic", chapterId: "MATH-04", importance: 3,
       attempts: [attempt("future", "s1", "2026-11-26", true, 1)]
     }, "2026-11-25")).toThrow(/future/);
   });
 
   it("rejects impossible dates and invalid difficulty", () => {
     expect(() => assessChapterMastery({
-      chapterId: "MATH-04", importance: 3,
+      track: "external-classic", chapterId: "MATH-04", importance: 3,
       attempts: [attempt("a1", "s1", "2026-02-30", true, 1)]
     }, "2026-11-25")).toThrow(/real calendar date/);
     expect(() => assessChapterMastery({
-      chapterId: "MATH-04", importance: 3,
+      track: "external-classic", chapterId: "MATH-04", importance: 3,
       attempts: [{ ...attempt("a1", "s1", "2026-11-20", true, 1), difficulty: 5 as 1 }]
     }, "2026-11-25")).toThrow(/difficulty/);
   });
