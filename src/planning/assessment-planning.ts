@@ -46,6 +46,7 @@ export function createChapterReviewTask(
   return {
     id: options.id,
     track: assessment.track,
+    chapterId: assessment.chapterId,
     title: options.title.trim(),
     scheduledDate: options.scheduledDate,
     durationMinutes: options.durationMinutes,
