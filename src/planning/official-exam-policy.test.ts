@@ -38,7 +38,7 @@ describe("official mock exam policies", () => {
   it("feeds the verified policy into the real programme generator", () => {
     const { policy } = createOfficialMockExamPolicy("external-classic", {
       firstWeekNumber: 1,
-      cadenceWeeks: 1
+      cadenceWeeks: 99
     });
     const program = generateInitialProgram({
       track: "external-classic",
