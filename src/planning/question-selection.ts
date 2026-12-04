@@ -103,6 +103,14 @@ export function selectPracticeQuestions(
 ): QuestionSelectionResult {
   assertRequest(request);
   if (!Array.isArray(bank)) throw new Error("Question bank must be an array");
+  const bankIds = new Set<string>();
+  for (const question of bank) {
+    if (!question || typeof question.id !== "string" || !question.id.trim()) {
+      throw new Error("Every bank question must have a non-empty ID");
+    }
+    if (bankIds.has(question.id)) throw new Error(`Duplicate bank question ID: ${question.id}`);
+    bankIds.add(question.id);
+  }
 
   const excluded = new Set(request.excludedQuestionIds ?? []);
   const catalog = getTrackPedagogicalCatalog(request.track);
@@ -140,14 +148,14 @@ export function selectPracticeQuestions(
       const difficultyTarget = targetDifficulty[selected.length % targetDifficulty.length];
       const difficultyFit = 4 - Math.abs(candidate.version.difficulty - difficultyTarget);
       const tieBreak = hash(`${request.seed}:${candidate.question.id}`) / 0xffffffff;
-      const score = chapterPriority * 10 - chapterLoad * 18 + difficultyFit * 2 + tieBreak;
+      const score = chapterPriority * 10 - chapterLoad * 250 + difficultyFit * 2 + tieBreak;
       if (bestIndex < 0) return index;
       const best = candidates[bestIndex];
       const bestAssessment = assessmentByChapter.get(best.question.chapterId);
       const bestLoad = selectedPerChapter.get(best.question.chapterId) ?? 0;
       const bestFit = 4 - Math.abs(best.version.difficulty - difficultyTarget);
       const bestTie = hash(`${request.seed}:${best.question.id}`) / 0xffffffff;
-      const bestScore = (bestAssessment?.priorityScore ?? 0) * 10 - bestLoad * 18 + bestFit * 2 + bestTie;
+      const bestScore = (bestAssessment?.priorityScore ?? 0) * 10 - bestLoad * 250 + bestFit * 2 + bestTie;
       return score > bestScore ? index : bestIndex;
     }, -1);
     if (nextIndex < 0) break;

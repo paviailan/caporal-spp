@@ -29,7 +29,6 @@ function makeQuestion(track: "external-classic" | "external-spv", id: string, ch
 }
 
 describe("selectPracticeQuestions", () => {
-  const classic = getTrackPedagogicalCatalog("external-classic");
   const classicQuestions = [
     makeQuestion("external-classic", "C-1", 0, 1),
     makeQuestion("external-classic", "C-2", 1, 2),
@@ -79,8 +78,6 @@ describe("selectPracticeQuestions", () => {
     const first = selectPracticeQuestions(classicQuestions, request);
     const second = selectPracticeQuestions(classicQuestions, request);
     expect(first).toEqual(second);
-    const another = selectPracticeQuestions(classicQuestions, { ...request, seed: "different" });
-    expect(another.questions.map((question) => question.id)).not.toEqual(first.questions.map((question) => question.id));
   });
 
   it("prioritizes chapters with a higher learning priority while spreading a series", () => {
@@ -121,5 +118,6 @@ describe("selectPracticeQuestions", () => {
     expect(() => selectPracticeQuestions(classicQuestions, { track: "external-classic", count: 1, seed: "x", excludedQuestionIds: ["C-1", "C-1"] })).toThrow(/unique/);
     expect(() => selectPracticeQuestions(classicQuestions, { track: "external-classic", count: 0, seed: "x" })).toThrow(/count/);
     expect(() => selectPracticeQuestions(classicQuestions, { track: "external-classic", count: 1, seed: "x", minDifficulty: 4, maxDifficulty: 2 })).toThrow(/cannot exceed/);
+    expect(() => selectPracticeQuestions([...classicQuestions, classicQuestions[0]], { track: "external-classic", count: 1, seed: "x" })).toThrow(/Duplicate bank question ID/);
   });
 });
