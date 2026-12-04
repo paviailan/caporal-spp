@@ -147,4 +147,11 @@ describe("assessChapterMastery", () => {
     }, "2026-11-25")).toThrow(/track must be/);
   });
 
+  it("rejects an attempt imported from the other exam track", () => {
+    const evidence = goodEvidence();
+    evidence.attempts[0] = { ...evidence.attempts[0], track: "external-spv" };
+    expect(() => assessChapterMastery(evidence, "2026-11-25"))
+      .toThrow(/belongs to a different exam track/);
+  });
+
 });
