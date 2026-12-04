@@ -18,6 +18,7 @@ export interface WeeklyAvailability {
 }
 
 export type ProgramSessionType = "learning" | "practice" | "review";
+export type ProgramPhase = "foundations" | "application" | "consolidation" | "final-review";
 
 export interface ProgramSession {
   id: string;
@@ -33,6 +34,7 @@ export interface ProgramSession {
 
 export interface ProgramWeek {
   weekNumber: number;
+  phase: ProgramPhase;
   startDate: string;
   endDate: string;
   plannedMinutes: number;
@@ -225,6 +227,7 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
       const weekEnd = Math.min(monday + 6 * DAY_MS, exam);
       week = {
         weekNumber: currentWeekNumber,
+        phase: "foundations",
         startDate: dateString(Math.max(start, monday)),
         endDate: dateString(weekEnd),
         plannedMinutes: 0,
@@ -282,6 +285,17 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
       }
     }
     remainingMinutesByDate.set(dateString(day), dayRemaining);
+  }
+
+  // Assign broad pedagogical phases from the programme's total duration.
+  // Phase labels guide the candidate; they do not imply content that is not yet scheduled.
+  for (let index = 0; index < weeks.length; index += 1) {
+    const totalWeeks = weeks.length;
+    const midpointRatio = (index + 0.5) / totalWeeks;
+    weeks[index].phase = totalWeeks === 1 || index === totalWeeks - 1
+      ? (totalWeeks === 1 ? "foundations" : "final-review")
+      : midpointRatio >= 0.75 ? "consolidation"
+        : midpointRatio >= 0.45 ? "application" : "foundations";
   }
 
   // Schedule spaced retrieval only after the chapter's first learning pass is complete.

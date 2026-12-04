@@ -104,6 +104,31 @@ describe("generateInitialProgram", () => {
     expect(chapters).toEqual(before);
   });
 
+  it("assigns coherent phases on short and long preparation horizons", () => {
+    const horizons = [
+      { examDate: "2026-12-13", expectedWeeks: 1 },
+      { examDate: "2026-12-20", expectedWeeks: 2 },
+      { examDate: "2027-03-07", expectedWeeks: 13 },
+      { examDate: "2027-06-07", expectedWeeks: 27 },
+      { examDate: "2027-12-06", expectedWeeks: 53 }
+    ];
+    for (const horizon of horizons) {
+      const program = generateInitialProgram({
+        ...base,
+        examDate: horizon.examDate,
+        chapters: [{ ...chapters[0], estimatedMinutes: 20 }]
+      });
+      expect(program.weeks).toHaveLength(horizon.expectedWeeks);
+      expect(program.weeks[0].phase).toBe("foundations");
+      if (horizon.expectedWeeks > 1) {
+        expect(program.weeks.at(-1)?.phase).toBe("final-review");
+      }
+      const phaseOrder = ["foundations", "application", "consolidation", "final-review"];
+      const indices = program.weeks.map((week) => phaseOrder.indexOf(week.phase));
+      expect(indices).toEqual([...indices].sort((a, b) => a - b));
+    }
+  });
+
   it("schedules spaced reviews after first learning, using only remaining availability", () => {
     const program = generateInitialProgram({
       ...base,

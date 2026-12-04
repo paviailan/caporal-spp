@@ -114,3 +114,8 @@ Chaque question et cours possède un identifiant stable, une voie, un domaine, u
 ## 11. Génération initiale multi-semaines
 
 Le générateur V1 construit un programme candidat déterministe à partir du parcours, de la période de préparation, du catalogue pédagogique, des prérequis et des disponibilités hebdomadaires. Il respecte les jours disponibles et les plafonds de charge, signale les chapitres impossibles à planifier avant l'échéance et n'active jamais le programme sans validation explicite. La première tranche ne couvre pas encore les examens blancs, les oraux, le sport ni la répétition espacée complète.
+
+
+## 12. Phases indicatives du programme initial
+
+Le programme présente une progression hebdomadaire en quatre phases : fondations, application, consolidation et révision finale. Ces phases sont des repères de lecture, pas des contenus réglementaires ni la preuve qu'un examen blanc est déjà programmé. Leur répartition reste une heuristique ajustable.

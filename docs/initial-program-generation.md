@@ -4,6 +4,10 @@
 
 Le générateur initial reçoit un parcours, une date de début, une date de concours, un catalogue de chapitres validé, des disponibilités hebdomadaires et, si disponibles, les évaluations de maîtrise par chapitre. Il produit un programme candidat déterministe découpé par semaines et séances.
 
+### Phases pédagogiques
+
+Chaque semaine reçoit une phase indicative : fondations, application, consolidation ou révision finale. La première et la dernière phase sont garanties dès que la préparation couvre au moins deux semaines ; une préparation d’une seule semaine reste en fondations. Les seuils de répartition sont des heuristiques initiales, pas des prescriptions officielles. Ces libellés n’affirment pas qu’un examen blanc est déjà planifié.
+
 ### Règles
 
 - Un seul parcours par génération : tout chapitre ou bilan provenant de l'autre parcours provoque une erreur.
@@ -20,4 +24,4 @@ Le générateur initial reçoit un parcours, une date de début, une date de con
 
 ### Limites connues de cette première version
 
-Le générateur répartit les temps pédagogiques estimés du catalogue et ajoute une première répétition espacée après l'acquisition complète d'un chapitre. Il ne planifie pas encore les examens blancs, la préparation orale ou le module physique. Il n'est pas encore connecté à la persistance, au diagnostic de l'interface ni au moteur hebdomadaire. Les durées et priorités du catalogue devront être calibrées par l'équipe pédagogique.
+Le générateur répartit les temps pédagogiques estimés du catalogue, attribue une phase indicative à chaque semaine et ajoute une première répétition espacée après l'acquisition complète d'un chapitre. Il ne planifie pas encore les examens blancs, la préparation orale ou le module physique. Il n'est pas encore connecté à la persistance, au diagnostic de l'interface ni au moteur hebdomadaire. Les durées et priorités du catalogue devront être calibrées par l'équipe pédagogique.
