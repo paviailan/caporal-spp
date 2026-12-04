@@ -29,7 +29,7 @@ function assertTask(
 ): void {
   const normalizedId = task.id.trim();
   if (!normalizedId || task.id !== normalizedId) {
-    throw new Error(`${context} task IDs must be trimmed and non-empty`);
+    throw new Error(`${context} task IDs must be unique and non-empty`);
   }
   if (task.track !== track) throw new Error(`${context} cannot mix exam tracks`);
   if (!["planned", "completed", "missed", "partial"].includes(task.status)) {
