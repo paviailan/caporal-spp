@@ -5,19 +5,19 @@ import { recordPracticeAnswer, summarizePracticeAttempts, type PracticeAttempt, 
 
 const questions: PublishedPracticeQuestion[] = [
   {
-    id: "DEMO-MATH-101", version: 1, track: "external-classic", status: "published",
+    id: "DEMO-MATH-101", version: 1, track: "external-classic", chapterId: "MATH-01", difficulty: 1, status: "published",
     options: [{ id: "A", text: "24" }, { id: "B", text: "25" }, { id: "C", text: "26" }, { id: "D", text: "27" }],
     correctOptionId: "B",
     explanation: "18 + 7 = 25. On peut décomposer 18 en 10 + 8, puis calculer 10 + (8 + 7) = 25."
   },
   {
-    id: "DEMO-MATH-102", version: 1, track: "external-classic", status: "published",
+    id: "DEMO-MATH-102", version: 1, track: "external-classic", chapterId: "MATH-01", difficulty: 2, status: "published",
     options: [{ id: "A", text: "35" }, { id: "B", text: "36" }, { id: "C", text: "42" }, { id: "D", text: "48" }],
     correctOptionId: "C",
     explanation: "6 × 7 = 42. On peut retrouver ce résultat avec les tables de multiplication ou en additionnant sept fois six."
   },
   {
-    id: "DEMO-MATH-103", version: 1, track: "external-classic", status: "published",
+    id: "DEMO-MATH-103", version: 1, track: "external-classic", chapterId: "MATH-01", difficulty: 2, status: "published",
     options: [{ id: "A", text: "260" }, { id: "B", text: "265" }, { id: "C", text: "270" }, { id: "D", text: "280" }],
     correctOptionId: "C",
     explanation: "Le double de 135 est 135 + 135, soit 270. On peut aussi calculer 100 × 2 + 30 × 2 + 5 × 2."
@@ -50,7 +50,7 @@ export function QuestionPracticeDemo() {
 
   function validateAnswer() {
     if (!question || !selected || currentAttempt) return;
-    const attempt = recordPracticeAnswer(question, selected, new Date().toISOString(), `DEMO-ATTEMPT-${attempts.length + 1}`);
+    const attempt = recordPracticeAnswer(question, selected, new Date().toISOString(), `DEMO-ATTEMPT-${attempts.length + 1}`, "DEMO-SESSION-01");
     setCurrentAttempt(attempt);
     setAttempts((previous) => [...previous, attempt]);
   }
