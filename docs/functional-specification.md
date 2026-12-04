@@ -45,7 +45,7 @@ Le concours interne et l'examen professionnel constituent des voies distinctes e
 ### 4.1 Autonomie équilibrée
 Le coach est proactif sans devenir interventionniste. Il détecte difficultés, retards, baisses de régularité et changements de disponibilité. Il propose des ajustements pertinents, sans modifier silencieusement le planning actif.
 
-Selon les priorités, il peut proposer de conserver, déplacer, raccourcir, supprimer ou fusionner une tâche, ajouter un renforcement, différer un nouveau chapitre ou préserver une simulation importante. Il ne doit pas réduire systématiquement la durée de toutes les séances.
+Selon les priorités, il peut proposer de conserver, déplacer, raccourcir, supprimer ou fusionner une tâche, ajouter un renforcement, différer un nouveau chapitre ou préserver une simulation importante. Une séance ajoutée reste une proposition : elle n'entre dans le planning actif qu'après validation explicite. Les ajouts sont arbitrés avec les tâches existantes selon la priorité et la capacité disponible ; si une séance doit être retirée pour libérer du temps, le candidat doit pouvoir valider les deux changements ensemble. Il ne doit pas réduire systématiquement la durée de toutes les séances.
 
 ### 4.2 Réévaluation hebdomadaire
 Une revue globale est effectuée chaque semaine à partir :
@@ -80,7 +80,9 @@ Les explications sont générées à partir des décisions réelles du moteur, e
 ## 6. Règles d'intégrité
 - Une tâche terminée est immuable.
 - Une proposition refusée ne change pas le planning actif.
-- Une acceptation partielle n'applique que les changements sélectionnés.
+- Une acceptation partielle n'applique que les changements sélectionnés ; elle est refusée si la combinaison choisie crée un dépassement de disponibilité.
+- Une nouvelle tâche proposée n'est jamais ajoutée au planning actif avant validation explicite.
+- Une tâche ajoutée doit respecter le parcours, la semaine, l'unicité des identifiants et la capacité disponible.
 - Une modification isolée ne doit pas altérer les tâches sans rapport.
 - Les tâches manquées ne sont pas empilées automatiquement.
 - Les disponibilités sont respectées ou font l'objet d'une alerte explicite.
