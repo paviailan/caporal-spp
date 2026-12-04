@@ -39,7 +39,7 @@ function assertValidInput(input: PlanningInput): void {
   if (!Array.isArray(input.tasks)) throw new Error("tasks must be an array");
   for (const task of input.tasks) {
     const normalizedId = task.id.trim();
-    if (!normalizedId || ids.has(normalizedId)) {
+    if (!normalizedId || task.id !== normalizedId || ids.has(normalizedId)) {
       throw new Error("Task IDs must be unique and non-empty");
     }
     ids.add(normalizedId);
@@ -152,13 +152,14 @@ export function applyProposalDecision(
   const activeById = new Map<string, PlanningTask>();
   for (const task of activeTasks) {
     const id = task.id.trim();
-    if (!id || activeById.has(id)) throw new Error("Active task IDs must be unique and non-empty");
+    if (!id || task.id !== id || activeById.has(id)) throw new Error("Active task IDs must be trimmed, unique and non-empty");
     if (task.track !== proposal.track) throw new Error("Active tasks and proposal must use the same exam track");
     activeById.set(id, task);
   }
 
   const proposalIds = new Set<string>();
   for (const change of proposal.changes) {
+    if (!change.taskId.trim() || change.taskId !== change.taskId.trim()) throw new Error("Proposal task IDs must be trimmed and non-empty");
     if (proposalIds.has(change.taskId)) throw new Error("Proposal contains duplicate task changes");
     proposalIds.add(change.taskId);
     const task = activeById.get(change.taskId);
