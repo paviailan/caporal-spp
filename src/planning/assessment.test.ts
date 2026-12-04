@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assessChapterMastery } from "./assessment";
+import { createChapterReviewTask } from "./assessment-planning";
 import type { ChapterAssessmentEvidence, LearningAttempt } from "./assessment";
 
 function attempt(
@@ -153,5 +154,46 @@ describe("assessChapterMastery", () => {
     expect(() => assessChapterMastery(evidence, "2026-11-25"))
       .toThrow(/belongs to a different exam track/);
   });
+
+
+describe("createChapterReviewTask", () => {
+  const options = {
+    id: "review-MATH-04", title: "Révision des fractions",
+    scheduledDate: "2026-12-21", durationMinutes: 25
+  };
+
+  it("creates a due review task using the assessment track and priority", () => {
+    const assessment = assessChapterMastery(goodEvidence(), "2026-12-20");
+    const task = createChapterReviewTask(assessment, options);
+    expect(task).toMatchObject({
+      id: options.id, track: "external-classic", title: options.title,
+      scheduledDate: options.scheduledDate, durationMinutes: 25,
+      priority: assessment.priorityScore, required: false, status: "planned"
+    });
+  });
+
+  it("does not create a task before the review is due", () => {
+    const assessment = assessChapterMastery(goodEvidence(), "2026-11-25");
+    expect(createChapterReviewTask(assessment, options)).toBeNull();
+  });
+
+  it("preserves the SPV track and caps planner priority at 100", () => {
+    const evidence = goodEvidence();
+    const assessment = assessChapterMastery({
+      ...evidence, track: "external-spv", chapterId: "SPV-INC",
+      attempts: evidence.attempts.map((item) => ({ ...item, track: "external-spv" }))
+    }, "2026-12-20");
+    const task = createChapterReviewTask({ ...assessment, priorityScore: 150 }, options);
+    expect(task?.track).toBe("external-spv");
+    expect(task?.priority).toBe(100);
+  });
+
+  it("rejects malformed task details", () => {
+    const assessment = assessChapterMastery(goodEvidence(), "2026-12-20");
+    expect(() => createChapterReviewTask(assessment, { ...options, id: " bad " })).toThrow(/id/);
+    expect(() => createChapterReviewTask(assessment, { ...options, scheduledDate: "2026-02-30" })).toThrow(/scheduledDate/);
+    expect(() => createChapterReviewTask(assessment, { ...options, durationMinutes: 0 })).toThrow(/durationMinutes/);
+  });
+});
 
 });
