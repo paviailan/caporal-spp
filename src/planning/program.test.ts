@@ -134,6 +134,34 @@ describe("generateInitialProgram", () => {
     })).toThrow(/between 20 and 600/);
   });
 
+  it("assigns all four pedagogical phases on a four-week programme", () => {
+    const program = generateInitialProgram({
+      ...base,
+      examDate: "2027-01-03",
+      chapters: [{ ...chapters[0], estimatedMinutes: 20 }]
+    });
+    expect(program.weeks.map((week) => week.phase)).toEqual([
+      "foundations", "application", "consolidation", "final-review"
+    ]);
+  });
+
+  it("rejects malformed availability and assessment data before scheduling", () => {
+    expect(() => generateInitialProgram({
+      ...base,
+      availability: [null]
+    } as unknown as InitialProgramInput)).toThrow(/availability slot must be an object/);
+
+    expect(() => generateInitialProgram({
+      ...base,
+      assessments: [{
+        track: "external-classic",
+        chapterId: "MATH-01",
+        status: "unknown",
+        priorityScore: 10
+      } as unknown as ChapterAssessment]
+    })).toThrow(/unsupported mastery status/);
+  });
+
   it("does not mutate the source chapter catalogue", () => {
     const before = structuredClone(chapters);
     generateInitialProgram(base);
@@ -225,6 +253,7 @@ describe("generateInitialProgram", () => {
     const horizons = [
       { examDate: "2026-12-13", expectedWeeks: 1 },
       { examDate: "2026-12-20", expectedWeeks: 2 },
+      { examDate: "2027-01-03", expectedWeeks: 4 },
       { examDate: "2027-03-07", expectedWeeks: 13 },
       { examDate: "2027-06-07", expectedWeeks: 27 },
       { examDate: "2027-12-06", expectedWeeks: 53 }

@@ -38,3 +38,5 @@ Le module `official-exam-policy.ts` conserve une politique versionnée et sourc�
 - voie externe réservée aux SPV : QCM à partir d'un texte ou dossier documentaire, puis QCM sur les activités et compétences de l'équipier SPV.
 
 Les durées et intitulés sont reliés au décret n° 2020-1474, article 2, et les programmes de la seconde épreuve à l'arrêté du 30 novembre 2020, articles 1 et 2. Les références, dates de publication, dates d'effet, URLs et date de vérification sont conservées dans le code. L'arrêté d'ouverture et les consignes propres à chaque session doivent toutefois être contrôlés avant utilisation réelle : le référentiel national ne remplace pas les précisions de l'autorité organisatrice.
+
+- À partir de quatre semaines, la répartition des phases garantit une phase de fondations, d'application, de consolidation puis de révision finale. Sur les périodes plus courtes, seules les phases compatibles avec la durée sont affichées.

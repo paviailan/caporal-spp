@@ -157,6 +157,7 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
   }
   const availabilityByDay = new Map<number, number>();
   for (const slot of input.availability) {
+    if (!slot || typeof slot !== "object") throw new Error("Each availability slot must be an object");
     if (!Number.isInteger(slot.weekday) || slot.weekday < 0 || slot.weekday > 6) {
       throw new Error("availability weekday must be between 0 and 6");
     }
@@ -206,6 +207,9 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
     }
   }
 
+  if (input.assessments !== undefined && !Array.isArray(input.assessments)) {
+    throw new Error("assessments must be an array when provided");
+  }
   const assessmentByChapter = new Map<string, ChapterAssessment>();
   for (const assessment of input.assessments ?? []) {
     if (!assessment || typeof assessment !== "object"
@@ -214,6 +218,12 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
       throw new Error("Each assessment must have a supported track and chapter ID");
     }
     if (assessment.track !== input.track) throw new Error("Cannot mix assessments from different exam tracks");
+    if (!["not-evaluated", "to-discover", "in-progress", "fragile", "mastered", "to-review"].includes(assessment.status)) {
+      throw new Error(`Assessment for chapter ${assessment.chapterId} has an unsupported mastery status`);
+    }
+    if (typeof assessment.priorityScore !== "number" || !Number.isFinite(assessment.priorityScore)) {
+      throw new Error(`Assessment for chapter ${assessment.chapterId} needs a finite priority score`);
+    }
     if (!assessment.chapterId.trim() || assessment.chapterId !== assessment.chapterId.trim()) {
       throw new Error("Assessment chapter IDs must be non-empty and trimmed");
     }
@@ -362,10 +372,13 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
   for (let index = 0; index < weeks.length; index += 1) {
     const totalWeeks = weeks.length;
     const midpointRatio = (index + 0.5) / totalWeeks;
-    weeks[index].phase = totalWeeks === 1 || index === totalWeeks - 1
-      ? (totalWeeks === 1 ? "foundations" : "final-review")
-      : midpointRatio >= 0.75 ? "consolidation"
-        : midpointRatio >= 0.45 ? "application" : "foundations";
+    weeks[index].phase = totalWeeks === 1
+      ? "foundations"
+      : index === totalWeeks - 1
+        ? "final-review"
+        : totalWeeks >= 4 && index === totalWeeks - 2
+          ? "consolidation"
+          : midpointRatio >= 0.4 ? "application" : "foundations";
   }
 
   // Schedule full-length mock exams before optional spaced reviews so reviews cannot
