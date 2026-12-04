@@ -3,7 +3,8 @@ import type {PracticeAttempt} from "./practice-session";import type {ExamTrack} 
 export interface ChapterImportance{chapterId:string;importance:1|2|3|4|5}
 export interface PracticeSessionSummary{sessionId:string;date:string;total:number;correct:number;accuracyPercent:number}
 export type ProgressTrend="improving"|"stable"|"declining"|"insufficient-data";
-export interface PracticeHistoryEntry extends LearningAttempt{questionVersion:number;selectedOptionId:string}\nexport interface LearningProgress{track:ExamTrack;totalAttempts:number;correctAttempts:number;accuracyPercent:number;chapterAssessments:ChapterAssessment[];sessions:PracticeSessionSummary[];trend:ProgressTrend;errorCounts:Record<LearningErrorCategory,number>;history:PracticeHistoryEntry[]}
+export interface PracticeHistoryEntry extends LearningAttempt{questionVersion:number;selectedOptionId:string}
+export interface LearningProgress{track:ExamTrack;totalAttempts:number;correctAttempts:number;accuracyPercent:number;chapterAssessments:ChapterAssessment[];sessions:PracticeSessionSummary[];trend:ProgressTrend;errorCounts:Record<LearningErrorCategory,number>;history:PracticeHistoryEntry[]}
 function validDate(v:string):boolean{if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const t=Date.parse(v+"T00:00:00.000Z");return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===v}
 function trendOf(s:PracticeSessionSummary[]):ProgressTrend{if(s.length<6)return "insufficient-data";const avg=(xs:PracticeSessionSummary[])=>xs.reduce((n,x)=>n+x.accuracyPercent,0)/xs.length;const d=avg(s.slice(-3))-avg(s.slice(-6,-3));return d>=5?"improving":d<=-5?"declining":"stable"}
 export function buildLearningProgress(track:ExamTrack,attempts:PracticeAttempt[],chapters:ChapterImportance[],today:string):LearningProgress{
