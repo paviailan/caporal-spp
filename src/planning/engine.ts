@@ -6,19 +6,62 @@ import type {
   PlanningTask
 } from "./types";
 
+const DAY_MS = 86_400_000;
+
+function parseCalendarDate(value: string, field: string): number {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) {
+    throw new Error(`${field} must use YYYY-MM-DD`);
+  }
+  const timestamp = Date.parse(`${value}T00:00:00.000Z`);
+  if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== value) {
+    throw new Error(`${field} must be a real calendar date`);
+  }
+  return timestamp;
+}
+
 function assertValidInput(input: PlanningInput): void {
   if (!input.proposalId.trim()) throw new Error("proposalId is required");
-  if (!Number.isInteger(input.sourcePlanVersion) || input.sourcePlanVersion < 1) throw new Error("sourcePlanVersion must be a positive integer");
-  if (!Number.isInteger(input.availableMinutes) || input.availableMinutes < 0) throw new Error("availableMinutes must be a non-negative integer");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.weekStart)) throw new Error("weekStart must use YYYY-MM-DD");
+  if (!Number.isInteger(input.sourcePlanVersion) || input.sourcePlanVersion < 1) {
+    throw new Error("sourcePlanVersion must be a positive integer");
+  }
+  if (!Number.isInteger(input.availableMinutes) || input.availableMinutes < 0) {
+    throw new Error("availableMinutes must be a non-negative integer");
+  }
+
+  const weekStartTimestamp = parseCalendarDate(input.weekStart, "weekStart");
+  // The planner uses ISO weeks (Monday through Sunday).
+  if (new Date(weekStartTimestamp).getUTCDay() !== 1) {
+    throw new Error("weekStart must be a Monday");
+  }
+  const weekEnd = weekStartTimestamp + 6 * DAY_MS;
   const ids = new Set<string>();
+
+  if (!Array.isArray(input.tasks)) throw new Error("tasks must be an array");
   for (const task of input.tasks) {
-    if (!task.id.trim() || ids.has(task.id)) throw new Error("Task IDs must be unique and non-empty");
-    ids.add(task.id);
+    const normalizedId = task.id.trim();
+    if (!normalizedId || ids.has(normalizedId)) {
+      throw new Error("Task IDs must be unique and non-empty");
+    }
+    ids.add(normalizedId);
+
     if (task.track !== input.track) throw new Error("A planning input cannot mix exam tracks");
-    if (!Number.isInteger(task.durationMinutes) || task.durationMinutes <= 0) throw new Error(`Invalid duration for task ${task.id}`);
-    if (!Number.isFinite(task.priority) || task.priority < 0 || task.priority > 100) throw new Error(`Priority for task ${task.id} must be between 0 and 100`);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(task.scheduledDate)) throw new Error(`Invalid scheduledDate for task ${task.id}`);
+    if (!["planned", "completed", "missed", "partial"].includes(task.status)) {
+      throw new Error(`Invalid status for task ${task.id}`);
+    }
+    if (!Number.isInteger(task.durationMinutes) || task.durationMinutes <= 0) {
+      throw new Error(`Invalid duration for task ${task.id}`);
+    }
+    if (!Number.isFinite(task.priority) || task.priority < 0 || task.priority > 100) {
+      throw new Error(`Priority for task ${task.id} must be between 0 and 100`);
+    }
+    if (typeof task.required !== "boolean") {
+      throw new Error(`Invalid required flag for task ${task.id}`);
+    }
+
+    const taskDate = parseCalendarDate(task.scheduledDate, `scheduledDate for task ${task.id}`);
+    if (taskDate < weekStartTimestamp || taskDate > weekEnd) {
+      throw new Error(`Task ${task.id} is outside the planning week`);
+    }
   }
 }
 
@@ -92,7 +135,7 @@ export function createWeeklyProposal(input: PlanningInput): PlanningProposal {
   };
 }
 
-/** Applies approved changes only after checking the active plan version. */
+/** Applies approved changes only after validating their integrity and source version. */
 export function applyProposalDecision(
   activeTasks: PlanningTask[],
   activePlanVersion: number,
@@ -106,18 +149,43 @@ export function applyProposalDecision(
     throw new Error("Stale proposal: active plan version has changed");
   }
 
+  const activeById = new Map<string, PlanningTask>();
+  for (const task of activeTasks) {
+    const id = task.id.trim();
+    if (!id || activeById.has(id)) throw new Error("Active task IDs must be unique and non-empty");
+    if (task.track !== proposal.track) throw new Error("Active tasks and proposal must use the same exam track");
+    activeById.set(id, task);
+  }
+
+  const proposalIds = new Set<string>();
+  for (const change of proposal.changes) {
+    if (proposalIds.has(change.taskId)) throw new Error("Proposal contains duplicate task changes");
+    proposalIds.add(change.taskId);
+    const task = activeById.get(change.taskId);
+    if (!task) throw new Error(`Proposal references unknown active task: ${change.taskId}`);
+    if (change.type !== "keep" && change.type !== "remove") {
+      throw new Error(`Invalid change type for task ${change.taskId}`);
+    }
+    if (task.status === "completed" && change.type === "remove") {
+      throw new Error("A completed task cannot be removed");
+    }
+  }
+
   const selectedIds = decision.type === "accept-all"
     ? proposal.changes.map((change) => change.taskId)
     : decision.changeIds;
-  const knownIds = new Set(proposal.changes.map((change) => change.taskId));
-  const unknownIds = selectedIds.filter((id) => !knownIds.has(id));
+  if (new Set(selectedIds).size !== selectedIds.length) {
+    throw new Error("Selected change IDs must be unique");
+  }
+  const unknownIds = selectedIds.filter((id) => !proposalIds.has(id));
   if (unknownIds.length > 0) throw new Error(`Unknown proposal change IDs: ${unknownIds.join(", ")}`);
 
   const selected = new Set(selectedIds);
   const changes = proposal.changes.filter((change) => selected.has(change.taskId));
-  const byId = new Map(changes.map((change) => [change.taskId, change]));
+  const removedIds = new Set(changes.filter((change) => change.type === "remove").map((change) => change.taskId));
   const tasks = activeTasks
-    .filter((task) => task.status === "completed" || byId.get(task.id)?.type !== "remove")
+    .filter((task) => task.status === "completed" || !removedIds.has(task.id))
     .map((task) => ({ ...task }));
+
   return { tasks, appliedChangeIds: changes.map((change) => change.taskId) };
 }
