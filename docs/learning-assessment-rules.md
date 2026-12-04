@@ -11,9 +11,9 @@
 
 ## Données prises en compte
 
-Chaque tentative référence un identifiant unique, une question, une session, une date, un résultat et un niveau de difficulté. Les erreurs peuvent être classées : lacune de connaissance, confusion, calcul, mauvaise lecture, raisonnement ou précipitation.
+Chaque évaluation est rattachée à un seul parcours (`external-classic` ou `external-spv`) et à un chapitre de ce parcours. Les résultats des deux parcours ne sont jamais agrégés ensemble. Chaque tentative référence un identifiant unique, une question, une session, une date, un résultat et un niveau de difficulté. Un identifiant de session ne peut pas couvrir plusieurs dates. Les erreurs peuvent être classées : lacune de connaissance, confusion, calcul, mauvaise lecture, raisonnement ou précipitation.
 
-Les questions invalidées et interruptions techniques sont exclues des calculs. Une date future, un identifiant dupliqué ou une donnée incohérente invalide l'évaluation plutôt que de produire une estimation silencieusement erronée.
+Les questions invalidées et interruptions techniques sont exclues des calculs. Une date future, un identifiant dupliqué ou une session réutilisée sur plusieurs dates ou une donnée incohérente invalide l'évaluation plutôt que de produire une estimation silencieusement erronée.
 
 ## Critères provisoires de maîtrise durable
 
