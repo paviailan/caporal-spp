@@ -4,6 +4,7 @@ import {
   getProgramChapters,
   getTrackPedagogicalCatalog
 } from "./catalog";
+import { generateInitialProgram } from "./program";
 
 describe("pedagogical track catalogues", () => {
   it("provides complete, structurally valid catalogues for both external tracks", () => {
@@ -98,6 +99,37 @@ describe("pedagogical track catalogues", () => {
     const other = getTrackPedagogicalCatalog("external-classic");
     other.domains[0].sourceIds = ["missing-source"];
     expect(() => assertTrackCatalogIntegrity(other)).toThrow(/unknown source/);
+  });
+
+  it("rejects circular prerequisite chains before the planner receives them", () => {
+    const catalog = getTrackPedagogicalCatalog("external-classic");
+    catalog.domains[1].chapters[0].prerequisiteIds = ["MATH-02"];
+    expect(() => assertTrackCatalogIntegrity(catalog)).toThrow(/prerequisite cycle/);
+  });
+
+  it("generates an initial programme from each complete track catalogue", () => {
+    for (const track of ["external-classic", "external-spv"] as const) {
+      const chapters = getProgramChapters(track);
+      const program = generateInitialProgram({
+        track,
+        startDate: "2026-12-07",
+        examDate: "2027-03-31",
+        planVersion: 1,
+        availability: [
+          { weekday: 1, minutes: 180 },
+          { weekday: 3, minutes: 180 },
+          { weekday: 6, minutes: 180 }
+        ],
+        chapters
+      });
+      const scheduledChapterIds = new Set(program.weeks.flatMap((week) => week.sessions)
+        .filter((session) => session.chapterId && session.type !== "review")
+        .map((session) => session.chapterId));
+      expect(program.track).toBe(track);
+      expect(program.unscheduledChapterIds).toEqual([]);
+      expect(scheduledChapterIds.size).toBe(chapters.length);
+      expect(program.weeks.every((week) => week.plannedMinutes <= week.availableMinutes)).toBe(true);
+    }
   });
 
   it("rejects unknown prerequisites and duplicate chapter identifiers", () => {

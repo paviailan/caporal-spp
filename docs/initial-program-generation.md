@@ -2,7 +2,7 @@
 
 ## Contrat V1
 
-Le générateur initial reçoit un parcours, une date de début, une date de concours, un catalogue de chapitres validé, des disponibilités hebdomadaires et, si disponibles, les évaluations de maîtrise par chapitre. Il produit un programme candidat déterministe découpé par semaines et séances.
+Le générateur initial reçoit un parcours, une date de début, une date de concours, un catalogue de chapitres validé, des disponibilités hebdomadaires et, si disponibles, les évaluations de maîtrise par chapitre. Le catalogue versionné est fourni par `getTrackPedagogicalCatalog(track)` et son adaptateur `getProgramChapters(track)` dans `src/planning/catalog.ts`. Il produit un programme candidat déterministe découpé par semaines et séances.
 
 ### Phases pédagogiques
 
@@ -47,3 +47,6 @@ Les durées et intitulés sont reliés au décret n° 2020-1474, article 2, et l
 Le décret n° 2020-1474, article 4, fixe l'entretien du concours externe de caporal à 15 minutes, dont 5 minutes au plus de présentation. Le module conserve cette durée comme format officiel de l'épreuve, mais distingue clairement les séances d'entraînement : elles sont configurables (durée, cadence et thèmes) et ne prétendent pas reproduire à chaque fois la durée de l'entretien réel.
 
 Le générateur peut ajouter des séances de préparation orale en utilisant uniquement les disponibilités restantes, après les apprentissages et examens blancs, avant les rappels espacés. Les thèmes tournent dans l'ordre fourni par le catalogue pédagogique. Les semaines sans créneau suffisant sont signalées ; aucune séance n'est ajoutée en surcharge. La préparation orale reste désactivable en omettant sa politique dans l'entrée.
+
+
+Les tests d'intégration génèrent désormais un programme complet à partir de chacun des deux catalogues et vérifient que tous les chapitres sont planifiés sans mélange de parcours ni dépassement de capacité. Le contrôle du catalogue détecte également les cycles de prérequis avant l'appel au générateur.

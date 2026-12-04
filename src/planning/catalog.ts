@@ -550,4 +550,16 @@ export function assertTrackCatalogIntegrity(catalog: TrackPedagogicalCatalog): v
       prerequisites.add(prerequisiteId);
     }
   }
+
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const visit = (id: string): void => {
+    if (visited.has(id)) return;
+    if (visiting.has(id)) throw new Error(`Catalog prerequisite cycle detected at chapter ${id}`);
+    visiting.add(id);
+    for (const prerequisiteId of allChapters.get(id)?.prerequisiteIds ?? []) visit(prerequisiteId);
+    visiting.delete(id);
+    visited.add(id);
+  };
+  for (const id of allChapters.keys()) visit(id);
 }
