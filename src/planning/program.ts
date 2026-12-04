@@ -17,7 +17,7 @@ export interface WeeklyAvailability {
   minutes: number;
 }
 
-export type ProgramSessionType = "learning" | "practice" | "review";
+export type ProgramSessionType = "learning" | "practice" | "review" | "mock-exam";
 export type ProgramPhase = "foundations" | "application" | "consolidation" | "final-review";
 
 export interface ProgramSession {
@@ -25,9 +25,11 @@ export interface ProgramSession {
   track: ExamTrack;
   date: string;
   weekNumber: number;
-  chapterId: string;
+  chapterId?: string;
   title: string;
   type: ProgramSessionType;
+  mockExamId?: string;
+  examPartId?: string;
   durationMinutes: number;
   priority: number;
 }
@@ -53,6 +55,20 @@ export interface InitialProgram {
   warnings: string[];
   unscheduledChapterIds: string[];
   unscheduledReviewChapterIds: string[];
+  unscheduledMockExamWeeks: number[];
+}
+
+export interface MockExamPart {
+  id: string;
+  title: string;
+  durationMinutes: number;
+}
+
+export interface MockExamPolicy {
+  track: ExamTrack;
+  firstWeekNumber: number;
+  cadenceWeeks: number;
+  parts: MockExamPart[];
 }
 
 export interface InitialProgramInput {
@@ -64,6 +80,7 @@ export interface InitialProgramInput {
   weeklyTargetMinutes?: number;
   chapters: ProgramChapter[];
   assessments?: ChapterAssessment[];
+  mockExamPolicy?: MockExamPolicy;
 }
 
 const DAY_MS = 86_400_000;
@@ -195,6 +212,33 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
     priorities.set(chapter.id, Math.max(0, Math.min(100, chapter.importance * 12 + assessmentBoost)));
   }
   const orderedChapters = orderChapters(input.chapters, priorities);
+  if (input.mockExamPolicy) {
+    const policy = input.mockExamPolicy;
+    if (policy.track !== input.track) throw new Error("Mock exam policy belongs to a different exam track");
+    if (!Number.isInteger(policy.firstWeekNumber) || policy.firstWeekNumber < 1) {
+      throw new Error("mockExamPolicy.firstWeekNumber must be a positive integer");
+    }
+    if (!Number.isInteger(policy.cadenceWeeks) || policy.cadenceWeeks < 1) {
+      throw new Error("mockExamPolicy.cadenceWeeks must be a positive integer");
+    }
+    if (!Array.isArray(policy.parts) || policy.parts.length === 0) {
+      throw new Error("mockExamPolicy must contain at least one exam part");
+    }
+    const partIds = new Set<string>();
+    for (const part of policy.parts) {
+      if (!part.id.trim() || part.id !== part.id.trim() || partIds.has(part.id)) {
+        throw new Error("Mock exam part IDs must be unique, non-empty and trimmed");
+      }
+      partIds.add(part.id);
+      if (!part.title.trim()) throw new Error(`Mock exam part ${part.id} needs a title`);
+      if (!Number.isInteger(part.durationMinutes) || part.durationMinutes < 20 || part.durationMinutes > 60) {
+        throw new Error(`Mock exam part ${part.id} duration must be between 20 and 60 minutes`);
+      }
+    }
+    if (policy.parts.reduce((sum, part) => sum + part.durationMinutes, 0) > 600) {
+      throw new Error("A mock exam cannot exceed 600 minutes");
+    }
+  }
 
   const weeks: ProgramWeek[] = [];
   let totalAvailableMinutes = 0;
@@ -212,6 +256,7 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
     : 0;
   const unscheduledChapterIds: string[] = [];
   const unscheduledReviewChapterIds: string[] = [];
+  const unscheduledMockExamWeeks: number[] = [];
   const completionDateByChapter = new Map<string, number>();
   const remainingMinutesByDate = new Map<string, number>();
   const warnings: string[] = [];
@@ -298,6 +343,46 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
         : midpointRatio >= 0.45 ? "application" : "foundations";
   }
 
+  // Schedule full-length mock exams before optional spaced reviews so reviews cannot
+  // consume the only contiguous block that a timed exam requires.
+  if (input.mockExamPolicy) {
+    const policy = input.mockExamPolicy;
+    for (let weekNumber = policy.firstWeekNumber; weekNumber <= weeks.length; weekNumber += policy.cadenceWeeks) {
+      const targetWeek = weeks[weekNumber - 1];
+      if (!targetWeek) continue;
+      const totalExamMinutes = policy.parts.reduce((sum, part) => sum + part.durationMinutes, 0);
+      let scheduled = false;
+      for (let day = parseDate(targetWeek.startDate, "mock exam week start");
+        day <= parseDate(targetWeek.endDate, "mock exam week end"); day += DAY_MS) {
+        const date = dateString(day);
+        const remaining = remainingMinutesByDate.get(date) ?? 0;
+        if (remaining < totalExamMinutes) continue;
+        if (targetWeek.plannedMinutes + totalExamMinutes > targetWeek.availableMinutes) continue;
+        const mockExamId = `mock-${input.planVersion}-w${weekNumber}`;
+        for (const part of policy.parts) {
+          targetWeek.sessions.push({
+            id: `${mockExamId}-${part.id}`,
+            track: input.track,
+            date,
+            weekNumber,
+            title: `Examen blanc · ${part.title}`,
+            type: "mock-exam",
+            mockExamId,
+            examPartId: part.id,
+            durationMinutes: part.durationMinutes,
+            priority: 100
+          });
+        }
+        targetWeek.plannedMinutes += totalExamMinutes;
+        totalPlannedMinutes += totalExamMinutes;
+        remainingMinutesByDate.set(date, remaining - totalExamMinutes);
+        scheduled = true;
+        break;
+      }
+      if (!scheduled) unscheduledMockExamWeeks.push(weekNumber);
+    }
+  }
+
   // Schedule spaced retrieval only after the chapter's first learning pass is complete.
   // Remaining capacity is reused; no extra workload is placed on unavailable days.
   const reviewCandidates = orderedChapters
@@ -353,6 +438,9 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
       || a.id.localeCompare(b.id));
   }
   const uniqueUnscheduledReviewChapterIds = [...new Set(unscheduledReviewChapterIds)];
+  if (unscheduledMockExamWeeks.length > 0) {
+    warnings.push(`Aucun créneau continu suffisant pour ${unscheduledMockExamWeeks.length} examen(s) blanc(s) prévu(s).`);
+  }
   if (uniqueUnscheduledReviewChapterIds.length > 0) {
     warnings.push(`${uniqueUnscheduledReviewChapterIds.length} chapitre(s) ont au moins une révision espacée impossible à placer avant le concours.`);
   }
@@ -374,6 +462,7 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
     totalAvailableMinutes,
     warnings,
     unscheduledChapterIds,
-    unscheduledReviewChapterIds: uniqueUnscheduledReviewChapterIds
+    unscheduledReviewChapterIds: uniqueUnscheduledReviewChapterIds,
+    unscheduledMockExamWeeks
   };
 }

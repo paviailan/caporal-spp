@@ -8,6 +8,10 @@ Le générateur initial reçoit un parcours, une date de début, une date de con
 
 Chaque semaine reçoit une phase indicative : fondations, application, consolidation ou révision finale. La première et la dernière phase sont garanties dès que la préparation couvre au moins deux semaines ; une préparation d’une seule semaine reste en fondations. Les seuils de répartition sont des heuristiques initiales, pas des prescriptions officielles. Ces libellés n’affirment pas qu’un examen blanc est déjà planifié.
 
+### Examens blancs configurables
+
+Le générateur peut recevoir une politique d’examen blanc propre au parcours : semaine de démarrage, cadence et parties chronométrées. Chaque partie est limitée à 60 minutes ; toutes les parties d’un même examen sont placées le même jour dans un bloc continu suffisant. Les durées et intitulés ne sont pas codés en dur : ils doivent provenir des règles officielles vérifiées pour la session et la voie concernées. Si aucun bloc n’est disponible, la semaine concernée est signalée sans dépasser les disponibilités.
+
 ### Règles
 
 - Un seul parcours par génération : tout chapitre ou bilan provenant de l'autre parcours provoque une erreur.
@@ -24,4 +28,4 @@ Chaque semaine reçoit une phase indicative : fondations, application, consolida
 
 ### Limites connues de cette première version
 
-Le générateur répartit les temps pédagogiques estimés du catalogue, attribue une phase indicative à chaque semaine et ajoute une première répétition espacée après l'acquisition complète d'un chapitre. Il ne planifie pas encore les examens blancs, la préparation orale ou le module physique. Il n'est pas encore connecté à la persistance, au diagnostic de l'interface ni au moteur hebdomadaire. Les durées et priorités du catalogue devront être calibrées par l'équipe pédagogique.
+Le générateur répartit les temps pédagogiques estimés du catalogue, attribue une phase indicative à chaque semaine, ajoute une première répétition espacée et peut planifier des examens blancs à partir d'une politique officielle vérifiée fournie en entrée. La préparation orale et le module physique ne sont pas encore planifiés. Il n'est pas encore connecté à la persistance, au diagnostic de l'interface ni au moteur hebdomadaire. Les durées et priorités du catalogue devront être calibrées par l'équipe pédagogique.

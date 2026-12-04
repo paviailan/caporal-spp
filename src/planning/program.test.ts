@@ -104,6 +104,79 @@ describe("generateInitialProgram", () => {
     expect(chapters).toEqual(before);
   });
 
+  it("schedules complete mock exams as contiguous same-day parts within available capacity", () => {
+    const program = generateInitialProgram({
+      ...base,
+      examDate: "2027-02-28",
+      availability: [
+        { weekday: 1, minutes: 180 },
+        { weekday: 3, minutes: 60 },
+        { weekday: 6, minutes: 90 }
+      ],
+      chapters: [{ ...chapters[0], estimatedMinutes: 20 }],
+      mockExamPolicy: {
+        track: "external-classic",
+        firstWeekNumber: 2,
+        cadenceWeeks: 4,
+        parts: [
+          { id: "text", title: "Compréhension de texte", durationMinutes: 60 },
+          { id: "maths", title: "Mathématiques", durationMinutes: 60 }
+        ]
+      }
+    });
+    const exams = program.weeks.flatMap((week) => week.sessions).filter((session) => session.type === "mock-exam");
+    expect(exams.length).toBeGreaterThanOrEqual(2);
+    const grouped = new Map<string, typeof exams>();
+    for (const session of exams) {
+      const group = grouped.get(session.mockExamId!) ?? [];
+      group.push(session);
+      grouped.set(session.mockExamId!, group);
+    }
+    for (const group of grouped.values()) {
+      expect(group).toHaveLength(2);
+      expect(new Set(group.map((session) => session.date)).size).toBe(1);
+      expect(group.reduce((sum, session) => sum + session.durationMinutes, 0)).toBe(120);
+      expect(group.every((session) => session.durationMinutes <= 60)).toBe(true);
+    }
+    for (const week of program.weeks) {
+      expect(week.plannedMinutes).toBeLessThanOrEqual(week.availableMinutes);
+    }
+  });
+
+  it("rejects mock exam policies from another track and malformed parts", () => {
+    const policy = {
+      track: "external-spv" as const,
+      firstWeekNumber: 2,
+      cadenceWeeks: 4,
+      parts: [{ id: "inc", title: "Connaissances SPV", durationMinutes: 60 }]
+    };
+    expect(() => generateInitialProgram({ ...base, mockExamPolicy: policy })).toThrow(/different exam track/);
+    expect(() => generateInitialProgram({
+      ...base,
+      mockExamPolicy: { ...policy, track: "external-classic", parts: [{ id: " ", title: "Maths", durationMinutes: 60 }] }
+    })).toThrow(/unique, non-empty and trimmed/);
+  });
+
+  it("reports mock exams that cannot fit into one contiguous available block", () => {
+    const program = generateInitialProgram({
+      ...base,
+      examDate: "2027-01-03",
+      availability: [{ weekday: 1, minutes: 60 }, { weekday: 3, minutes: 60 }],
+      chapters: [{ ...chapters[0], estimatedMinutes: 20 }],
+      mockExamPolicy: {
+        track: "external-classic",
+        firstWeekNumber: 2,
+        cadenceWeeks: 1,
+        parts: [
+          { id: "text", title: "Texte", durationMinutes: 60 },
+          { id: "maths", title: "Maths", durationMinutes: 60 }
+        ]
+      }
+    });
+    expect(program.unscheduledMockExamWeeks).toContain(2);
+    expect(program.warnings.some((warning) => warning.includes("examen(s) blanc(s)"))).toBe(true);
+  });
+
   it("assigns coherent phases on short and long preparation horizons", () => {
     const horizons = [
       { examDate: "2026-12-13", expectedWeeks: 1 },
