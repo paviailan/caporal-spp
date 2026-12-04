@@ -1,3 +1,5 @@
+import type { ExamTrack } from "./types";
+
 export type MasteryStatus =
   | "not-evaluated"
   | "to-discover"
@@ -29,12 +31,14 @@ export interface LearningAttempt {
 }
 
 export interface ChapterAssessmentEvidence {
+  track: ExamTrack;
   chapterId: string;
   importance: 1 | 2 | 3 | 4 | 5;
   attempts: LearningAttempt[];
 }
 
 export interface ChapterAssessment {
+  track: ExamTrack;
   chapterId: string;
   status: MasteryStatus;
   confidence: EvidenceConfidence;
@@ -74,6 +78,9 @@ function formatDate(timestamp: number): string {
 }
 
 function assertEvidence(evidence: ChapterAssessmentEvidence): void {
+  if (evidence.track !== "external-classic" && evidence.track !== "external-spv") {
+    throw new Error("track must be external-classic or external-spv");
+  }
   if (!evidence.chapterId.trim() || evidence.chapterId !== evidence.chapterId.trim()) {
     throw new Error("chapterId must be non-empty and trimmed");
   }
@@ -83,6 +90,7 @@ function assertEvidence(evidence: ChapterAssessmentEvidence): void {
   if (!Array.isArray(evidence.attempts)) throw new Error("attempts must be an array");
 
   const ids = new Set<string>();
+  const sessionDates = new Map<string, string>();
   for (const attempt of evidence.attempts) {
     if (!attempt.id.trim() || attempt.id !== attempt.id.trim() || ids.has(attempt.id)) {
       throw new Error("attempt IDs must be unique, non-empty and trimmed");
@@ -95,6 +103,11 @@ function assertEvidence(evidence: ChapterAssessmentEvidence): void {
       throw new Error(`sessionId for attempt ${attempt.id} must be non-empty and trimmed`);
     }
     parseDate(attempt.date, `date for attempt ${attempt.id}`);
+    const existingSessionDate = sessionDates.get(attempt.sessionId);
+    if (existingSessionDate && existingSessionDate !== attempt.date) {
+      throw new Error(`session ${attempt.sessionId} cannot span multiple dates`);
+    }
+    sessionDates.set(attempt.sessionId, attempt.date);
     if (typeof attempt.correct !== "boolean") throw new Error(`correct must be boolean for ${attempt.id}`);
     if (![1, 2, 3, 4].includes(attempt.difficulty)) {
       throw new Error(`difficulty must be between 1 and 4 for ${attempt.id}`);
@@ -218,6 +231,7 @@ export function assessChapterMastery(
   ];
 
   return {
+    track: evidence.track,
     chapterId: evidence.chapterId,
     status,
     confidence,
