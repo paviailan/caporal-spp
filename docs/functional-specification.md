@@ -17,7 +17,7 @@ Construire un coach numérique qui aide le candidat à savoir quoi travailler, q
 - Connaissances relatives à l'activité de sapeur-pompier volontaire.
 - Examens blancs propres à cette voie.
 
-Les parcours et épreuves doivent être paramétrés à partir des textes officiels consolidés et des avis d'ouverture applicables. Les subdivisions pédagogiques ne doivent jamais être présentées comme des intitulés réglementaires officiels.
+Les parcours et épreuves sont paramétrés à partir des textes officiels consolidés et des avis d'ouverture applicables. Le catalogue V1 distingue les intitulés réglementaires nationaux des subdivisions pédagogiques internes ; ces dernières ne sont jamais présentées comme des intitulés réglementaires officiels.
 
 ### Hors périmètre initial
 Le concours interne et l'examen professionnel constituent des voies distinctes et ne doivent pas être mélangés aux parcours externes de la V1.
@@ -119,3 +119,8 @@ Le générateur V1 construit un programme candidat déterministe à partir du pa
 ## 12. Phases indicatives du programme initial
 
 Le programme présente une progression hebdomadaire en quatre phases : fondations, application, consolidation et révision finale. Ces phases sont des repères de lecture, pas des contenus réglementaires ni la preuve qu'un examen blanc est déjà programmé. Leur répartition reste une heuristique ajustable.
+
+
+## 13. Catalogue pédagogique V1
+
+Le catalogue initial est versionné dans `src/planning/catalog.ts` et décrit dans `docs/pedagogical-catalog.md`. Il couvre les trois rubriques officielles de mathématiques, les cinq rubriques officielles du QCM SPV et les compétences pédagogiques de lecture/analyse du dossier commun. Les objectifs, durées, priorités et subdivisions sont éditoriaux et provisoires. Les codes INC/SAP/DIV/TOP/ADM sont des regroupements internes, pas des rubriques réglementaires supplémentaires.
