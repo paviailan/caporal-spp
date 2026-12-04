@@ -1,0 +1,125 @@
+import { describe, expect, it } from "vitest";
+import { assessChapterMastery } from "./assessment";
+import type { ChapterAssessmentEvidence, LearningAttempt } from "./assessment";
+
+function attempt(
+  id: string, sessionId: string, date: string, correct: boolean,
+  difficulty: 1 | 2 | 3 | 4, questionId = id, extra: Partial<LearningAttempt> = {}
+): LearningAttempt {
+  return { id, questionId, sessionId, date, correct, difficulty, ...extra };
+}
+
+function goodEvidence(): ChapterAssessmentEvidence {
+  return {
+    chapterId: "MATH-04", importance: 3,
+    attempts: [
+      attempt("a1", "s1", "2026-11-20", true, 1, "q1"),
+      attempt("a2", "s1", "2026-11-20", true, 1, "q2"),
+      attempt("a3", "s1", "2026-11-20", true, 2, "q3"),
+      attempt("a4", "s1", "2026-11-20", false, 2, "q4", { errorCategory: "misreading" }),
+      attempt("a5", "s2", "2026-11-24", true, 2, "q5"),
+      attempt("a6", "s2", "2026-11-24", true, 3, "q6"),
+      attempt("a7", "s2", "2026-11-24", true, 3, "q7"),
+      attempt("a8", "s2", "2026-11-24", true, 4, "q8")
+    ]
+  };
+}
+
+describe("assessChapterMastery", () => {
+  it("does not validate mastery from one isolated correct answer", () => {
+    const result = assessChapterMastery({
+      chapterId: "MATH-04", importance: 3,
+      attempts: [attempt("a1", "s1", "2026-11-20", true, 1)]
+    }, "2026-11-25");
+    expect(result.status).toBe("to-discover");
+    expect(result.confidence).toBe("low");
+    expect(result.masteryPercent).toBeLessThan(result.accuracyPercent);
+  });
+
+  it("requires attempts, distinct questions, sessions, difficulty and stability", () => {
+    const result = assessChapterMastery(goodEvidence(), "2026-11-25");
+    expect(result.status).toBe("mastered");
+    expect(result.confidence).toBe("high");
+    expect(result.validAttemptCount).toBe(8);
+    expect(result.sessionCount).toBe(2);
+  });
+
+  it("keeps mastered chapters in spaced maintenance", () => {
+    const result = assessChapterMastery(goodEvidence(), "2026-12-20");
+    expect(result.status).toBe("to-review");
+    expect(result.isDue).toBe(true);
+    expect(result.reviewIntervalDays).toBe(21);
+  });
+
+  it("excludes invalidated questions and technical interruptions", () => {
+    const evidence = goodEvidence();
+    evidence.attempts.push(
+      attempt("a9", "s3", "2026-11-24", true, 4, "q9", { invalidated: true }),
+      attempt("a10", "s3", "2026-11-24", true, 4, "q10", { technicalInterruption: true })
+    );
+    expect(assessChapterMastery(evidence, "2026-11-25").validAttemptCount).toBe(8);
+  });
+
+  it("marks recurring error categories as fragile", () => {
+    const evidence = goodEvidence();
+    evidence.attempts[3] = attempt("a4", "s1", "2026-11-20", false, 2, "q4", { errorCategory: "calculation" });
+    evidence.attempts[7] = attempt("a8", "s2", "2026-11-24", false, 4, "q8", { errorCategory: "calculation" });
+    const result = assessChapterMastery(evidence, "2026-11-25");
+    expect(result.status).toBe("fragile");
+    expect(result.recurringErrorCategories).toEqual(["calculation"]);
+  });
+
+  it("does not let a high aggregate score hide two recent weak sessions", () => {
+    const evidence = goodEvidence();
+    evidence.attempts.push(
+      attempt("a9", "s3", "2026-11-25", false, 4, "q9"),
+      attempt("a10", "s3", "2026-11-25", false, 4, "q10")
+    );
+    expect(assessChapterMastery(evidence, "2026-11-25").status).not.toBe("mastered");
+  });
+
+  it("rejects duplicate attempts and future dates", () => {
+    const evidence = goodEvidence();
+    evidence.attempts.push({ ...evidence.attempts[0] });
+    expect(() => assessChapterMastery(evidence, "2026-11-25")).toThrow(/attempt IDs/);
+    expect(() => assessChapterMastery({
+      chapterId: "MATH-04", importance: 3,
+      attempts: [attempt("future", "s1", "2026-11-26", true, 1)]
+    }, "2026-11-25")).toThrow(/future/);
+  });
+
+  it("rejects impossible dates and invalid difficulty", () => {
+    expect(() => assessChapterMastery({
+      chapterId: "MATH-04", importance: 3,
+      attempts: [attempt("a1", "s1", "2026-02-30", true, 1)]
+    }, "2026-11-25")).toThrow(/real calendar date/);
+    expect(() => assessChapterMastery({
+      chapterId: "MATH-04", importance: 3,
+      attempts: [{ ...attempt("a1", "s1", "2026-11-20", true, 1), difficulty: 5 as 1 }]
+    }, "2026-11-25")).toThrow(/difficulty/);
+  });
+
+  it("keeps confidence low when attempts repeat too few distinct questions", () => {
+    const evidence = goodEvidence();
+    evidence.attempts = evidence.attempts.map((item, index) => ({
+      ...item, questionId: index < 7 ? "same-question" : "other-question"
+    }));
+    const result = assessChapterMastery(evidence, "2026-11-25");
+    expect(result.confidence).toBe("low");
+    expect(result.status).not.toBe("mastered");
+  });
+
+  it("uses pedagogical importance when ranking a chapter for review", () => {
+    const evidence = goodEvidence();
+    const normal = assessChapterMastery(evidence, "2026-11-25");
+    const important = assessChapterMastery({ ...evidence, importance: 5 }, "2026-11-25");
+    expect(important.priorityScore).toBeGreaterThan(normal.priorityScore);
+  });
+
+  it("is independent of the input order and deterministic", () => {
+    const evidence = goodEvidence();
+    const expected = assessChapterMastery(evidence, "2026-11-25");
+    expect(assessChapterMastery({ ...evidence, attempts: [...evidence.attempts].reverse() }, "2026-11-25"))
+      .toEqual(expected);
+  });
+});
