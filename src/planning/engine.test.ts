@@ -39,6 +39,9 @@ describe("createWeeklyProposal", () => {
   it("rejects duplicate task identifiers, including whitespace variants", () => {
     expect(() => createWeeklyProposal({ ...input, tasks: [...tasks, { ...tasks[0], id: " done-1 " }] })).toThrow(/unique/);
   });
+  it("rejects task identifiers with surrounding whitespace", () => {
+    expect(() => createWeeklyProposal({ ...input, tasks: [{ ...tasks[0], id: " done-1" }] })).toThrow(/unique and non-empty/);
+  });
   it("rejects mixed exam tracks", () => {
     expect(() => createWeeklyProposal({ ...input, tasks: [{ ...tasks[0], track: "external-spv" }] })).toThrow(/mix exam tracks/);
   });
