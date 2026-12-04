@@ -30,3 +30,11 @@ Le générateur peut recevoir une politique d’examen blanc propre au parcours 
 ### Limites connues de cette première version
 
 Le générateur répartit les temps pédagogiques estimés du catalogue, attribue une phase indicative à chaque semaine, ajoute une première répétition espacée et peut planifier des examens blancs à partir d'une politique officielle vérifiée fournie en entrée. La préparation orale et le module physique ne sont pas encore planifiés. Il n'est pas encore connecté à la persistance, au diagnostic de l'interface ni au moteur hebdomadaire. Les durées et priorités du catalogue devront être calibrées par l'équipe pédagogique.
+
+## Référentiel réglementaire des examens blancs
+
+Le module `official-exam-policy.ts` conserve une politique versionnée et sourcée pour chaque voie externe. La base réglementaire nationale vérifiée le 04/12/2026 prévoit deux QCM écrits d'une heure chacun :
+- voie externe classique : QCM à partir d'un texte ou dossier documentaire, puis QCM de mathématiques ;
+- voie externe réservée aux SPV : QCM à partir d'un texte ou dossier documentaire, puis QCM sur les activités et compétences de l'équipier SPV.
+
+Les durées et intitulés sont reliés au décret n° 2020-1474, article 2, et les programmes de la seconde épreuve à l'arrêté du 30 novembre 2020, articles 1 et 2. Les références, dates de publication, dates d'effet, URLs et date de vérification sont conservées dans le code. L'arrêté d'ouverture et les consignes propres à chaque session doivent toutefois être contrôlés avant utilisation réelle : le référentiel national ne remplace pas les précisions de l'autorité organisatrice.
