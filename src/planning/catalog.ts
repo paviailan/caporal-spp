@@ -15,6 +15,7 @@ export interface PedagogicalChapter {
   id: string;
   title: string;
   learningObjectives: string[];
+  learningObjectiveIds: string[];
   estimatedMinutes: number;
   importance: 1 | 2 | 3 | 4 | 5;
   prerequisiteIds: string[];
@@ -29,6 +30,7 @@ export interface PedagogicalDomain {
   officialReference: string;
   scope: "official-program" | "exam-skill-derived";
   pedagogicalNote: string;
+  requiresExpertValidation: boolean;
   sourceIds: string[];
   chapters: PedagogicalChapter[];
 }
@@ -80,7 +82,9 @@ const chapter = (
   prerequisiteIds: string[] = [],
   pedagogicalCode?: PedagogicalChapter["pedagogicalCode"]
 ): PedagogicalChapter => ({
-  id, title, learningObjectives, estimatedMinutes, importance, prerequisiteIds,
+  id, title, learningObjectives,
+  learningObjectiveIds: learningObjectives.map((_, index) => `${id}-OBJ-${String(index + 1).padStart(2, "0")}`),
+  estimatedMinutes, importance, prerequisiteIds,
   ...(pedagogicalCode ? { pedagogicalCode } : {})
 });
 
@@ -90,6 +94,7 @@ const TEXT_DOMAIN = (track: ExamTrack): PedagogicalDomain => ({
   officialLabel: "Questionnaire à partir d'un texte ou dossier documentaire",
   officialReference: "Décret n° 2020-1474, article 2, 1° : repérer et analyser les informations contenues dans un texte",
   scope: "exam-skill-derived",
+  requiresExpertValidation: false,
   pedagogicalNote: "Le décret définit l'objectif de l'épreuve mais ne publie pas une liste de chapitres. Les chapitres ci-dessous sont des compétences de lecture et d'analyse proposées à titre pédagogique.",
   sourceIds: [DECREE.id],
   chapters: [
@@ -134,6 +139,7 @@ const CLASSIC_CATALOG: TrackPedagogicalCatalog = {
       officialLabel: "Arithmétique",
       officialReference: "Arrêté du 30 novembre 2020, article 1, 1.",
       scope: "official-program",
+      requiresExpertValidation: false,
       pedagogicalNote: "Découpage pédagogique interne des notions énumérées par le programme réglementaire.",
       sourceIds: [ORDER_MATHS.id],
       chapters: [
@@ -168,6 +174,7 @@ const CLASSIC_CATALOG: TrackPedagogicalCatalog = {
       officialLabel: "Géométrie",
       officialReference: "Arrêté du 30 novembre 2020, article 1, 2.",
       scope: "official-program",
+      requiresExpertValidation: false,
       pedagogicalNote: "Découpage pédagogique interne des objets et mesures cités par le programme réglementaire.",
       sourceIds: [ORDER_MATHS.id],
       chapters: [
@@ -204,6 +211,7 @@ const CLASSIC_CATALOG: TrackPedagogicalCatalog = {
       officialLabel: "Notions associées",
       officialReference: "Arrêté du 30 novembre 2020, article 1, 3.",
       scope: "official-program",
+      requiresExpertValidation: false,
       pedagogicalNote: "Découpage pédagogique interne des notions associées citées par le programme réglementaire.",
       sourceIds: [ORDER_MATHS.id],
       chapters: [
@@ -245,6 +253,7 @@ const SPV_CATALOG: TrackPedagogicalCatalog = {
       officialLabel: "Lutte contre les incendies",
       officialReference: "Arrêté du 30 novembre 2020, article 2, 1.",
       scope: "official-program",
+      requiresExpertValidation: true,
       pedagogicalNote: "Le code INC est un regroupement éditorial interne et non un intitulé réglementaire supplémentaire.",
       sourceIds: [ORDER_SPV.id],
       chapters: [
@@ -280,6 +289,7 @@ const SPV_CATALOG: TrackPedagogicalCatalog = {
       officialLabel: "Secours d'urgence aux personnes",
       officialReference: "Arrêté du 30 novembre 2020, article 2, 2.",
       scope: "official-program",
+      requiresExpertValidation: true,
       pedagogicalNote: "Le code SAP est un regroupement éditorial interne. Les contenus opérationnels et médicaux devront être vérifiés sur les référentiels en vigueur et validés par un expert qualifié.",
       sourceIds: [ORDER_SPV.id],
       chapters: [
@@ -351,6 +361,7 @@ const SPV_CATALOG: TrackPedagogicalCatalog = {
       officialLabel: "Protection des personnes et des biens, opérations diverses",
       officialReference: "Arrêté du 30 novembre 2020, article 2, 3.",
       scope: "official-program",
+      requiresExpertValidation: true,
       pedagogicalNote: "Le code DIV est un regroupement éditorial interne. Les gestes opérationnels ne seront pas enseignés sans source et validation adaptées.",
       sourceIds: [ORDER_SPV.id],
       chapters: [
@@ -386,6 +397,7 @@ const SPV_CATALOG: TrackPedagogicalCatalog = {
       officialLabel: "Techniques opérationnelles",
       officialReference: "Arrêté du 30 novembre 2020, article 2, 4.",
       scope: "official-program",
+      requiresExpertValidation: true,
       pedagogicalNote: "Le code TOP est un regroupement éditorial interne. Les références techniques et consignes de sécurité devront être contrôlées et validées par un expert.",
       sourceIds: [ORDER_SPV.id],
       chapters: [
@@ -429,6 +441,7 @@ const SPV_CATALOG: TrackPedagogicalCatalog = {
       officialLabel: "Culture administrative",
       officialReference: "Arrêté du 30 novembre 2020, article 2, 5.",
       scope: "official-program",
+      requiresExpertValidation: true,
       pedagogicalNote: "La culture administrative est une rubrique officielle unique, ici déclinée en trois chapitres correspondant aux trois thèmes énumérés par le texte.",
       sourceIds: [ORDER_SPV.id],
       chapters: [
@@ -464,6 +477,7 @@ function cloneCatalog(catalog: TrackPedagogicalCatalog): TrackPedagogicalCatalog
       chapters: domain.chapters.map((item) => ({
         ...item,
         learningObjectives: [...item.learningObjectives],
+        learningObjectiveIds: [...item.learningObjectiveIds],
         prerequisiteIds: [...item.prerequisiteIds]
       }))
     }))
@@ -515,6 +529,9 @@ export function assertTrackCatalogIntegrity(catalog: TrackPedagogicalCatalog): v
     if (domain.track !== catalog.track) throw new Error(`Domain ${domain.id} belongs to another track`);
     if (!domain.id.trim() || domainIds.has(domain.id)) throw new Error("Catalog domain IDs must be unique");
     domainIds.add(domain.id);
+    if (typeof domain.requiresExpertValidation !== "boolean") {
+      throw new Error(`Domain ${domain.id} must declare its expert validation requirement`);
+    }
     if (!domain.officialLabel.trim() || !domain.officialReference.trim() || !domain.pedagogicalNote.trim()) {
       throw new Error(`Domain ${domain.id} is missing regulatory or pedagogical context`);
     }
@@ -529,8 +546,18 @@ export function assertTrackCatalogIntegrity(catalog: TrackPedagogicalCatalog): v
       chapterIds.add(item.id);
       allChapters.set(item.id, item);
       if (!item.title.trim() || item.learningObjectives.length === 0
-        || item.learningObjectives.some((objective) => !objective.trim())) {
-        throw new Error(`Chapter ${item.id} needs a title and learning objectives`);
+        || item.learningObjectives.some((objective) => !objective.trim())
+        || item.learningObjectiveIds.length !== item.learningObjectives.length) {
+        throw new Error(`Chapter ${item.id} needs a title and matching learning objective IDs`);
+      }
+      const objectiveIds = new Set<string>();
+      for (let index = 0; index < item.learningObjectiveIds.length; index += 1) {
+        const objectiveId = item.learningObjectiveIds[index];
+        const expectedId = `${item.id}-OBJ-${String(index + 1).padStart(2, "0")}`;
+        if (objectiveId !== expectedId || objectiveIds.has(objectiveId)) {
+          throw new Error(`Chapter ${item.id} has invalid or duplicate learning objective IDs`);
+        }
+        objectiveIds.add(objectiveId);
       }
       if (!Number.isInteger(item.estimatedMinutes) || item.estimatedMinutes < 20 || item.estimatedMinutes > 600) {
         throw new Error(`Chapter ${item.id} has an invalid estimated duration`);

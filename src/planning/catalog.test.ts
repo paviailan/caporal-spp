@@ -71,6 +71,16 @@ describe("pedagogical track catalogues", () => {
     expect(catalog.domains.find((domain) => domain.id === "spv-admin")?.officialLabel).toBe("Culture administrative");
   });
 
+  it("assigns stable IDs to every learning objective", () => {
+    for (const track of ["external-classic", "external-spv"] as const) {
+      const catalog = getTrackPedagogicalCatalog(track);
+      for (const domain of catalog.domains) for (const chapter of domain.chapters) {
+        expect(chapter.learningObjectiveIds).toHaveLength(chapter.learningObjectives.length);
+        expect(chapter.learningObjectiveIds).toEqual(chapter.learningObjectives.map((_, index) => `${chapter.id}-OBJ-${String(index + 1).padStart(2, "0")}`));
+      }
+    }
+  });
+
   it("adapts each catalogue to the planner without mixing tracks", () => {
     const classic = getProgramChapters("external-classic");
     const spv = getProgramChapters("external-spv");
@@ -88,6 +98,7 @@ describe("pedagogical track catalogues", () => {
     first.sources[0].url = "https://example.invalid";
     const second = getTrackPedagogicalCatalog("external-spv");
     expect(second.domains[0].chapters[0].learningObjectives[0]).not.toBe("changed");
+    expect(second.domains[0].chapters[0].learningObjectiveIds[0]).toBe("TEXT-01-OBJ-01");
     expect(second.sources[0].url).toContain("legifrance.gouv.fr");
   });
 
