@@ -221,8 +221,8 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
     if (!["not-evaluated", "to-discover", "in-progress", "fragile", "mastered", "to-review"].includes(assessment.status)) {
       throw new Error(`Assessment for chapter ${assessment.chapterId} has an unsupported mastery status`);
     }
-    if (typeof assessment.priorityScore !== "number" || !Number.isFinite(assessment.priorityScore)) {
-      throw new Error(`Assessment for chapter ${assessment.chapterId} needs a finite priority score`);
+    if (typeof assessment.priorityScore !== "number" || !Number.isFinite(assessment.priorityScore) || assessment.priorityScore < 0) {
+      throw new Error(`Assessment for chapter ${assessment.chapterId} needs a finite non-negative priority score`);
     }
     if (!assessment.chapterId.trim() || assessment.chapterId !== assessment.chapterId.trim()) {
       throw new Error("Assessment chapter IDs must be non-empty and trimmed");
@@ -235,12 +235,8 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
   const priorities = new Map<string, number>();
   for (const chapter of input.chapters) {
     const assessment = assessmentByChapter.get(chapter.id);
-    const assessmentBoost = assessment
-      ? assessment.status === "fragile" ? 30
-        : assessment.status === "in-progress" || assessment.status === "to-discover" ? 15
-          : assessment.status === "mastered" ? -20 : 0
-      : 0;
-    priorities.set(chapter.id, Math.max(0, Math.min(100, chapter.importance * 12 + assessmentBoost)));
+    const priority = assessment ? assessment.priorityScore : chapter.importance * 12;
+    priorities.set(chapter.id, Math.max(0, Math.min(100, priority)));
   }
   const orderedChapters = orderChapters(input.chapters, priorities);
   if (input.mockExamPolicy) {

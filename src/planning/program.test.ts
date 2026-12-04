@@ -75,6 +75,25 @@ describe("generateInitialProgram", () => {
     })).toThrow(/different exam track/);
   });
 
+  it("uses the diagnostic priority score to order chapters when evidence is available", () => {
+    const program = generateInitialProgram({
+      ...base,
+      examDate: "2026-12-13",
+      availability: [{ weekday: 1, minutes: 60 }],
+      chapters: [
+        { id: "A", track: "external-classic", domain: "maths", title: "Chapitre A", estimatedMinutes: 20, importance: 3 },
+        { id: "Z", track: "external-classic", domain: "maths", title: "Chapitre Z", estimatedMinutes: 20, importance: 3 }
+      ],
+      assessments: [
+        { track: "external-classic", chapterId: "A", status: "in-progress", priorityScore: 10 },
+        { track: "external-classic", chapterId: "Z", status: "in-progress", priorityScore: 80 }
+      ] as ChapterAssessment[]
+    });
+    const firstLearning = program.weeks.flatMap((week) => week.sessions)
+      .find((session) => session.chapterId !== undefined);
+    expect(firstLearning?.chapterId).toBe("Z");
+  });
+
   it("preserves prerequisite order when dependent chapters share a day", () => {
     const program = generateInitialProgram({
       ...base,
