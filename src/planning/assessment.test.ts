@@ -6,7 +6,7 @@ function attempt(
   id: string, sessionId: string, date: string, correct: boolean,
   difficulty: 1 | 2 | 3 | 4, questionId = id, extra: Partial<LearningAttempt> = {}
 ): LearningAttempt {
-  return { id, questionId, sessionId, date, correct, difficulty, ...extra };
+  return { track: "external-classic", id, questionId, sessionId, date, correct, difficulty, ...extra };
 }
 
 function goodEvidence(): ChapterAssessmentEvidence {
@@ -126,7 +126,8 @@ describe("assessChapterMastery", () => {
   it("keeps classic and SPV assessments explicitly separated", () => {
     const classic = assessChapterMastery(goodEvidence(), "2026-11-25");
     const spv = assessChapterMastery({
-      ...goodEvidence(), track: "external-spv", chapterId: "SPV-INC"
+      ...goodEvidence(), track: "external-spv", chapterId: "SPV-INC",
+      attempts: goodEvidence().attempts.map((item) => ({ ...item, track: "external-spv" }))
     }, "2026-11-25");
     expect(classic.track).toBe("external-classic");
     expect(spv.track).toBe("external-spv");
