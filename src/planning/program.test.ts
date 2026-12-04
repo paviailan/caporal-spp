@@ -75,6 +75,42 @@ describe("generateInitialProgram", () => {
     })).toThrow(/different exam track/);
   });
 
+  it("preserves prerequisite order when dependent chapters share a day", () => {
+    const program = generateInitialProgram({
+      ...base,
+      examDate: "2026-12-13",
+      availability: [{ weekday: 1, minutes: 60 }],
+      chapters: [
+        { id: "BASE", track: "external-classic", domain: "maths", title: "Bases", estimatedMinutes: 20, importance: 1 },
+        { id: "ADV", track: "external-classic", domain: "maths", title: "Avancé", estimatedMinutes: 20, importance: 5, prerequisiteIds: ["BASE"] }
+      ]
+    });
+    const sessions = program.weeks.flatMap((week) => week.sessions);
+    const baseIndex = sessions.findIndex((session) => session.chapterId === "BASE");
+    const advancedIndex = sessions.findIndex((session) => session.chapterId === "ADV");
+    expect(baseIndex).toBeGreaterThanOrEqual(0);
+    expect(advancedIndex).toBeGreaterThan(baseIndex);
+  });
+
+  it("rejects malformed runtime chapter and mock-part payloads with validation errors", () => {
+    const malformedChapter = {
+      ...base,
+      chapters: [null]
+    } as unknown as InitialProgramInput;
+    expect(() => generateInitialProgram(malformedChapter)).toThrow(/string ID, title and domain/);
+
+    const malformedPart = {
+      ...base,
+      mockExamPolicy: {
+        track: "external-classic",
+        firstWeekNumber: 1,
+        cadenceWeeks: 1,
+        parts: [null]
+      }
+    } as unknown as InitialProgramInput;
+    expect(() => generateInitialProgram(malformedPart)).toThrow(/string ID and title/);
+  });
+
   it("rejects circular or unknown prerequisites", () => {
     expect(() => generateInitialProgram({
       ...base, chapters: [

@@ -144,6 +144,7 @@ function orderChapters(chapters: ProgramChapter[], priorities: Map<string, numbe
  * persist it as a proposal and obtain candidate approval before activation.
  */
 export function generateInitialProgram(input: InitialProgramInput): InitialProgram {
+  if (!input || typeof input !== "object") throw new Error("input must be an object");
   assertTrack(input.track);
   const start = parseDate(input.startDate, "startDate");
   const exam = parseDate(input.examDate, "examDate");
@@ -175,6 +176,12 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
 
   const chapterIds = new Set<string>();
   for (const chapter of input.chapters) {
+    if (!chapter || typeof chapter !== "object"
+      || typeof chapter.id !== "string"
+      || typeof chapter.title !== "string"
+      || typeof chapter.domain !== "string") {
+      throw new Error("Each chapter must have a string ID, title and domain");
+    }
     if (!chapter.id.trim() || chapter.id !== chapter.id.trim() || chapterIds.has(chapter.id)) {
       throw new Error("Chapter IDs must be unique, non-empty and trimmed");
     }
@@ -188,14 +195,28 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
     if (![1, 2, 3, 4, 5].includes(chapter.importance)) {
       throw new Error(`importance for ${chapter.id} must be between 1 and 5`);
     }
-    if (chapter.prerequisiteIds && new Set(chapter.prerequisiteIds).size !== chapter.prerequisiteIds.length) {
-      throw new Error(`Duplicate prerequisites for chapter ${chapter.id}`);
+    if (chapter.prerequisiteIds !== undefined) {
+      if (!Array.isArray(chapter.prerequisiteIds)
+        || chapter.prerequisiteIds.some((id) => typeof id !== "string" || !id.trim() || id !== id.trim())) {
+        throw new Error(`Prerequisites for chapter ${chapter.id} must be non-empty, trimmed IDs`);
+      }
+      if (new Set(chapter.prerequisiteIds).size !== chapter.prerequisiteIds.length) {
+        throw new Error(`Duplicate prerequisites for chapter ${chapter.id}`);
+      }
     }
   }
 
   const assessmentByChapter = new Map<string, ChapterAssessment>();
   for (const assessment of input.assessments ?? []) {
+    if (!assessment || typeof assessment !== "object"
+      || typeof assessment.chapterId !== "string"
+      || (assessment.track !== "external-classic" && assessment.track !== "external-spv")) {
+      throw new Error("Each assessment must have a supported track and chapter ID");
+    }
     if (assessment.track !== input.track) throw new Error("Cannot mix assessments from different exam tracks");
+    if (!assessment.chapterId.trim() || assessment.chapterId !== assessment.chapterId.trim()) {
+      throw new Error("Assessment chapter IDs must be non-empty and trimmed");
+    }
     if (!chapterIds.has(assessment.chapterId)) throw new Error(`Assessment references unknown chapter ${assessment.chapterId}`);
     if (assessmentByChapter.has(assessment.chapterId)) throw new Error(`Duplicate assessment for chapter ${assessment.chapterId}`);
     assessmentByChapter.set(assessment.chapterId, assessment);
@@ -226,6 +247,10 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
     }
     const partIds = new Set<string>();
     for (const part of policy.parts) {
+      if (!part || typeof part !== "object"
+        || typeof part.id !== "string" || typeof part.title !== "string") {
+        throw new Error("Each mock exam part must have a string ID and title");
+      }
       if (!part.id.trim() || part.id !== part.id.trim() || partIds.has(part.id)) {
         throw new Error("Mock exam part IDs must be unique, non-empty and trimmed");
       }
@@ -433,10 +458,12 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
     if (!scheduled) unscheduledReviewChapterIds.push(candidate.chapter.id);
   }
 
+  // Keep insertion order for sessions on the same day. The learning pass is
+  // prerequisite-ordered; mock-exam parts are inserted together; reviews follow.
+  // Sorting by priority here could incorrectly move a dependent chapter ahead of
+  // its prerequisite when both are scheduled on the same date.
   for (const item of weeks) {
-    item.sessions.sort((a, b) => a.date.localeCompare(b.date)
-      || b.priority - a.priority
-      || a.id.localeCompare(b.id));
+    item.sessions.sort((a, b) => a.date.localeCompare(b.date));
   }
   const uniqueUnscheduledReviewChapterIds = [...new Set(unscheduledReviewChapterIds)];
   if (unscheduledMockExamWeeks.length > 0) {

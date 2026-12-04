@@ -22,6 +22,7 @@ Le générateur peut recevoir une politique d’examen blanc propre au parcours 
 - Après la première acquisition complète, le moteur propose des rappels espacés à J+1, J+3, J+7, J+14 et J+30. Pour un chapitre déjà maîtrisé, les rappels sont espacés à J+21 et J+42. Ces intervalles sont provisoires et devront être calibrés.
 - Les rappels utilisent uniquement les créneaux encore disponibles ; les rappels impossibles à placer sont signalés séparément.
 - Les séances sont limitées à 60 minutes et ne sont planifiées que sur les jours disponibles.
+- L'ordre des séances d'une même journée conserve les prérequis pédagogiques ; les examens blancs restent regroupés par parties et les révisions espacées sont ajoutées ensuite.
 - Le volume hebdomadaire respecte la cible éventuelle et les disponibilités déclarées.
 - Les chapitres non planifiables avant la date cible sont explicitement signalés ; ils ne sont jamais supprimés silencieusement.
 - Le résultat est une proposition initiale. Il ne devient pas le programme actif avant validation explicite du candidat.
