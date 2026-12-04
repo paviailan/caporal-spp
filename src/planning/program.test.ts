@@ -45,8 +45,10 @@ describe("generateInitialProgram", () => {
   it("keeps prerequisites before dependent chapters", () => {
     const program = generateInitialProgram(base);
     const sessions = program.weeks.flatMap((week) => week.sessions);
-    const lastPrerequisite = sessions.filter((session) => session.chapterId === "MATH-01").at(-1);
-    const firstDependent = sessions.find((session) => session.chapterId === "MATH-02");
+    const prerequisiteLearning = sessions.filter((session) => session.chapterId === "MATH-01" && session.type !== "review");
+    const dependentLearning = sessions.filter((session) => session.chapterId === "MATH-02" && session.type !== "review");
+    const lastPrerequisite = prerequisiteLearning.at(-1);
+    const firstDependent = dependentLearning[0];
     expect(lastPrerequisite).toBeDefined();
     expect(firstDependent).toBeDefined();
     expect(lastPrerequisite!.date <= firstDependent!.date).toBe(true);
@@ -117,7 +119,8 @@ describe("generateInitialProgram", () => {
     const learning = sessions.find((session) => session.type === "learning");
     const reviews = sessions.filter((session) => session.type === "review");
     expect(learning).toBeDefined();
-    expect(reviews.length).toBeGreaterThanOrEqual(3);
+    expect(reviews).toHaveLength(5);
+    expect(reviews.map((review) => review.id)).toEqual(expect.arrayContaining(["initial-1-review-MATH-01-d1", "initial-1-review-MATH-01-d3", "initial-1-review-MATH-01-d7", "initial-1-review-MATH-01-d14", "initial-1-review-MATH-01-d30"]));
     expect(reviews.every((review) => review.date > learning!.date)).toBe(true);
     for (const week of program.weeks) {
       expect(week.plannedMinutes).toBeLessThanOrEqual(week.availableMinutes);

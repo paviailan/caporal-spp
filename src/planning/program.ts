@@ -339,6 +339,9 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
       || a.id.localeCompare(b.id));
   }
   const uniqueUnscheduledReviewChapterIds = [...new Set(unscheduledReviewChapterIds)];
+  if (uniqueUnscheduledReviewChapterIds.length > 0) {
+    warnings.push(`${uniqueUnscheduledReviewChapterIds.length} chapitre(s) ont au moins une révision espacée impossible à placer avant le concours.`);
+  }
 
   if (chapterIndex < orderedChapters.length) {
     unscheduledChapterIds.push(...orderedChapters.slice(chapterIndex).map((chapter) => chapter.id));
