@@ -1,0 +1,280 @@
+import type { ChapterAssessment } from "./assessment";
+import type { ExamTrack } from "./types";
+
+export interface ProgramChapter {
+  id: string;
+  track: ExamTrack;
+  domain: string;
+  title: string;
+  estimatedMinutes: number;
+  importance: 1 | 2 | 3 | 4 | 5;
+  prerequisiteIds?: string[];
+}
+
+export interface WeeklyAvailability {
+  /** JavaScript weekday: 0 = Sunday, 1 = Monday, ..., 6 = Saturday. */
+  weekday: number;
+  minutes: number;
+}
+
+export type ProgramSessionType = "learning" | "practice" | "review";
+
+export interface ProgramSession {
+  id: string;
+  track: ExamTrack;
+  date: string;
+  weekNumber: number;
+  chapterId: string;
+  title: string;
+  type: ProgramSessionType;
+  durationMinutes: number;
+  priority: number;
+}
+
+export interface ProgramWeek {
+  weekNumber: number;
+  startDate: string;
+  endDate: string;
+  plannedMinutes: number;
+  availableMinutes: number;
+  sessions: ProgramSession[];
+}
+
+export interface InitialProgram {
+  track: ExamTrack;
+  startDate: string;
+  examDate: string;
+  generatedAtVersion: number;
+  weeks: ProgramWeek[];
+  totalPlannedMinutes: number;
+  totalAvailableMinutes: number;
+  warnings: string[];
+  unscheduledChapterIds: string[];
+}
+
+export interface InitialProgramInput {
+  track: ExamTrack;
+  startDate: string;
+  examDate: string;
+  planVersion: number;
+  availability: WeeklyAvailability[];
+  weeklyTargetMinutes?: number;
+  chapters: ProgramChapter[];
+  assessments?: ChapterAssessment[];
+}
+
+const DAY_MS = 86_400_000;
+const MAX_SESSION_MINUTES = 60;
+
+function parseDate(value: string, field: string): number {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error(`${field} must use YYYY-MM-DD`);
+  const timestamp = Date.parse(`${value}T00:00:00.000Z`);
+  if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== value) {
+    throw new Error(`${field} must be a real calendar date`);
+  }
+  return timestamp;
+}
+
+function dateString(timestamp: number): string {
+  return new Date(timestamp).toISOString().slice(0, 10);
+}
+
+function assertTrack(track: string): asserts track is ExamTrack {
+  if (track !== "external-classic" && track !== "external-spv") {
+    throw new Error("Unsupported exam track");
+  }
+}
+
+function orderChapters(chapters: ProgramChapter[], priorities: Map<string, number>): ProgramChapter[] {
+  const byId = new Map(chapters.map((chapter) => [chapter.id, chapter]));
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const ordered: ProgramChapter[] = [];
+
+  const visit = (chapter: ProgramChapter) => {
+    if (visited.has(chapter.id)) return;
+    if (visiting.has(chapter.id)) throw new Error(`Circular chapter prerequisite involving ${chapter.id}`);
+    visiting.add(chapter.id);
+    for (const prerequisiteId of [...(chapter.prerequisiteIds ?? [])].sort()) {
+      const prerequisite = byId.get(prerequisiteId);
+      if (!prerequisite) throw new Error(`Unknown prerequisite ${prerequisiteId} for chapter ${chapter.id}`);
+      visit(prerequisite);
+    }
+    visiting.delete(chapter.id);
+    visited.add(chapter.id);
+    ordered.push(chapter);
+  };
+
+  const roots = [...chapters].sort((a, b) =>
+    (priorities.get(b.id) ?? 0) - (priorities.get(a.id) ?? 0)
+    || b.importance - a.importance
+    || a.id.localeCompare(b.id)
+  );
+  for (const chapter of roots) visit(chapter);
+  return ordered;
+}
+
+/**
+ * Builds a deterministic first study programme from a validated chapter catalogue
+ * and recurring weekly availability. This is a draft generator: callers must
+ * persist it as a proposal and obtain candidate approval before activation.
+ */
+export function generateInitialProgram(input: InitialProgramInput): InitialProgram {
+  assertTrack(input.track);
+  const start = parseDate(input.startDate, "startDate");
+  const exam = parseDate(input.examDate, "examDate");
+  if (exam <= start) throw new Error("examDate must be after startDate");
+  if (!Number.isInteger(input.planVersion) || input.planVersion < 1) {
+    throw new Error("planVersion must be a positive integer");
+  }
+  if (!Array.isArray(input.availability) || input.availability.length === 0) {
+    throw new Error("At least one weekly availability slot is required");
+  }
+  const availabilityByDay = new Map<number, number>();
+  for (const slot of input.availability) {
+    if (!Number.isInteger(slot.weekday) || slot.weekday < 0 || slot.weekday > 6) {
+      throw new Error("availability weekday must be between 0 and 6");
+    }
+    if (!Number.isInteger(slot.minutes) || slot.minutes < 20 || slot.minutes > 600) {
+      throw new Error("availability minutes must be between 20 and 600");
+    }
+    if (availabilityByDay.has(slot.weekday)) throw new Error("Availability weekdays must be unique");
+    availabilityByDay.set(slot.weekday, slot.minutes);
+  }
+  if (input.weeklyTargetMinutes !== undefined
+    && (!Number.isInteger(input.weeklyTargetMinutes) || input.weeklyTargetMinutes < 20)) {
+    throw new Error("weeklyTargetMinutes must be at least 20");
+  }
+  if (!Array.isArray(input.chapters) || input.chapters.length === 0) {
+    throw new Error("At least one chapter is required");
+  }
+
+  const chapterIds = new Set<string>();
+  for (const chapter of input.chapters) {
+    if (!chapter.id.trim() || chapter.id !== chapter.id.trim() || chapterIds.has(chapter.id)) {
+      throw new Error("Chapter IDs must be unique, non-empty and trimmed");
+    }
+    chapterIds.add(chapter.id);
+    assertTrack(chapter.track);
+    if (chapter.track !== input.track) throw new Error("Cannot mix chapters from different exam tracks");
+    if (!chapter.title.trim() || !chapter.domain.trim()) throw new Error(`Chapter ${chapter.id} needs a title and domain`);
+    if (!Number.isInteger(chapter.estimatedMinutes) || chapter.estimatedMinutes < 20) {
+      throw new Error(`estimatedMinutes for ${chapter.id} must be at least 20`);
+    }
+    if (![1, 2, 3, 4, 5].includes(chapter.importance)) {
+      throw new Error(`importance for ${chapter.id} must be between 1 and 5`);
+    }
+    if (chapter.prerequisiteIds && new Set(chapter.prerequisiteIds).size !== chapter.prerequisiteIds.length) {
+      throw new Error(`Duplicate prerequisites for chapter ${chapter.id}`);
+    }
+  }
+
+  const assessmentByChapter = new Map<string, ChapterAssessment>();
+  for (const assessment of input.assessments ?? []) {
+    if (assessment.track !== input.track) throw new Error("Cannot mix assessments from different exam tracks");
+    if (!chapterIds.has(assessment.chapterId)) throw new Error(`Assessment references unknown chapter ${assessment.chapterId}`);
+    if (assessmentByChapter.has(assessment.chapterId)) throw new Error(`Duplicate assessment for chapter ${assessment.chapterId}`);
+    assessmentByChapter.set(assessment.chapterId, assessment);
+  }
+
+  const priorities = new Map<string, number>();
+  for (const chapter of input.chapters) {
+    const assessment = assessmentByChapter.get(chapter.id);
+    const assessmentBoost = assessment
+      ? assessment.status === "fragile" ? 30
+        : assessment.status === "in-progress" || assessment.status === "to-discover" ? 15
+          : assessment.status === "mastered" ? -20 : 0
+      : 0;
+    priorities.set(chapter.id, Math.max(0, Math.min(100, chapter.importance * 12 + assessmentBoost)));
+  }
+  const orderedChapters = orderChapters(input.chapters, priorities);
+
+  const weeks: ProgramWeek[] = [];
+  let totalAvailableMinutes = 0;
+  let totalPlannedMinutes = 0;
+  let chapterIndex = 0;
+  let remainingChapterMinutes = orderedChapters[0]?.estimatedMinutes ?? 0;
+  const unscheduledChapterIds: string[] = [];
+  const warnings: string[] = [];
+  let currentWeekNumber = 0;
+  let week: ProgramWeek | null = null;
+  let weeklyRemaining = 0;
+
+  for (let day = start; day <= exam; day += DAY_MS) {
+    const weekday = new Date(day).getUTCDay();
+    if (weekday === 1 || week === null) {
+      currentWeekNumber += 1;
+      const monday = weekday === 1 ? day : day - ((weekday + 6) % 7) * DAY_MS;
+      const weekEnd = Math.min(monday + 6 * DAY_MS, exam);
+      week = {
+        weekNumber: currentWeekNumber,
+        startDate: dateString(Math.max(start, monday)),
+        endDate: dateString(weekEnd),
+        plannedMinutes: 0,
+        availableMinutes: 0,
+        sessions: []
+      };
+      weeks.push(week);
+      const weeklyRaw = [...availabilityByDay.values()].reduce((sum, minutes) => sum + minutes, 0);
+      weeklyRemaining = input.weeklyTargetMinutes === undefined
+        ? weeklyRaw
+        : Math.min(weeklyRaw, input.weeklyTargetMinutes);
+    }
+
+    const dayMinutes = availabilityByDay.get(weekday) ?? 0;
+    if (dayMinutes === 0 || !week) continue;
+    const weekDayCapacity = Math.min(dayMinutes, weeklyRemaining);
+    week.availableMinutes += weekDayCapacity;
+    totalAvailableMinutes += weekDayCapacity;
+    let dayRemaining = weekDayCapacity;
+
+    while (dayRemaining >= 20 && chapterIndex < orderedChapters.length) {
+      const chapter = orderedChapters[chapterIndex];
+      const duration = Math.min(MAX_SESSION_MINUTES, dayRemaining, remainingChapterMinutes);
+      if (duration < 20) break;
+      const assessment = assessmentByChapter.get(chapter.id);
+      const status = assessment?.status;
+      const type = status === "fragile" || status === "in-progress" ? "practice" : "learning";
+      const sessionIndex = week.sessions.length + 1;
+      week.sessions.push({
+        id: `initial-${input.planVersion}-w${currentWeekNumber}-${chapter.id}-${sessionIndex}`,
+        track: input.track,
+        date: dateString(day),
+        weekNumber: currentWeekNumber,
+        chapterId: chapter.id,
+        title: type === "practice" ? `Renforcement · ${chapter.title}` : `Découverte · ${chapter.title}`,
+        type,
+        durationMinutes: duration,
+        priority: priorities.get(chapter.id) ?? 0
+      });
+      week.plannedMinutes += duration;
+      totalPlannedMinutes += duration;
+      dayRemaining -= duration;
+      weeklyRemaining -= duration;
+      remainingChapterMinutes -= duration;
+      if (remainingChapterMinutes === 0) {
+        chapterIndex += 1;
+        remainingChapterMinutes = orderedChapters[chapterIndex]?.estimatedMinutes ?? 0;
+      }
+    }
+  }
+
+  if (chapterIndex < orderedChapters.length) {
+    unscheduledChapterIds.push(...orderedChapters.slice(chapterIndex).map((chapter) => chapter.id));
+    warnings.push(`${unscheduledChapterIds.length} chapitre(s) ne peuvent pas être entièrement planifiés avant la date du concours avec les disponibilités indiquées.`);
+  }
+  if (totalPlannedMinutes === 0) warnings.push("Aucune séance n'a pu être planifiée : vérifie les disponibilités et la période.");
+  if (weeks.length < 2) warnings.push("La période est courte : un programme de préparation complet peut nécessiter un délai plus long.");
+
+  return {
+    track: input.track,
+    startDate: input.startDate,
+    examDate: input.examDate,
+    generatedAtVersion: input.planVersion,
+    weeks,
+    totalPlannedMinutes,
+    totalAvailableMinutes,
+    warnings,
+    unscheduledChapterIds
+  };
+}

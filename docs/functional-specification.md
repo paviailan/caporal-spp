@@ -109,3 +109,8 @@ Présenter la progression par domaine et chapitre, les compétences solides et f
 Workflow : brouillon → relecture → validation experte si nécessaire → publication → mise à jour requise ou archivage.
 
 Chaque question et cours possède un identifiant stable, une voie, un domaine, un niveau, une explication, des sources, une date de vérification et un statut éditorial. Les contenus réglementaires et opérationnels sont vérifiés à partir de sources officielles à jour. Les contenus SUAP et opérationnels nécessitent une validation qualifiée. Les droits de reproduction et licences sont contrôlés.
+
+
+## 11. Génération initiale multi-semaines
+
+Le générateur V1 construit un programme candidat déterministe à partir du parcours, de la période de préparation, du catalogue pédagogique, des prérequis et des disponibilités hebdomadaires. Il respecte les jours disponibles et les plafonds de charge, signale les chapitres impossibles à planifier avant l'échéance et n'active jamais le programme sans validation explicite. La première tranche ne couvre pas encore les examens blancs, les oraux, le sport ni la répétition espacée complète.

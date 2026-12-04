@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import { generateInitialProgram } from "./program";
+import type { InitialProgramInput, ProgramChapter } from "./program";
+
+const chapters: ProgramChapter[] = [
+  { id: "MATH-01", track: "external-classic", domain: "maths", title: "Calculs", estimatedMinutes: 120, importance: 4 },
+  { id: "MATH-02", track: "external-classic", domain: "maths", title: "Fractions", estimatedMinutes: 90, importance: 5, prerequisiteIds: ["MATH-01"] },
+  { id: "TEXT-01", track: "external-classic", domain: "text", title: "Compréhension", estimatedMinutes: 100, importance: 3 }
+];
+
+const base: InitialProgramInput = {
+  track: "external-classic",
+  startDate: "2026-12-07",
+  examDate: "2027-03-31",
+  planVersion: 1,
+  availability: [
+    { weekday: 1, minutes: 60 },
+    { weekday: 3, minutes: 60 },
+    { weekday: 6, minutes: 90 }
+  ],
+  chapters
+};
+
+describe("generateInitialProgram", () => {
+  it("generates a deterministic multi-week programme within weekly availability", () => {
+    const first = generateInitialProgram(base);
+    expect(first).toEqual(generateInitialProgram(base));
+    expect(first.weeks.length).toBeGreaterThan(2);
+    for (const week of first.weeks) {
+      expect(week.plannedMinutes).toBeLessThanOrEqual(week.availableMinutes);
+    }
+  });
+
+  it("never schedules sessions outside the preparation period or on unavailable days", () => {
+    const program = generateInitialProgram(base);
+    const allowed = new Set(base.availability.map((slot) => slot.weekday));
+    for (const session of program.weeks.flatMap((week) => week.sessions)) {
+      expect(session.date >= base.startDate && session.date <= base.examDate).toBe(true);
+      expect(allowed.has(new Date(`${session.date}T00:00:00.000Z`).getUTCDay())).toBe(true);
+      expect(session.durationMinutes).toBeLessThanOrEqual(60);
+    }
+  });
+
+  it("keeps prerequisites before dependent chapters", () => {
+    const program = generateInitialProgram(base);
+    const sessions = program.weeks.flatMap((week) => week.sessions);
+    const lastPrerequisite = sessions.filter((session) => session.chapterId === "MATH-01").at(-1);
+    const firstDependent = sessions.find((session) => session.chapterId === "MATH-02");
+    expect(lastPrerequisite).toBeDefined();
+    expect(firstDependent).toBeDefined();
+    expect(lastPrerequisite!.date <= firstDependent!.date).toBe(true);
+    if (lastPrerequisite!.date === firstDependent!.date) {
+      expect(sessions.indexOf(lastPrerequisite!)).toBeLessThan(sessions.indexOf(firstDependent!));
+    }
+  });
+
+  it("reports chapters that cannot fit before the exam rather than silently dropping them", () => {
+    const program = generateInitialProgram({
+      ...base, examDate: "2026-12-08",
+      availability: [{ weekday: 1, minutes: 30 }]
+    });
+    expect(program.unscheduledChapterIds.length).toBeGreaterThan(0);
+    expect(program.warnings.length).toBeGreaterThan(0);
+  });
+
+  it("rejects chapters and assessments from another track", () => {
+    expect(() => generateInitialProgram({
+      ...base, chapters: [...chapters, {
+        id: "SPV-INC", track: "external-spv", domain: "SPV", title: "Incendie",
+        estimatedMinutes: 60, importance: 5
+      }]
+    })).toThrow(/different exam track/);
+  });
+
+  it("rejects circular or unknown prerequisites", () => {
+    expect(() => generateInitialProgram({
+      ...base, chapters: [
+        { ...chapters[0], prerequisiteIds: ["MATH-02"] },
+        chapters[1]
+      ]
+    })).toThrow(/Circular chapter prerequisite/);
+    expect(() => generateInitialProgram({
+      ...base, chapters: [{ ...chapters[0], prerequisiteIds: ["UNKNOWN"] }]
+    })).toThrow(/Unknown prerequisite/);
+  });
+
+  it("rejects invalid dates, duplicate availability days and malformed capacities", () => {
+    expect(() => generateInitialProgram({ ...base, startDate: "2026-02-30" })).toThrow(/real calendar date/);
+    expect(() => generateInitialProgram({ ...base, examDate: "2026-12-01" })).toThrow(/after startDate/);
+    expect(() => generateInitialProgram({
+      ...base, availability: [{ weekday: 1, minutes: 60 }, { weekday: 1, minutes: 90 }]
+    })).toThrow(/unique/);
+    expect(() => generateInitialProgram({
+      ...base, availability: [{ weekday: 1, minutes: 10 }]
+    })).toThrow(/between 20 and 600/);
+  });
+
+  it("does not mutate the source chapter catalogue", () => {
+    const before = structuredClone(chapters);
+    generateInitialProgram(base);
+    expect(chapters).toEqual(before);
+  });
+});
