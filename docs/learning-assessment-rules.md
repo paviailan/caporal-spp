@@ -36,10 +36,3 @@ Ces seuils sont des paramètres pédagogiques initiaux à calibrer sur des donn�
 - chapitre maîtrisé : révision d'entretien sous 21 jours.
 
 Une réussite durable ne supprime donc jamais définitivement le chapitre du programme.
-
-
-## Raccordement au planning hebdomadaire
-
-Les bilans de chapitre arrivés à échéance peuvent être transformés en tâches candidates par le module de raccordement au planning. Le parcours de chaque bilan doit correspondre au parcours du planning ; un bilan d'un autre parcours provoque une erreur explicite. Une tâche déjà présente pour le même chapitre dans la semaine n'est pas ajoutée une seconde fois.
-
-Les tâches candidates sont transmises au moteur hebdomadaire existant. Celui-ci arbitre selon la capacité disponible et la priorité, sans modifier le planning actif. Une proposition de révision n'est appliquée qu'après acceptation explicite du candidat ; un refus laisse le planning inchangé et une acceptation partielle n'applique que les changements sélectionnés. Les détails pratiques de chaque séance (titre, durée et date) doivent être fournis explicitement par le catalogue pédagogique ; ils ne sont pas inventés par le moteur de maîtrise.

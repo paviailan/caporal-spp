@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assessChapterMastery } from "./assessment";
-import { createChapterReviewTask, createWeeklyProposalWithChapterReviews } from "./assessment-planning";
+import { createChapterReviewTask } from "./assessment-planning";
 import type { ChapterAssessmentEvidence, LearningAttempt } from "./assessment";
 
 function attempt(
@@ -196,81 +196,4 @@ describe("createChapterReviewTask", () => {
   });
 });
 
-});
-
-describe("createWeeklyProposalWithChapterReviews", () => {
-  const reviewOptions = {
-    "MATH-04": {
-      id: "review-MATH-04", title: "Révision des fractions",
-      scheduledDate: "2026-12-21", durationMinutes: 25
-    }
-  };
-
-  it("connects due assessments to the existing proposal without changing active tasks", () => {
-    const assessment = assessChapterMastery(goodEvidence(), "2026-12-20");
-    const input = {
-      proposalId: "proposal-review", sourcePlanVersion: 3,
-      track: "external-classic" as const, weekStart: "2026-12-21",
-      availableMinutes: 60, tasks: []
-    };
-    const proposal = createWeeklyProposalWithChapterReviews(input, [assessment], reviewOptions);
-    expect(proposal.changes).toContainEqual(expect.objectContaining({
-      taskId: "review-MATH-04", type: "add",
-      task: expect.objectContaining({ track: "external-classic", chapterId: "MATH-04" })
-    }));
-    expect(input.tasks).toEqual([]);
-  });
-
-  it("does not create reviews before their due date", () => {
-    const assessment = assessChapterMastery(goodEvidence(), "2026-11-25");
-    const proposal = createWeeklyProposalWithChapterReviews({
-      proposalId: "proposal-not-due", sourcePlanVersion: 1,
-      track: "external-classic", weekStart: "2026-11-30",
-      availableMinutes: 60, tasks: []
-    }, [assessment], reviewOptions);
-    expect(proposal.changes.some((change) => change.taskId === "review-MATH-04")).toBe(false);
-  });
-
-  it("rejects assessments from the other exam track", () => {
-    const assessment = assessChapterMastery(goodEvidence(), "2026-12-20");
-    expect(() => createWeeklyProposalWithChapterReviews({
-      proposalId: "proposal-wrong-track", sourcePlanVersion: 1,
-      track: "external-spv", weekStart: "2026-12-21",
-      availableMinutes: 60, tasks: []
-    }, [assessment], reviewOptions)).toThrow(/same exam track/);
-  });
-
-  it("does not duplicate a chapter already present in active or proposed tasks", () => {
-    const assessment = assessChapterMastery(goodEvidence(), "2026-12-20");
-    const proposal = createWeeklyProposalWithChapterReviews({
-      proposalId: "proposal-no-duplicate", sourcePlanVersion: 1,
-      track: "external-classic", weekStart: "2026-12-21",
-      availableMinutes: 60,
-      tasks: [{
-        id: "existing-MATH-04", track: "external-classic",
-        chapterId: "MATH-04", title: "Travail déjà planifié",
-        scheduledDate: "2026-12-22", durationMinutes: 25,
-        priority: 50, required: false, status: "planned"
-      }]
-    }, [assessment], reviewOptions);
-    expect(proposal.changes.some((change) => change.taskId === "review-MATH-04")).toBe(false);
-  });
-
-  it("requires explicit task details for every due chapter that needs a review", () => {
-    const assessment = assessChapterMastery(goodEvidence(), "2026-12-20");
-    expect(() => createWeeklyProposalWithChapterReviews({
-      proposalId: "proposal-missing-options", sourcePlanVersion: 1,
-      track: "external-classic", weekStart: "2026-12-21",
-      availableMinutes: 60, tasks: []
-    }, [assessment], {})).toThrow(/Missing review task options/);
-  });
-
-  it("rejects duplicate chapter assessments rather than scheduling twice", () => {
-    const assessment = assessChapterMastery(goodEvidence(), "2026-12-20");
-    expect(() => createWeeklyProposalWithChapterReviews({
-      proposalId: "proposal-duplicate", sourcePlanVersion: 1,
-      track: "external-classic", weekStart: "2026-12-21",
-      availableMinutes: 60, tasks: []
-    }, [assessment, assessment], reviewOptions)).toThrow(/Duplicate chapter assessment/);
-  });
 });
