@@ -230,7 +230,7 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
         throw new Error("Mock exam part IDs must be unique, non-empty and trimmed");
       }
       partIds.add(part.id);
-      if (!part.title.trim()) throw new Error(`Mock exam part ${part.id} needs a title`);
+      if (!part.title.trim() || part.title !== part.title.trim()) throw new Error(`Mock exam part ${part.id} needs a trimmed title`);
       if (!Number.isInteger(part.durationMinutes) || part.durationMinutes < 20 || part.durationMinutes > 60) {
         throw new Error(`Mock exam part ${part.id} duration must be between 20 and 60 minutes`);
       }
@@ -347,6 +347,7 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
   // consume the only contiguous block that a timed exam requires.
   if (input.mockExamPolicy) {
     const policy = input.mockExamPolicy;
+    if (policy.firstWeekNumber > weeks.length) throw new Error("mockExamPolicy.firstWeekNumber exceeds the programme length");
     for (let weekNumber = policy.firstWeekNumber; weekNumber <= weeks.length; weekNumber += policy.cadenceWeeks) {
       const targetWeek = weeks[weekNumber - 1];
       if (!targetWeek) continue;

@@ -155,6 +155,14 @@ describe("generateInitialProgram", () => {
       ...base,
       mockExamPolicy: { ...policy, track: "external-classic", parts: [{ id: " ", title: "Maths", durationMinutes: 60 }] }
     })).toThrow(/unique, non-empty and trimmed/);
+    expect(() => generateInitialProgram({
+      ...base,
+      mockExamPolicy: { ...policy, track: "external-classic", firstWeekNumber: 99 }
+    })).toThrow(/exceeds the programme length/);
+    expect(() => generateInitialProgram({
+      ...base,
+      mockExamPolicy: { ...policy, track: "external-classic", parts: [{ id: "inc", title: " Maths ", durationMinutes: 60 }] }
+    })).toThrow(/trimmed title/);
   });
 
   it("reports mock exams that cannot fit into one contiguous available block", () => {
