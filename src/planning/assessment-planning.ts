@@ -1,5 +1,6 @@
 import type { ChapterAssessment } from "./assessment";
-import type { PlanningTask } from "./types";
+import type { PlanningInput, PlanningProposal, PlanningTask } from "./types";
+import { createWeeklyProposal } from "./engine";
 
 export interface ChapterReviewTaskOptions {
   id: string;
@@ -54,4 +55,58 @@ export function createChapterReviewTask(
     required: options.required ?? false,
     status: "planned"
   };
+}
+
+/**
+ * Bridges chapter-level mastery assessments into the existing weekly proposal
+ * flow. Due reviews are candidates only: createWeeklyProposal decides capacity,
+ * and applyProposalDecision still requires the candidate's explicit approval.
+ *
+ * Assessments from another track are rejected rather than silently ignored.
+ * A chapter already represented in this week's active/proposed tasks is not
+ * duplicated.
+ */
+export function createWeeklyProposalWithChapterReviews(
+  input: PlanningInput,
+  assessments: ChapterAssessment[],
+  optionsByChapter: Record<string, ChapterReviewTaskOptions>
+): PlanningProposal {
+  if (!Array.isArray(assessments)) throw new Error("assessments must be an array");
+
+  const seenChapters = new Set<string>();
+  const existingChapterIds = new Set(
+    [...input.tasks, ...(input.proposedTasks ?? [])]
+      .map((task) => task.chapterId)
+      .filter((chapterId): chapterId is string => Boolean(chapterId))
+  );
+
+  const dueAssessments = [...assessments]
+    .sort((a, b) => a.chapterId.localeCompare(b.chapterId));
+
+  const generatedTasks: PlanningTask[] = [];
+  for (const assessment of dueAssessments) {
+    if (assessment.track !== input.track) {
+      throw new Error("Assessment and weekly planning input must use the same exam track");
+    }
+    if (!assessment.chapterId.trim() || assessment.chapterId !== assessment.chapterId.trim()) {
+      throw new Error("Assessment chapterId must be non-empty and trimmed");
+    }
+    if (seenChapters.has(assessment.chapterId)) {
+      throw new Error(`Duplicate chapter assessment: ${assessment.chapterId}`);
+    }
+    seenChapters.add(assessment.chapterId);
+
+    if (!assessment.isDue || existingChapterIds.has(assessment.chapterId)) continue;
+    const options = optionsByChapter[assessment.chapterId];
+    if (!options) {
+      throw new Error(`Missing review task options for due chapter: ${assessment.chapterId}`);
+    }
+    const task = createChapterReviewTask(assessment, options);
+    if (task) generatedTasks.push(task);
+  }
+
+  return createWeeklyProposal({
+    ...input,
+    proposedTasks: [...(input.proposedTasks ?? []), ...generatedTasks]
+  });
 }
