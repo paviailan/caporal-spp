@@ -6,11 +6,11 @@ Le générateur initial reçoit un parcours, une date de début, une date de con
 
 ### Phases pédagogiques
 
-Chaque semaine reçoit une phase indicative : fondations, application, consolidation ou révision finale. La première et la dernière phase sont garanties dès que la préparation couvre au moins deux semaines ; une préparation d’une seule semaine reste en fondations. Les seuils de répartition sont des heuristiques initiales, pas des prescriptions officielles. Ces libellés n’affirment pas qu’un examen blanc est déjà planifié.
+Chaque semaine reçoit une phase indicative : fondations, application, consolidation ou révision finale. Une préparation d’une semaine reste en fondations. À partir de quatre semaines, le moteur garantit les quatre phases dans l’ordre ; pour les périodes de deux ou trois semaines, seules les phases compatibles avec la durée sont affichées. Les seuils de répartition sont des heuristiques initiales, pas des prescriptions officielles. Ces libellés n’affirment pas qu’un examen blanc est déjà planifié.
 
 ### Examens blancs configurables
 
-Le générateur peut recevoir une politique d’examen blanc propre au parcours : semaine de démarrage, cadence et parties chronométrées. Chaque partie est limitée à 60 minutes ; toutes les parties d’un même examen sont placées le même jour dans un bloc continu suffisant. Les durées et intitulés ne sont pas codés en dur : ils doivent provenir des règles officielles vérifiées pour la session et la voie concernées. Si aucun bloc n’est disponible, la semaine concernée est signalée sans dépasser les disponibilités.
+Le générateur reçoit une politique d’examen blanc propre au parcours : semaine de démarrage, cadence et parties chronométrées. Chaque partie est limitée à 60 minutes ; toutes les parties d’un même examen sont placées le même jour dans un bloc continu suffisant. Les règles nationales versionnées sont définies dans `official-exam-policy.ts` avec leurs références Légifrance. Le moteur de planification reste générique et reçoit la politique en entrée. Avant toute utilisation pour une session réelle, l’arrêté d’ouverture et les consignes de l’autorité organisatrice doivent être contrôlés. Si aucun bloc n’est disponible, la semaine concernée est signalée sans dépasser les disponibilités.
 
 ### Règles
 
@@ -29,7 +29,7 @@ Le générateur peut recevoir une politique d’examen blanc propre au parcours 
 
 ### Limites connues de cette première version
 
-Le générateur répartit les temps pédagogiques estimés du catalogue, attribue une phase indicative à chaque semaine, ajoute une première répétition espacée et peut planifier des examens blancs à partir d'une politique officielle vérifiée fournie en entrée. La préparation orale et le module physique ne sont pas encore planifiés. Il n'est pas encore connecté à la persistance, au diagnostic de l'interface ni au moteur hebdomadaire. Les durées et priorités du catalogue devront être calibrées par l'équipe pédagogique.
+Le générateur répartit les temps pédagogiques estimés du catalogue, attribue une phase indicative à chaque semaine, ajoute des révisions espacées et peut planifier les examens blancs et la préparation orale à partir de politiques versionnées. Le module de préparation physique n'est pas encore planifié. Le générateur n'est pas encore raccordé à la persistance, au parcours d'onboarding, au diagnostic de l'interface ni au moteur hebdomadaire. Les durées, priorités et seuils pédagogiques du catalogue devront être calibrés avec des formateurs et experts.
 
 ## Référentiel réglementaire des examens blancs
 
@@ -46,7 +46,7 @@ Les durées et intitulés sont reliés au décret n° 2020-1474, article 2, et l
 
 Le décret n° 2020-1474, article 4, fixe l'entretien du concours externe de caporal à 15 minutes, dont 5 minutes au plus de présentation. Le module conserve cette durée comme format officiel de l'épreuve, mais distingue clairement les séances d'entraînement : elles sont configurables (durée, cadence et thèmes) et ne prétendent pas reproduire à chaque fois la durée de l'entretien réel.
 
-Le générateur peut ajouter des séances de préparation orale en utilisant uniquement les disponibilités restantes, après les apprentissages et examens blancs, avant les rappels espacés. Les thèmes tournent dans l'ordre fourni par le catalogue pédagogique. Les semaines sans créneau suffisant sont signalées ; aucune séance n'est ajoutée en surcharge. La préparation orale reste désactivable en omettant sa politique dans l'entrée.
+Le générateur peut ajouter des séances de préparation orale en utilisant uniquement les disponibilités restantes, après les apprentissages et examens blancs, avant les rappels espacés. Les thèmes tournent dans l'ordre fourni par le catalogue pédagogique. Les semaines sans créneau suffisant sont signalées ; aucune séance n'est ajoutée en surcharge. La préparation orale reste désactivable en omettant sa politique dans l'entrée. Le simulateur de jury assisté par IA, l'enregistrement audio et l'analyse détaillée des réponses ne sont pas encore implémentés.
 
 
 Les tests d'intégration génèrent désormais un programme complet à partir de chacun des deux catalogues et vérifient que tous les chapitres sont planifiés sans mélange de parcours ni dépassement de capacité. Le contrôle du catalogue détecte également les cycles de prérequis avant l'appel au générateur.
