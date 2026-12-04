@@ -95,3 +95,86 @@ describe("applyProposalDecision", () => {
     expect(() => applyProposalDecision(tasks, 3, malformed, { type: "accept-all" })).toThrow(/unknown active task/);
   });
 });
+
+
+describe("proposed task additions", () => {
+  const review: PlanningTask = {
+    id: "review-MATH-04", track: "external-classic",
+    chapterId: "MATH-04", title: "Révision des fractions",
+    scheduledDate: "2026-12-04", durationMinutes: 30,
+    priority: 95, required: false, status: "planned"
+  };
+  const proposal = createWeeklyProposal({
+    ...input, availableMinutes: 150, proposedTasks: [review]
+  });
+
+  it("adds a due review only to the proposal and within capacity", () => {
+    expect(proposal.changes.find((change) => change.taskId === review.id))
+      .toMatchObject({ type: "add", reasonCode: "spaced_review_added", task: review });
+    expect(proposal.changes.find((change) => change.taskId === "low-1")?.type).toBe("remove");
+    expect(proposal.plannedMinutes).toBeLessThanOrEqual(proposal.availableMinutes);
+    expect(tasks.map((task) => task.id)).not.toContain(review.id);
+  });
+
+  it("applies an addition only after explicit full approval", () => {
+    const result = applyProposalDecision(tasks, 3, proposal, { type: "accept-all" });
+    expect(result.tasks.find((task) => task.id === review.id)).toMatchObject(review);
+    expect(result.appliedChangeIds).toContain(review.id);
+  });
+
+  it("supports partial approval when the candidate also accepts the displaced task removal", () => {
+    const result = applyProposalDecision(tasks, 3, proposal, {
+      type: "accept-selected", changeIds: [review.id, "low-1"]
+    });
+    expect(result.tasks.map((task) => task.id)).toContain(review.id);
+    expect(result.tasks.map((task) => task.id)).not.toContain("low-1");
+    expect(result.tasks.map((task) => task.id)).toContain("high-1");
+  });
+
+  it("blocks partial approval that would exceed available time", () => {
+    expect(() => applyProposalDecision(tasks, 3, proposal, {
+      type: "accept-selected", changeIds: [review.id]
+    })).toThrow(/exceed available planning capacity/);
+  });
+
+  it("does not add a candidate task when no capacity remains", () => {
+    const noCapacity = createWeeklyProposal({
+      ...input, availableMinutes: 120,
+      proposedTasks: [{ ...review, priority: 70 }]
+    });
+    expect(noCapacity.changes.some((change) => change.taskId === review.id)).toBe(false);
+    expect(noCapacity.alerts.some((alert) => alert.includes(review.title))).toBe(true);
+    expect(applyProposalDecision(tasks, 3, noCapacity, { type: "accept-all" }).tasks)
+      .not.toContainEqual(expect.objectContaining({ id: review.id }));
+  });
+
+  it("leaves the active plan unchanged when the proposal containing an addition is rejected", () => {
+    const result = applyProposalDecision(tasks, 3, proposal, { type: "reject" });
+    expect(result.tasks).toEqual(tasks);
+    expect(result.appliedChangeIds).toEqual([]);
+  });
+
+  it("rejects proposed additions with duplicate IDs, another track, or an out-of-week date", () => {
+    expect(() => createWeeklyProposal({ ...input, proposedTasks: [{ ...review, id: "high-1" }] }))
+      .toThrow(/already exists/);
+    expect(() => createWeeklyProposal({ ...input, proposedTasks: [{ ...review, track: "external-spv" }] }))
+      .toThrow(/mix exam tracks/);
+    expect(() => createWeeklyProposal({ ...input, proposedTasks: [{ ...review, scheduledDate: "2026-12-07" }] }))
+      .toThrow(/outside the planning week/);
+  });
+
+  it("rejects a tampered addition that is already active or has the wrong track", () => {
+    const change = proposal.changes.find((item) => item.taskId === review.id);
+    if (!change || change.type !== "add") throw new Error("expected an addition change");
+    const duplicated = { ...proposal, changes: proposal.changes.map((item) =>
+      item.taskId === review.id ? { ...item, task: { ...review, id: "high-1" } } : item
+    ) };
+    expect(() => applyProposalDecision(tasks, 3, duplicated, { type: "accept-all" }))
+      .toThrow(/match its change ID/);
+    const wrongTrack = { ...proposal, changes: proposal.changes.map((item) =>
+      item.taskId === review.id ? { ...item, task: { ...review, track: "external-spv" } } : item
+    ) };
+    expect(() => applyProposalDecision(tasks, 3, wrongTrack, { type: "accept-all" }))
+      .toThrow(/same exam track/);
+  });
+});
