@@ -139,7 +139,7 @@ export function selectPracticeQuestions(
   const selectedPerChapter = new Map<string, number>();
   const targetDifficulty = [2, 3, 2, 3, 1, 4];
 
-  while (selected.length < request.count && selected.length < candidates.length) {
+  while (selected.length < request.count && candidates.length > 0) {
     const nextIndex = candidates.reduce((bestIndex, candidate, index) => {
       if (selected.some((item) => item.question.id === candidate.question.id)) return bestIndex;
       const assessment = assessmentByChapter.get(candidate.question.chapterId);
