@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createOfficialMockExamPolicy, OFFICIAL_MOCK_EXAM_POLICIES } from "./official-exam-policy";
+import { createOfficialMockExamPolicy, getOfficialMockExamPolicyRecord } from "./official-exam-policy";
+import { generateInitialProgram } from "./program";
 
 describe("official mock exam policies", () => {
   it("provides the correct two one-hour written parts for the classic track", () => {
@@ -24,13 +25,51 @@ describe("official mock exam policies", () => {
   });
 
   it("retains traceable source metadata and the verification date", () => {
-    for (const record of Object.values(OFFICIAL_MOCK_EXAM_POLICIES)) {
+    for (const track of ["external-classic", "external-spv"] as const) {
+      const record = getOfficialMockExamPolicyRecord(track);
       expect(record.verificationStatus).toBe("verified");
       expect(record.verifiedAt).toBe("2026-12-04");
       expect(record.version).toBe("2026-12-04.1");
       expect(record.sources.every((source) => source.url.startsWith("https://www.legifrance.gouv.fr/"))).toBe(true);
       expect(record.parts.every((part) => part.sourceIds.length > 0)).toBe(true);
     }
+  });
+
+  it("feeds the verified policy into the real programme generator", () => {
+    const { policy } = createOfficialMockExamPolicy("external-classic", {
+      firstWeekNumber: 1,
+      cadenceWeeks: 1
+    });
+    const program = generateInitialProgram({
+      track: "external-classic",
+      startDate: "2026-12-07",
+      examDate: "2026-12-27",
+      planVersion: 1,
+      availability: [{ weekday: 1, minutes: 180 }],
+      chapters: [{
+        id: "MATH-01",
+        track: "external-classic",
+        domain: "maths",
+        title: "Calculs",
+        estimatedMinutes: 20,
+        importance: 3
+      }],
+      mockExamPolicy: policy
+    });
+    const examParts = program.weeks.flatMap((week) => week.sessions)
+      .filter((session) => session.type === "mock-exam");
+    expect(examParts).toHaveLength(2);
+    expect(new Set(examParts.map((part) => part.date)).size).toBe(1);
+    expect(examParts.reduce((sum, part) => sum + part.durationMinutes, 0)).toBe(120);
+  });
+
+  it("returns detached policy records that cannot mutate the shared catalogue", () => {
+    const first = getOfficialMockExamPolicyRecord("external-classic");
+    first.parts[0].title = "modified by caller";
+    first.sources[0].url = "https://example.invalid";
+    const second = getOfficialMockExamPolicyRecord("external-classic");
+    expect(second.parts[0].title).toBe("QCM à partir d'un texte ou dossier documentaire");
+    expect(second.sources[0].url).toContain("legifrance.gouv.fr");
   });
 
   it("rejects invalid scheduling settings", () => {

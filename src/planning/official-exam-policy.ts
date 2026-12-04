@@ -61,7 +61,7 @@ const SPV_PROGRAM_SOURCE: OfficialExamSource = {
 
 const COMMON_SCOPE_NOTE = "Référentiel réglementaire national vérifié le 04/12/2026. Avant chaque session, contrôler également l'arrêté d'ouverture et les consignes de l'autorité organisatrice : ils peuvent préciser les modalités pratiques. Cette politique ne couvre que les deux QCM écrits, pas les épreuves physiques ni l'entretien.";
 
-export const OFFICIAL_MOCK_EXAM_POLICIES: Record<ExamTrack, OfficialMockExamPolicyRecord> = {
+const OFFICIAL_MOCK_EXAM_POLICIES: Record<ExamTrack, OfficialMockExamPolicyRecord> = {
   "external-classic": {
     id: "caporal-externe-classique",
     version: "2026-12-04.1",
@@ -111,6 +111,19 @@ export const OFFICIAL_MOCK_EXAM_POLICIES: Record<ExamTrack, OfficialMockExamPoli
 };
 
 /**
+ * Returns a detached copy so callers cannot mutate the shared verified catalogue.
+ */
+export function getOfficialMockExamPolicyRecord(track: ExamTrack): OfficialMockExamPolicyRecord {
+  const record = OFFICIAL_MOCK_EXAM_POLICIES[track];
+  if (!record || record.track !== track) throw new Error("No official mock exam policy exists for this track");
+  return {
+    ...record,
+    sources: record.sources.map((source) => ({ ...source })),
+    parts: record.parts.map((part) => ({ ...part, sourceIds: [...part.sourceIds] }))
+  };
+}
+
+/**
  * Returns the currently verified national written-exam policy and adapts it to
  * the scheduling engine. Session-specific organizer instructions must still be
  * checked before the policy is used for a real candidate's exam date.
@@ -119,8 +132,7 @@ export function createOfficialMockExamPolicy(
   track: ExamTrack,
   schedule: { firstWeekNumber: number; cadenceWeeks: number }
 ): { record: OfficialMockExamPolicyRecord; policy: MockExamPolicy } {
-  const record = OFFICIAL_MOCK_EXAM_POLICIES[track];
-  if (!record || record.track !== track) throw new Error("No official mock exam policy exists for this track");
+  const record = getOfficialMockExamPolicyRecord(track);
   if (record.verificationStatus !== "verified") throw new Error("Official mock exam policy requires re-verification");
   if (!Number.isInteger(schedule.firstWeekNumber) || schedule.firstWeekNumber < 1) {
     throw new Error("firstWeekNumber must be a positive integer");
