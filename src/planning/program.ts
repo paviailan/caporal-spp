@@ -192,8 +192,17 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
   const weeks: ProgramWeek[] = [];
   let totalAvailableMinutes = 0;
   let totalPlannedMinutes = 0;
+  const effortByChapter = new Map(orderedChapters.map((chapter) => {
+    const status = assessmentByChapter.get(chapter.id)?.status;
+    const effort = status === "mastered" || status === "to-review"
+      ? Math.max(20, Math.ceil(chapter.estimatedMinutes * 0.25))
+      : chapter.estimatedMinutes;
+    return [chapter.id, effort];
+  }));
   let chapterIndex = 0;
-  let remainingChapterMinutes = orderedChapters[0]?.estimatedMinutes ?? 0;
+  let remainingChapterMinutes = orderedChapters[0]
+    ? effortByChapter.get(orderedChapters[0].id) ?? orderedChapters[0].estimatedMinutes
+    : 0;
   const unscheduledChapterIds: string[] = [];
   const warnings: string[] = [];
   let currentWeekNumber = 0;
@@ -234,7 +243,8 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
       if (duration < 20) break;
       const assessment = assessmentByChapter.get(chapter.id);
       const status = assessment?.status;
-      const type = status === "fragile" || status === "in-progress" ? "practice" : "learning";
+      const type = status === "mastered" || status === "to-review" ? "review"
+        : status === "fragile" || status === "in-progress" ? "practice" : "learning";
       const sessionIndex = week.sessions.length + 1;
       week.sessions.push({
         id: `initial-${input.planVersion}-w${currentWeekNumber}-${chapter.id}-${sessionIndex}`,
@@ -254,7 +264,10 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
       remainingChapterMinutes -= duration;
       if (remainingChapterMinutes === 0) {
         chapterIndex += 1;
-        remainingChapterMinutes = orderedChapters[chapterIndex]?.estimatedMinutes ?? 0;
+        const nextChapter = orderedChapters[chapterIndex];
+        remainingChapterMinutes = nextChapter
+          ? effortByChapter.get(nextChapter.id) ?? nextChapter.estimatedMinutes
+          : 0;
       }
     }
   }

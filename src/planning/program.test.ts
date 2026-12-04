@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generateInitialProgram } from "./program";
 import type { InitialProgramInput, ProgramChapter } from "./program";
+import type { ChapterAssessment } from "./assessment";
 
 const chapters: ProgramChapter[] = [
   { id: "MATH-01", track: "external-classic", domain: "maths", title: "Calculs", estimatedMinutes: 120, importance: 4 },
@@ -100,4 +101,23 @@ describe("generateInitialProgram", () => {
     generateInitialProgram(base);
     expect(chapters).toEqual(before);
   });
+
+  it("uses a short maintenance review for an already mastered chapter", () => {
+    const mastered = {
+      track: "external-classic", chapterId: "MATH-01", status: "mastered",
+      priorityScore: 20
+    } as ChapterAssessment;
+    const program = generateInitialProgram({
+      ...base,
+      examDate: "2026-12-20",
+      availability: [{ weekday: 1, minutes: 60 }],
+      chapters: [{ ...chapters[0], estimatedMinutes: 120 }],
+      assessments: [mastered]
+    });
+    const sessions = program.weeks.flatMap((week) => week.sessions);
+    expect(sessions.length).toBeGreaterThan(0);
+    expect(sessions.every((session) => session.type === "review")).toBe(true);
+    expect(program.totalPlannedMinutes).toBe(30);
+  });
+
 });

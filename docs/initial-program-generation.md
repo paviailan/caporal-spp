@@ -10,6 +10,7 @@ Le générateur initial reçoit un parcours, une date de début, une date de con
 - Les dates et capacités sont validées avant génération.
 - Les prérequis sont contrôlés, les cycles et références inconnues sont refusés.
 - Les chapitres sont ordonnés de manière déterministe selon la priorité pédagogique et les prérequis.
+- Les chapitres déjà maîtrisés reçoivent un volume réduit de révision d’entretien (25 % du volume estimé, avec un minimum de 20 minutes) au lieu d’un nouveau parcours complet.
 - Les séances sont limitées à 60 minutes et ne sont planifiées que sur les jours disponibles.
 - Le volume hebdomadaire respecte la cible éventuelle et les disponibilités déclarées.
 - Les chapitres non planifiables avant la date cible sont explicitement signalés ; ils ne sont jamais supprimés silencieusement.
