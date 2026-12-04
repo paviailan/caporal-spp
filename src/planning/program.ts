@@ -50,6 +50,7 @@ export interface InitialProgram {
   totalAvailableMinutes: number;
   warnings: string[];
   unscheduledChapterIds: string[];
+  unscheduledReviewChapterIds: string[];
 }
 
 export interface InitialProgramInput {
@@ -65,6 +66,10 @@ export interface InitialProgramInput {
 
 const DAY_MS = 86_400_000;
 const MAX_SESSION_MINUTES = 60;
+/** Provisional pedagogical intervals; to be calibrated against candidate outcomes. */
+export const SPACED_REVIEW_INTERVALS_DAYS = [1, 3, 7, 14, 30] as const;
+const MASTERED_REVIEW_INTERVALS_DAYS = [21, 42] as const;
+const REVIEW_SESSION_MINUTES = 20;
 
 function parseDate(value: string, field: string): number {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error(`${field} must use YYYY-MM-DD`);
@@ -204,6 +209,9 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
     ? effortByChapter.get(orderedChapters[0].id) ?? orderedChapters[0].estimatedMinutes
     : 0;
   const unscheduledChapterIds: string[] = [];
+  const unscheduledReviewChapterIds: string[] = [];
+  const completionDateByChapter = new Map<string, number>();
+  const remainingMinutesByDate = new Map<string, number>();
   const warnings: string[] = [];
   let currentWeekNumber = 0;
   let week: ProgramWeek | null = null;
@@ -252,7 +260,9 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
         date: dateString(day),
         weekNumber: currentWeekNumber,
         chapterId: chapter.id,
-        title: type === "practice" ? `Renforcement · ${chapter.title}` : `Découverte · ${chapter.title}`,
+        title: type === "practice" ? `Renforcement · ${chapter.title}`
+          : type === "review" ? `Révision d’entretien · ${chapter.title}`
+            : `Découverte · ${chapter.title}`,
         type,
         durationMinutes: duration,
         priority: priorities.get(chapter.id) ?? 0
@@ -263,6 +273,7 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
       weeklyRemaining -= duration;
       remainingChapterMinutes -= duration;
       if (remainingChapterMinutes === 0) {
+        completionDateByChapter.set(chapter.id, day);
         chapterIndex += 1;
         const nextChapter = orderedChapters[chapterIndex];
         remainingChapterMinutes = nextChapter
@@ -270,7 +281,64 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
           : 0;
       }
     }
+    remainingMinutesByDate.set(dateString(day), dayRemaining);
   }
+
+  // Schedule spaced retrieval only after the chapter's first learning pass is complete.
+  // Remaining capacity is reused; no extra workload is placed on unavailable days.
+  const reviewCandidates = orderedChapters
+    .flatMap((chapter) => {
+      const completedOn = completionDateByChapter.get(chapter.id);
+      if (completedOn === undefined) return [];
+      const status = assessmentByChapter.get(chapter.id)?.status;
+      const intervals = status === "mastered" || status === "to-review"
+        ? MASTERED_REVIEW_INTERVALS_DAYS
+        : SPACED_REVIEW_INTERVALS_DAYS;
+      return intervals.map((offsetDays) => ({
+        chapter,
+        dueDate: completedOn + offsetDays * DAY_MS,
+        offsetDays
+      }));
+    })
+    .sort((a, b) => a.dueDate - b.dueDate
+      || (priorities.get(b.chapter.id) ?? 0) - (priorities.get(a.chapter.id) ?? 0)
+      || a.chapter.id.localeCompare(b.chapter.id)
+      || a.offsetDays - b.offsetDays);
+
+  for (const candidate of reviewCandidates) {
+    let scheduled = false;
+    for (let day = candidate.dueDate; day <= exam; day += DAY_MS) {
+      const date = dateString(day);
+      const remaining = remainingMinutesByDate.get(date) ?? 0;
+      if (remaining < REVIEW_SESSION_MINUTES) continue;
+      const targetWeek = weeks.find((item) => date >= item.startDate && date <= item.endDate);
+      if (!targetWeek || targetWeek.plannedMinutes + REVIEW_SESSION_MINUTES > targetWeek.availableMinutes) continue;
+      targetWeek.sessions.push({
+        id: `initial-${input.planVersion}-review-${candidate.chapter.id}-d${candidate.offsetDays}`,
+        track: input.track,
+        date,
+        weekNumber: targetWeek.weekNumber,
+        chapterId: candidate.chapter.id,
+        title: `Révision espacée · ${candidate.chapter.title}`,
+        type: "review",
+        durationMinutes: REVIEW_SESSION_MINUTES,
+        priority: priorities.get(candidate.chapter.id) ?? 0
+      });
+      targetWeek.plannedMinutes += REVIEW_SESSION_MINUTES;
+      totalPlannedMinutes += REVIEW_SESSION_MINUTES;
+      remainingMinutesByDate.set(date, remaining - REVIEW_SESSION_MINUTES);
+      scheduled = true;
+      break;
+    }
+    if (!scheduled) unscheduledReviewChapterIds.push(candidate.chapter.id);
+  }
+
+  for (const item of weeks) {
+    item.sessions.sort((a, b) => a.date.localeCompare(b.date)
+      || b.priority - a.priority
+      || a.id.localeCompare(b.id));
+  }
+  const uniqueUnscheduledReviewChapterIds = [...new Set(unscheduledReviewChapterIds)];
 
   if (chapterIndex < orderedChapters.length) {
     unscheduledChapterIds.push(...orderedChapters.slice(chapterIndex).map((chapter) => chapter.id));
@@ -288,6 +356,7 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
     totalPlannedMinutes,
     totalAvailableMinutes,
     warnings,
-    unscheduledChapterIds
+    unscheduledChapterIds,
+    unscheduledReviewChapterIds: uniqueUnscheduledReviewChapterIds
   };
 }

@@ -11,6 +11,8 @@ Le générateur initial reçoit un parcours, une date de début, une date de con
 - Les prérequis sont contrôlés, les cycles et références inconnues sont refusés.
 - Les chapitres sont ordonnés de manière déterministe selon la priorité pédagogique et les prérequis.
 - Les chapitres déjà maîtrisés reçoivent un volume réduit de révision d’entretien (25 % du volume estimé, avec un minimum de 20 minutes) au lieu d’un nouveau parcours complet.
+- Après la première acquisition complète, le moteur propose des rappels espacés à J+1, J+3, J+7, J+14 et J+30. Pour un chapitre déjà maîtrisé, les rappels sont espacés à J+21 et J+42. Ces intervalles sont provisoires et devront être calibrés.
+- Les rappels utilisent uniquement les créneaux encore disponibles ; les rappels impossibles à placer sont signalés séparément.
 - Les séances sont limitées à 60 minutes et ne sont planifiées que sur les jours disponibles.
 - Le volume hebdomadaire respecte la cible éventuelle et les disponibilités déclarées.
 - Les chapitres non planifiables avant la date cible sont explicitement signalés ; ils ne sont jamais supprimés silencieusement.
@@ -18,4 +20,4 @@ Le générateur initial reçoit un parcours, une date de début, une date de con
 
 ### Limites connues de cette première version
 
-Le générateur répartit les temps pédagogiques estimés du catalogue. Il ne calcule pas encore de stratégie de répétition espacée sur l'ensemble du programme, d'examens blancs, de préparation orale ou de module physique. Il n'est pas encore connecté à la persistance, au diagnostic de l'interface ni au moteur hebdomadaire. Les durées et priorités du catalogue devront être calibrées par l'équipe pédagogique.
+Le générateur répartit les temps pédagogiques estimés du catalogue et ajoute une première répétition espacée après l'acquisition complète d'un chapitre. Il ne planifie pas encore les examens blancs, la préparation orale ou le module physique. Il n'est pas encore connecté à la persistance, au diagnostic de l'interface ni au moteur hebdomadaire. Les durées et priorités du catalogue devront être calibrées par l'équipe pédagogique.

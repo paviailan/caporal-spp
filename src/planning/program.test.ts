@@ -102,6 +102,42 @@ describe("generateInitialProgram", () => {
     expect(chapters).toEqual(before);
   });
 
+  it("schedules spaced reviews after first learning, using only remaining availability", () => {
+    const program = generateInitialProgram({
+      ...base,
+      examDate: "2027-01-10",
+      availability: [
+        { weekday: 1, minutes: 60 },
+        { weekday: 3, minutes: 60 },
+        { weekday: 6, minutes: 90 }
+      ],
+      chapters: [{ ...chapters[0], estimatedMinutes: 20 }]
+    });
+    const sessions = program.weeks.flatMap((week) => week.sessions);
+    const learning = sessions.find((session) => session.type === "learning");
+    const reviews = sessions.filter((session) => session.type === "review");
+    expect(learning).toBeDefined();
+    expect(reviews.length).toBeGreaterThanOrEqual(3);
+    expect(reviews.every((review) => review.date > learning!.date)).toBe(true);
+    for (const week of program.weeks) {
+      expect(week.plannedMinutes).toBeLessThanOrEqual(week.availableMinutes);
+    }
+    for (const session of sessions) {
+      expect(session.durationMinutes).toBeLessThanOrEqual(60);
+    }
+  });
+
+  it("does not schedule spaced reviews for chapters whose learning was not completed", () => {
+    const program = generateInitialProgram({
+      ...base,
+      examDate: "2026-12-08",
+      availability: [{ weekday: 1, minutes: 20 }],
+      chapters: [{ ...chapters[0], estimatedMinutes: 120 }]
+    });
+    expect(program.weeks.flatMap((week) => week.sessions).filter((s) => s.type === "review")).toHaveLength(0);
+    expect(program.unscheduledChapterIds).toContain("MATH-01");
+  });
+
   it("uses a short maintenance review for an already mastered chapter", () => {
     const mastered = {
       track: "external-classic", chapterId: "MATH-01", status: "mastered",
@@ -118,6 +154,7 @@ describe("generateInitialProgram", () => {
     expect(sessions.length).toBeGreaterThan(0);
     expect(sessions.every((session) => session.type === "review")).toBe(true);
     expect(program.totalPlannedMinutes).toBe(30);
+    expect(sessions[0].title).toContain("Révision d’entretien");
   });
 
 });
