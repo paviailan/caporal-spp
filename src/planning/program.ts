@@ -378,7 +378,7 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
         ? "final-review"
         : totalWeeks >= 4 && index === totalWeeks - 2
           ? "consolidation"
-          : midpointRatio >= 0.4 ? "application" : "foundations";
+          : midpointRatio >= 0.35 ? "application" : "foundations";
   }
 
   // Schedule full-length mock exams before optional spaced reviews so reviews cannot
