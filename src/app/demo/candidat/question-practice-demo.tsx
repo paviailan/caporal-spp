@@ -5,22 +5,22 @@ import { recordPracticeAnswer, summarizePracticeAttempts, type PracticeAttempt, 
 
 const questions: PublishedPracticeQuestion[] = [
   {
-    id: "DEMO-MATH-001", version: 1, track: "external-classic", status: "published",
-    options: [{ id: "A", text: "0,7" }, { id: "B", text: "0,65" }, { id: "C", text: "0,69" }, { id: "D", text: "0,607" }],
-    correctOptionId: "A",
-    explanation: "On peut écrire 0,7 sous la forme 0,70. En comparant les centièmes, 70 centièmes est supérieur à 65, 69 et 60,7 centièmes."
-  },
-  {
-    id: "DEMO-MATH-002", version: 1, track: "external-classic", status: "published",
-    options: [{ id: "A", text: "3,008 ; 3,08 ; 3,18 ; 3,8" }, { id: "B", text: "3,8 ; 3,18 ; 3,08 ; 3,008" }, { id: "C", text: "3,008 ; 3,18 ; 3,08 ; 3,8" }, { id: "D", text: "3,08 ; 3,008 ; 3,8 ; 3,18" }],
-    correctOptionId: "A",
-    explanation: "En alignant les chiffres après la virgule, on obtient 3,008 ; 3,080 ; 3,180 ; 3,800. Cet ordre est bien croissant."
-  },
-  {
-    id: "DEMO-MATH-003", version: 1, track: "external-classic", status: "published",
-    options: [{ id: "A", text: "4 205,7" }, { id: "B", text: "4 205,07" }, { id: "C", text: "4 250,07" }, { id: "D", text: "4 205,007" }],
+    id: "DEMO-MATH-101", version: 1, track: "external-classic", status: "published",
+    options: [{ id: "A", text: "24" }, { id: "B", text: "25" }, { id: "C", text: "26" }, { id: "D", text: "27" }],
     correctOptionId: "B",
-    explanation: "Sept centièmes correspondent à 0,07. En ajoutant cette partie à 4 205 unités, on obtient 4 205,07."
+    explanation: "18 + 7 = 25. On peut décomposer 18 en 10 + 8, puis calculer 10 + (8 + 7) = 25."
+  },
+  {
+    id: "DEMO-MATH-102", version: 1, track: "external-classic", status: "published",
+    options: [{ id: "A", text: "35" }, { id: "B", text: "36" }, { id: "C", text: "42" }, { id: "D", text: "48" }],
+    correctOptionId: "C",
+    explanation: "6 × 7 = 42. On peut retrouver ce résultat avec les tables de multiplication ou en additionnant sept fois six."
+  },
+  {
+    id: "DEMO-MATH-103", version: 1, track: "external-classic", status: "published",
+    options: [{ id: "A", text: "260" }, { id: "B", text: "265" }, { id: "C", text: "270" }, { id: "D", text: "280" }],
+    correctOptionId: "C",
+    explanation: "Le double de 135 est 135 + 135, soit 270. On peut aussi calculer 100 × 2 + 30 × 2 + 5 × 2."
   }
 ];
 
@@ -94,9 +94,9 @@ export function QuestionPracticeDemo() {
           <div className="practiceMeta"><span>Question {index + 1} / {questions.length}</span><span>{summary.correct} bonne{summary.correct > 1 ? "s" : ""} réponse{summary.correct > 1 ? "s" : ""}</span></div>
           <div className="practiceProgress"><span style={{ width: `${(index / questions.length) * 100}%` }} /></div>
           <p className="practiceQuestion">{[
-            "Quel nombre est le plus grand ?",
-            "Quel classement présente ces nombres dans l'ordre croissant : 3,08 ; 3,8 ; 3,18 ; 3,008 ?",
-            "Quelle écriture en chiffres correspond à « quatre mille deux cent cinq unités et sept centièmes » ?"
+            "Combien font 18 + 7 ?",
+            "Quel est le résultat de 6 × 7 ?",
+            "Quel est le double de 135 ?"
           ][index]}</p>
           <div className="practiceOptions">
             {question.options.map((option) => (
