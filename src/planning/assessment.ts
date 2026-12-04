@@ -19,6 +19,7 @@ export type LearningErrorCategory =
   | "rushed";
 
 export interface LearningAttempt {
+  track: ExamTrack;
   id: string;
   questionId: string;
   sessionId: string;
@@ -92,6 +93,9 @@ function assertEvidence(evidence: ChapterAssessmentEvidence): void {
   const ids = new Set<string>();
   const sessionDates = new Map<string, string>();
   for (const attempt of evidence.attempts) {
+    if (attempt.track !== evidence.track) {
+      throw new Error(`attempt ${attempt.id} belongs to a different exam track`);
+    }
     if (!attempt.id.trim() || attempt.id !== attempt.id.trim() || ids.has(attempt.id)) {
       throw new Error("attempt IDs must be unique, non-empty and trimmed");
     }
