@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyProposalDecision, createWeeklyProposal } from "./engine";
-import type { PlanningInput, PlanningTask } from "./types";
+import type { PlanningInput, PlanningTask, PlanningProposal } from "./types";
 
 const tasks: PlanningTask[] = [
   { id: "done-1", track: "external-classic", title: "Maths terminées", scheduledDate: "2026-12-01", durationMinutes: 45, priority: 80, required: false, status: "completed" },
@@ -79,7 +79,7 @@ describe("applyProposalDecision", () => {
     expect(() => applyProposalDecision(tasks, 4, proposal, { type: "accept-all" })).toThrow(/Stale proposal/);
   });
   it("never deletes a completed task even if a proposal is malformed", () => {
-    const malformed = { ...proposal, changes: proposal.changes.map((change) => change.taskId === "done-1" ? { ...change, type: "remove" as const } : change) };
+    const malformed = { ...proposal, changes: proposal.changes.map((change) => change.taskId === "done-1" ? { ...change, type: "remove" as const } : change) } as PlanningProposal;
     expect(() => applyProposalDecision(tasks, 3, malformed, { type: "accept-all" })).toThrow(/completed task cannot be removed/);
   });
   it("rejects unknown selected change identifiers", () => {
@@ -168,12 +168,12 @@ describe("proposed task additions", () => {
     if (!change || change.type !== "add") throw new Error("expected an addition change");
     const duplicated = { ...proposal, changes: proposal.changes.map((item) =>
       item.taskId === review.id ? { ...item, task: { ...review, id: "high-1" } } : item
-    ) };
+    ) } as PlanningProposal;
     expect(() => applyProposalDecision(tasks, 3, duplicated, { type: "accept-all" }))
       .toThrow(/match its change ID/);
     const wrongTrack = { ...proposal, changes: proposal.changes.map((item) =>
-      item.taskId === review.id ? { ...item, task: { ...review, track: "external-spv" } } : item
-    ) };
+      item.taskId === review.id ? { ...item, task: { ...review, track: "external-spv" as const } } : item
+    ) } as PlanningProposal;
     expect(() => applyProposalDecision(tasks, 3, wrongTrack, { type: "accept-all" }))
       .toThrow(/same exam track/);
   });
