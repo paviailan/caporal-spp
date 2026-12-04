@@ -11,7 +11,7 @@ function attempt(
 
 function goodEvidence(): ChapterAssessmentEvidence {
   return {
-    chapterId: "MATH-04", importance: 3,
+    track: "external-classic", chapterId: "MATH-04", importance: 3,
     attempts: [
       attempt("a1", "s1", "2026-11-20", true, 1, "q1"),
       attempt("a2", "s1", "2026-11-20", true, 1, "q2"),
@@ -28,7 +28,7 @@ function goodEvidence(): ChapterAssessmentEvidence {
 describe("assessChapterMastery", () => {
   it("does not validate mastery from one isolated correct answer", () => {
     const result = assessChapterMastery({
-      chapterId: "MATH-04", importance: 3,
+      track: "external-classic", chapterId: "MATH-04", importance: 3,
       attempts: [attempt("a1", "s1", "2026-11-20", true, 1)]
     }, "2026-11-25");
     expect(result.status).toBe("to-discover");
@@ -122,4 +122,28 @@ describe("assessChapterMastery", () => {
     expect(assessChapterMastery({ ...evidence, attempts: [...evidence.attempts].reverse() }, "2026-11-25"))
       .toEqual(expected);
   });
+
+  it("keeps classic and SPV assessments explicitly separated", () => {
+    const classic = assessChapterMastery(goodEvidence(), "2026-11-25");
+    const spv = assessChapterMastery({
+      ...goodEvidence(), track: "external-spv", chapterId: "SPV-INC"
+    }, "2026-11-25");
+    expect(classic.track).toBe("external-classic");
+    expect(spv.track).toBe("external-spv");
+    expect(spv.chapterId).toBe("SPV-INC");
+  });
+
+  it("rejects a session identifier reused across different dates", () => {
+    const evidence = goodEvidence();
+    evidence.attempts.push(attempt("a9", "s1", "2026-11-25", true, 2, "q9"));
+    expect(() => assessChapterMastery(evidence, "2026-11-25"))
+      .toThrow(/cannot span multiple dates/);
+  });
+
+  it("rejects an unsupported exam track", () => {
+    expect(() => assessChapterMastery({
+      ...goodEvidence(), track: "internal" as "external-classic"
+    }, "2026-11-25")).toThrow(/track must be/);
+  });
+
 });
