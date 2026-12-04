@@ -1,5 +1,5 @@
 import { BlurredPanel, DemoShell } from "../demo-shell";
-import { QuestionReportDemo } from "./question-report-demo";
+import { QuestionPracticeDemo } from "./question-practice-demo";
 
 export default function CandidateDemoPage() {
   return (
@@ -13,7 +13,7 @@ export default function CandidateDemoPage() {
         <BlurredPanel title="Diagnostic et entraînements"><div className="fakeBar"/><div className="fakeBar mid"/><div className="fakeBar short"/><div className="fakeTile"/></BlurredPanel>
         <BlurredPanel title="Ma progression par compétence"><div className="fakeBar"/><div className="fakeBar mid"/><div className="fakeBar"/><div className="fakeBar short"/></BlurredPanel>
       </div>
-      <div className="demoGrid"><QuestionReportDemo /></div>
+      <div className="demoGrid"><QuestionPracticeDemo /></div>
     </DemoShell>
   );
 }
