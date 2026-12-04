@@ -1,22 +1,166 @@
-import {assessChapterMastery,type ChapterAssessment,type LearningAttempt,type LearningErrorCategory} from "./assessment";
-import type {PracticeAttempt} from "./practice-session";import type {ExamTrack} from "./types";
-export interface ChapterImportance{chapterId:string;importance:1|2|3|4|5}
-export interface PracticeSessionSummary{sessionId:string;date:string;total:number;correct:number;accuracyPercent:number}
-export type ProgressTrend="improving"|"stable"|"declining"|"insufficient-data";
-export interface PracticeHistoryEntry extends LearningAttempt{questionVersion:number;selectedOptionId:string}
-export interface LearningProgress{track:ExamTrack;totalAttempts:number;correctAttempts:number;accuracyPercent:number;chapterAssessments:ChapterAssessment[];sessions:PracticeSessionSummary[];trend:ProgressTrend;errorCounts:Record<LearningErrorCategory,number>;history:PracticeHistoryEntry[]}
-function validDate(v:string):boolean{if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const t=Date.parse(v+"T00:00:00.000Z");return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===v}
-function trendOf(s:PracticeSessionSummary[]):ProgressTrend{if(s.length<6)return "insufficient-data";const avg=(xs:PracticeSessionSummary[])=>xs.reduce((n,x)=>n+x.accuracyPercent,0)/xs.length;const d=avg(s.slice(-3))-avg(s.slice(-6,-3));return d>=5?"improving":d<=-5?"declining":"stable"}
-export function buildLearningProgress(track:ExamTrack,attempts:PracticeAttempt[],chapters:ChapterImportance[],today:string):LearningProgress{
- if(track!=="external-classic"&&track!=="external-spv")throw new Error("Unsupported exam track");if(!validDate(today))throw new Error("today must be a real YYYY-MM-DD date");if(!Array.isArray(attempts)||!Array.isArray(chapters))throw new Error("Attempts and chapters must be arrays");
- const cm=new Map<string,ChapterImportance>();for(const c of chapters){if(!c||typeof c.chapterId!=="string"||!c.chapterId.trim()||c.chapterId!==c.chapterId.trim()||cm.has(c.chapterId))throw new Error("Chapter IDs must be unique, non-empty and trimmed");if(![1,2,3,4,5].includes(c.importance))throw new Error("Chapter importance must be between 1 and 5");cm.set(c.chapterId,c)}
- const ids=new Set<string>(),sessionDates=new Map<string,string>(),bc=new Map<string,LearningAttempt[]>(),bs=new Map<string,PracticeAttempt[]>();const errors:Record<LearningErrorCategory,number>={"knowledge-gap":0,confusion:0,calculation:0,misreading:0,reasoning:0,rushed:0};
- for(const a of attempts){if(!a||a.track!==track)throw new Error("Attempt belongs to a different exam track");if(!a.id.trim()||a.id!==a.id.trim()||ids.has(a.id))throw new Error("Attempt IDs must be unique, non-empty and trimmed");ids.add(a.id);if(!cm.has(a.chapterId))throw new Error(`Unknown chapter ${a.chapterId} for this progress report`);if(!a.sessionId.trim()||a.sessionId!==a.sessionId.trim())throw new Error("Session ID must be non-empty and trimmed");
- const date=a.answeredAt.slice(0,10);if(!validDate(date))throw new Error(`Invalid answer date for attempt ${a.id}`);if(date>today)throw new Error(`Attempt ${a.id} cannot be in the future`);const prev=sessionDates.get(a.sessionId);if(prev&&prev!==date)throw new Error(`Session ${a.sessionId} cannot span multiple dates`);sessionDates.set(a.sessionId,date);
- const la:LearningAttempt={track,id:a.id,questionId:a.questionId,sessionId:a.sessionId,date,correct:a.correct,difficulty:a.difficulty,...(a.errorCategory?{errorCategory:a.errorCategory}:{}),...(a.invalidated?{invalidated:true}:{}),...(a.technicalInterruption?{technicalInterruption:true}:{})};const ca=bc.get(a.chapterId)??[];ca.push(la);bc.set(a.chapterId,ca);const sa=bs.get(a.sessionId)??[];sa.push(a);bs.set(a.sessionId,sa);if(!a.correct&&a.errorCategory)errors[a.errorCategory]++}
- const chapterAssessments=[...cm.values()].map(c=>assessChapterMastery({track,chapterId:c.chapterId,importance:c.importance,attempts:bc.get(c.chapterId)??[]},today)).sort((a,b)=>b.priorityScore-a.priorityScore||a.chapterId.localeCompare(b.chapterId));
- const sessions=[...bs.entries()].map(([sessionId,xs])=>{const total=xs.length,correct=xs.filter(x=>x.correct).length;return {sessionId,date:xs[0].answeredAt.slice(0,10),total,correct,accuracyPercent:Math.round(correct/total*100)}}).sort((a,b)=>a.date.localeCompare(b.date)||a.sessionId.localeCompare(b.sessionId));
- const valid=attempts.filter(a=>!a.invalidated&&!a.technicalInterruption),correctAttempts=valid.filter(a=>a.correct).length;
- const history:PracticeHistoryEntry[]=attempts.map(a=>({track,id:a.id,questionId:a.questionId,questionVersion:a.questionVersion,selectedOptionId:a.selectedOptionId,sessionId:a.sessionId,date:a.answeredAt.slice(0,10),correct:a.correct,difficulty:a.difficulty,...(a.errorCategory?{errorCategory:a.errorCategory}:{}),...(a.invalidated?{invalidated:true}:{}),...(a.technicalInterruption?{technicalInterruption:true}:{})})).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
- return {track,totalAttempts:valid.length,correctAttempts,accuracyPercent:valid.length?Math.round(correctAttempts/valid.length*100):0,chapterAssessments,sessions,trend:trendOf(sessions),errorCounts:errors,history};
+import { assessChapterMastery, type ChapterAssessment, type LearningAttempt, type LearningErrorCategory } from "./assessment";
+import type { PracticeAttempt } from "./practice-session";
+import type { ExamTrack } from "./types";
+
+export interface ChapterImportance { chapterId: string; importance: 1 | 2 | 3 | 4 | 5 }
+export interface PracticeSessionSummary { sessionId: string; date: string; total: number; correct: number; accuracyPercent: number }
+export type ProgressTrend = "improving" | "stable" | "declining" | "insufficient-data";
+export interface PracticeHistoryEntry extends LearningAttempt { questionVersion: number; selectedOptionId: string }
+export interface LearningProgress {
+  track: ExamTrack;
+  totalAttempts: number;
+  correctAttempts: number;
+  accuracyPercent: number;
+  chapterAssessments: ChapterAssessment[];
+  sessions: PracticeSessionSummary[];
+  trend: ProgressTrend;
+  errorCounts: Record<LearningErrorCategory, number>;
+  history: PracticeHistoryEntry[];
+}
+
+const ERROR_CATEGORIES: LearningErrorCategory[] = [
+  "knowledge-gap", "confusion", "calculation", "misreading", "reasoning", "rushed"
+];
+
+function validDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const timestamp = Date.parse(value + "T00:00:00.000Z");
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value;
+}
+
+function validTimestamp(value: string): boolean {
+  if (typeof value !== "string") return false;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString() === value;
+}
+
+function trendOf(sessions: PracticeSessionSummary[]): ProgressTrend {
+  if (sessions.length < 6) return "insufficient-data";
+  const average = (items: PracticeSessionSummary[]) =>
+    items.reduce((sum, item) => sum + item.accuracyPercent, 0) / items.length;
+  const difference = average(sessions.slice(-3)) - average(sessions.slice(-6, -3));
+  return difference >= 5 ? "improving" : difference <= -5 ? "declining" : "stable";
+}
+
+function assertAttempt(attempt: PracticeAttempt, track: ExamTrack, today: string): void {
+  if (!attempt || typeof attempt !== "object") throw new Error("Every attempt must be an object");
+  if (attempt.track !== track) throw new Error("Attempt belongs to a different exam track");
+  for (const [field, value] of [["id", attempt.id], ["questionId", attempt.questionId],
+    ["chapterId", attempt.chapterId], ["sessionId", attempt.sessionId],
+    ["selectedOptionId", attempt.selectedOptionId]] as const) {
+    if (typeof value !== "string" || !value.trim() || value !== value.trim()) {
+      throw new Error(`${field} must be non-empty and trimmed`);
+    }
+  }
+  if (!Number.isInteger(attempt.questionVersion) || attempt.questionVersion < 1) {
+    throw new Error("Question version must be a positive integer");
+  }
+  if (typeof attempt.correct !== "boolean") throw new Error("Attempt correctness must be boolean");
+  if (![1, 2, 3, 4].includes(attempt.difficulty)) throw new Error("Attempt difficulty must be between 1 and 4");
+  if (!validTimestamp(attempt.answeredAt)) throw new Error(`Invalid ISO timestamp for attempt ${attempt.id}`);
+  const date = attempt.answeredAt.slice(0, 10);
+  if (date > today) throw new Error(`Attempt ${attempt.id} cannot be in the future`);
+  if (attempt.errorCategory !== undefined) {
+    if (!ERROR_CATEGORIES.includes(attempt.errorCategory)) throw new Error("Unsupported error category");
+    if (attempt.correct) throw new Error("A correct attempt cannot have an error category");
+  }
+  if (attempt.invalidated !== undefined && typeof attempt.invalidated !== "boolean") {
+    throw new Error("invalidated must be boolean when provided");
+  }
+  if (attempt.technicalInterruption !== undefined && typeof attempt.technicalInterruption !== "boolean") {
+    throw new Error("technicalInterruption must be boolean when provided");
+  }
+}
+
+export function buildLearningProgress(
+  track: ExamTrack,
+  attempts: PracticeAttempt[],
+  chapters: ChapterImportance[],
+  today: string
+): LearningProgress {
+  if (track !== "external-classic" && track !== "external-spv") throw new Error("Unsupported exam track");
+  if (!validDate(today)) throw new Error("today must be a real YYYY-MM-DD date");
+  if (!Array.isArray(attempts) || !Array.isArray(chapters)) throw new Error("Attempts and chapters must be arrays");
+
+  const chapterMap = new Map<string, ChapterImportance>();
+  for (const chapter of chapters) {
+    if (!chapter || typeof chapter.chapterId !== "string" || !chapter.chapterId.trim()
+      || chapter.chapterId !== chapter.chapterId.trim() || chapterMap.has(chapter.chapterId)) {
+      throw new Error("Chapter IDs must be unique, non-empty and trimmed");
+    }
+    if (![1, 2, 3, 4, 5].includes(chapter.importance)) throw new Error("Chapter importance must be between 1 and 5");
+    chapterMap.set(chapter.chapterId, chapter);
+  }
+
+  const attemptIds = new Set<string>();
+  const sessionDates = new Map<string, string>();
+  const attemptsByChapter = new Map<string, LearningAttempt[]>();
+  const validAttemptsBySession = new Map<string, PracticeAttempt[]>();
+  const errorCounts: Record<LearningErrorCategory, number> = {
+    "knowledge-gap": 0, confusion: 0, calculation: 0, misreading: 0, reasoning: 0, rushed: 0
+  };
+
+  for (const attempt of attempts) {
+    assertAttempt(attempt, track, today);
+    if (attemptIds.has(attempt.id)) throw new Error("Attempt IDs must be unique, non-empty and trimmed");
+    attemptIds.add(attempt.id);
+    if (!chapterMap.has(attempt.chapterId)) throw new Error(`Unknown chapter ${attempt.chapterId} for this progress report`);
+
+    const date = attempt.answeredAt.slice(0, 10);
+    const previousDate = sessionDates.get(attempt.sessionId);
+    if (previousDate && previousDate !== date) throw new Error(`Session ${attempt.sessionId} cannot span multiple dates`);
+    sessionDates.set(attempt.sessionId, date);
+
+    const learningAttempt: LearningAttempt = {
+      track, id: attempt.id, questionId: attempt.questionId, sessionId: attempt.sessionId,
+      date, correct: attempt.correct, difficulty: attempt.difficulty,
+      ...(attempt.errorCategory ? { errorCategory: attempt.errorCategory } : {}),
+      ...(attempt.invalidated ? { invalidated: true } : {}),
+      ...(attempt.technicalInterruption ? { technicalInterruption: true } : {})
+    };
+    const chapterAttempts = attemptsByChapter.get(attempt.chapterId) ?? [];
+    chapterAttempts.push(learningAttempt);
+    attemptsByChapter.set(attempt.chapterId, chapterAttempts);
+
+    // Keep every attempt in history, but only valid answers influence statistics and trends.
+    if (!attempt.invalidated && !attempt.technicalInterruption) {
+      const sessionAttempts = validAttemptsBySession.get(attempt.sessionId) ?? [];
+      sessionAttempts.push(attempt);
+      validAttemptsBySession.set(attempt.sessionId, sessionAttempts);
+      if (!attempt.correct && attempt.errorCategory) errorCounts[attempt.errorCategory]++;
+    }
+  }
+
+  const chapterAssessments = [...chapterMap.values()]
+    .map(chapter => assessChapterMastery({
+      track, chapterId: chapter.chapterId, importance: chapter.importance,
+      attempts: attemptsByChapter.get(chapter.chapterId) ?? []
+    }, today))
+    .sort((a, b) => b.priorityScore - a.priorityScore || a.chapterId.localeCompare(b.chapterId));
+
+  const sessions = [...validAttemptsBySession.entries()].map(([sessionId, sessionAttempts]) => {
+    const total = sessionAttempts.length;
+    const correct = sessionAttempts.filter(attempt => attempt.correct).length;
+    return {
+      sessionId, date: sessionAttempts[0].answeredAt.slice(0, 10), total, correct,
+      accuracyPercent: Math.round(correct / total * 100)
+    };
+  }).sort((a, b) => a.date.localeCompare(b.date) || a.sessionId.localeCompare(b.sessionId));
+
+  const validAttempts = attempts.filter(attempt => !attempt.invalidated && !attempt.technicalInterruption);
+  const correctAttempts = validAttempts.filter(attempt => attempt.correct).length;
+  const history: PracticeHistoryEntry[] = attempts.map(attempt => ({
+    track, id: attempt.id, questionId: attempt.questionId, questionVersion: attempt.questionVersion,
+    selectedOptionId: attempt.selectedOptionId, sessionId: attempt.sessionId,
+    date: attempt.answeredAt.slice(0, 10), correct: attempt.correct, difficulty: attempt.difficulty,
+    ...(attempt.errorCategory ? { errorCategory: attempt.errorCategory } : {}),
+    ...(attempt.invalidated ? { invalidated: true } : {}),
+    ...(attempt.technicalInterruption ? { technicalInterruption: true } : {})
+  })).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+
+  return {
+    track, totalAttempts: validAttempts.length, correctAttempts,
+    accuracyPercent: validAttempts.length ? Math.round(correctAttempts / validAttempts.length * 100) : 0,
+    chapterAssessments, sessions, trend: trendOf(sessions), errorCounts, history
+  };
 }

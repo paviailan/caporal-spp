@@ -1,9 +1,89 @@
-import {describe,expect,it} from "vitest";import {buildLearningProgress} from "./learning-progress";import {recordPracticeAnswer,type PublishedPracticeQuestion} from "./practice-session";
-const q:PublishedPracticeQuestion={id:"Q",version:1,track:"external-classic",chapterId:"MATH-01",difficulty:2,status:"published",options:[{id:"A",text:"A"},{id:"B",text:"B"},{id:"C",text:"C"},{id:"D",text:"D"}],correctOptionId:"B",explanation:"x"};
-function a(id:string,s:string,d:string,ok:boolean,qid="Q-"+id){return recordPracticeAnswer({...q,id:qid},ok?"B":"A",d+"T10:00:00.000Z",id,s,ok?undefined:"calculation")}
-describe("buildLearningProgress",()=>{const chapters=[{chapterId:"MATH-01",importance:4 as const},{chapterId:"MATH-02",importance:2 as const}];
-it("aggregates scores, chapter mastery, sessions and errors",()=>{const r=buildLearningProgress("external-classic",[a("1","S1","2026-12-01",true),a("2","S1","2026-12-01",false),a("3","S2","2026-12-02",true)],chapters,"2026-12-04");expect(r.totalAttempts).toBe(3);expect(r.correctAttempts).toBe(2);expect(r.accuracyPercent).toBe(67);expect(r.sessions).toHaveLength(2);expect(r.chapterAssessments).toHaveLength(2);expect(r.chapterAssessments.find(x=>x.chapterId==="MATH-02")?.status).toBe("not-evaluated");expect(r.errorCounts.calculation).toBe(1);expect(r.trend).toBe("insufficient-data")});
-it("detects declining trend across six sessions",()=>{const scores=[100,100,100,50,50,50];const xs=scores.flatMap((score,i)=>[a("a"+i,"S"+i,"2026-11-"+String(i+1).padStart(2,"0"),true,"Q"+i+"a"),a("b"+i,"S"+i,"2026-11-"+String(i+1).padStart(2,"0"),score===100,"Q"+i+"b")]);expect(buildLearningProgress("external-classic",xs,[chapters[0]],"2026-12-04").trend).toBe("declining")});
-it("excludes invalidated and interrupted attempts but retains history",()=>{const x=a("1","S","2026-12-01",true);const r=buildLearningProgress("external-classic",[x,{...a("2","S","2026-12-01",false),invalidated:true},{...a("3","S","2026-12-01",false),technicalInterruption:true}],[chapters[0]],"2026-12-04");expect(r.totalAttempts).toBe(1);expect(r.accuracyPercent).toBe(100);expect(r.history).toHaveLength(3);expect(r.history[0]).toMatchObject({questionVersion:1,selectedOptionId:"B"})});
-it("rejects cross-track, unknown chapter, duplicate IDs and sessions spanning dates",()=>{const x=a("1","S","2026-12-01",true);expect(()=>buildLearningProgress("external-spv",[x],chapters,"2026-12-04")).toThrow(/different exam track/);expect(()=>buildLearningProgress("external-classic",[{...x,chapterId:"NO"}],chapters,"2026-12-04")).toThrow(/Unknown chapter/);expect(()=>buildLearningProgress("external-classic",[x,x],chapters,"2026-12-04")).toThrow(/unique/);expect(()=>buildLearningProgress("external-classic",[x,{...x,id:"2",answeredAt:"2026-12-02T10:00:00.000Z"}],chapters,"2026-12-04")).toThrow(/cannot span multiple dates/)});
-it("rejects future answers and duplicate chapter configuration",()=>{expect(()=>buildLearningProgress("external-classic",[a("1","S","2026-12-05",true)],chapters,"2026-12-04")).toThrow(/future/);expect(()=>buildLearningProgress("external-classic",[],[chapters[0],chapters[0]],"2026-12-04")).toThrow(/unique/)})});
+import { describe, expect, it } from "vitest";
+import { buildLearningProgress } from "./learning-progress";
+import { recordPracticeAnswer, type PublishedPracticeQuestion } from "./practice-session";
+
+const question: PublishedPracticeQuestion = {
+  id: "Q", version: 1, track: "external-classic", chapterId: "MATH-01", difficulty: 2,
+  status: "published",
+  options: [{ id: "A", text: "A" }, { id: "B", text: "B" }, { id: "C", text: "C" }, { id: "D", text: "D" }],
+  correctOptionId: "B", explanation: "x"
+};
+function answer(id: string, session: string, date: string, correct: boolean, questionId = "Q-" + id) {
+  return recordPracticeAnswer({ ...question, id: questionId }, correct ? "B" : "A",
+    date + "T10:00:00.000Z", id, session, correct ? undefined : "calculation");
+}
+const chapters = [
+  { chapterId: "MATH-01", importance: 4 as const },
+  { chapterId: "MATH-02", importance: 2 as const }
+];
+
+describe("buildLearningProgress", () => {
+  it("aggregates scores, chapter mastery, sessions and errors", () => {
+    const result = buildLearningProgress("external-classic", [
+      answer("1", "S1", "2026-12-01", true), answer("2", "S1", "2026-12-01", false),
+      answer("3", "S2", "2026-12-02", true)
+    ], chapters, "2026-12-04");
+    expect(result.totalAttempts).toBe(3);
+    expect(result.correctAttempts).toBe(2);
+    expect(result.accuracyPercent).toBe(67);
+    expect(result.sessions).toHaveLength(2);
+    expect(result.chapterAssessments).toHaveLength(2);
+    expect(result.chapterAssessments.find(item => item.chapterId === "MATH-02")?.status).toBe("not-evaluated");
+    expect(result.errorCounts.calculation).toBe(1);
+    expect(result.trend).toBe("insufficient-data");
+  });
+
+  it("detects a declining trend across six valid sessions", () => {
+    const scores = [100, 100, 100, 50, 50, 50];
+    const attempts = scores.flatMap((score, index) => [
+      answer("a" + index, "S" + index, "2026-11-" + String(index + 1).padStart(2, "0"), true, "Q" + index + "a"),
+      answer("b" + index, "S" + index, "2026-11-" + String(index + 1).padStart(2, "0"), score === 100, "Q" + index + "b")
+    ]);
+    expect(buildLearningProgress("external-classic", attempts, [chapters[0]], "2026-12-04").trend).toBe("declining");
+  });
+
+  it("excludes invalidated and interrupted attempts from every metric but keeps history", () => {
+    const valid = answer("1", "S", "2026-12-01", true);
+    const invalidated = { ...answer("2", "S", "2026-12-01", false), invalidated: true };
+    const interrupted = { ...answer("3", "S", "2026-12-01", false), technicalInterruption: true };
+    const result = buildLearningProgress("external-classic", [valid, invalidated, interrupted], [chapters[0]], "2026-12-04");
+    expect(result.totalAttempts).toBe(1);
+    expect(result.accuracyPercent).toBe(100);
+    expect(result.sessions).toEqual([{ sessionId: "S", date: "2026-12-01", total: 1, correct: 1, accuracyPercent: 100 }]);
+    expect(result.errorCounts.calculation).toBe(0);
+    expect(result.history).toHaveLength(3);
+    expect(result.history[1]).toMatchObject({ questionVersion: 1, selectedOptionId: "A", invalidated: true });
+  });
+
+  it("does not create a trend from sessions containing only invalid attempts", () => {
+    const attempts = Array.from({ length: 6 }, (_, index) => ({
+      ...answer("i" + index, "S" + index, "2026-11-" + String(index + 1).padStart(2, "0"), false),
+      invalidated: true
+    }));
+    const result = buildLearningProgress("external-classic", attempts, [chapters[0]], "2026-12-04");
+    expect(result.sessions).toHaveLength(0);
+    expect(result.trend).toBe("insufficient-data");
+    expect(result.errorCounts.calculation).toBe(0);
+  });
+
+  it("rejects cross-track, unknown chapter, duplicate IDs and sessions spanning dates", () => {
+    const item = answer("1", "S", "2026-12-01", true);
+    expect(() => buildLearningProgress("external-spv", [item], chapters, "2026-12-04")).toThrow(/different exam track/);
+    expect(() => buildLearningProgress("external-classic", [{ ...item, chapterId: "NO" }], chapters, "2026-12-04")).toThrow(/Unknown chapter/);
+    expect(() => buildLearningProgress("external-classic", [item, item], chapters, "2026-12-04")).toThrow(/unique/);
+    expect(() => buildLearningProgress("external-classic", [item, { ...item, id: "2", answeredAt: "2026-12-02T10:00:00.000Z" }], chapters, "2026-12-04")).toThrow(/cannot span multiple dates/);
+  });
+
+  it("rejects future answers and duplicate chapter configuration", () => {
+    expect(() => buildLearningProgress("external-classic", [answer("1", "S", "2026-12-05", true)], chapters, "2026-12-04")).toThrow(/future/);
+    expect(() => buildLearningProgress("external-classic", [], [chapters[0], chapters[0]], "2026-12-04")).toThrow(/unique/);
+  });
+
+  it("validates malformed timestamps, versions, answers and error categories", () => {
+    const item = answer("1", "S", "2026-12-01", true);
+    expect(() => buildLearningProgress("external-classic", [{ ...item, answeredAt: "2026-12-01T10:00:00Z" }], chapters, "2026-12-04")).toThrow(/ISO timestamp/);
+    expect(() => buildLearningProgress("external-classic", [{ ...item, questionVersion: 0 }], chapters, "2026-12-04")).toThrow(/version/);
+    expect(() => buildLearningProgress("external-classic", [{ ...item, correct: "yes" as unknown as boolean }], chapters, "2026-12-04")).toThrow(/correctness/);
+    expect(() => buildLearningProgress("external-classic", [{ ...item, errorCategory: "other" as never }], chapters, "2026-12-04")).toThrow(/error category/);
+  });
+});
