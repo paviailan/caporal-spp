@@ -39,14 +39,14 @@ function resultFixture(): MockExamGradingResult {
   return gradeMockExamSession({ session, privateQuestionVersions: privateVersions });
 }
 
-function repositoryFixture(result: MockExamGradingResult, owner = "candidate-1") {
+function repositoryFixture(result: MockExamGradingResult, owner = "candidate-1", returnMismatchedSession = false) {
   const attempts: PracticeAttempt[] = [];
   const audits: Array<{ examSessionId: string; insertedAttemptIds: string[] }> = [];
   const saved = new Map<ExamTrack, LearningProgress>();
   const calls = { transactions: 0, inserts: 0, saves: 0 };
   const transaction: CandidateLearningTransaction = {
     async getFinalizedExamResult(id) {
-      return id === result.sessionId ? result : null;
+      return id === result.sessionId || returnMismatchedSession ? result : null;
     },
     async listLearningAttempts(track) {
       return attempts.filter(item => item.track === track).map(item => ({ ...item }));
@@ -150,7 +150,7 @@ describe("transactional mock exam learning service", () => {
   it("requires the result identity to match the requested exam session", async () => {
     const original = resultFixture();
     const forged = { ...original, sessionId: "other-session" };
-    const store = repositoryFixture(forged);
+    const store = repositoryFixture(forged, "candidate-1", true);
     await expect(recordFinalizedMockExamLearning({ ...input, repository: store.repository }))
       .rejects.toThrow(/does not match/);
     expect(store.attempts).toHaveLength(0);
