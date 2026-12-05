@@ -25,6 +25,7 @@ L'application accompagne le candidat dans ses révisions, ses examens blancs, sa
 - [Spécification fonctionnelle](docs/functional-specification.md)
 - [Architecture technique](docs/technical-architecture.md)
 - [Stratégie de tests](docs/quality-and-testing.md)
+- [Modèle de données candidat et règles de sécurité](docs/candidate-data-model.md)
 - [Catalogue pédagogique et références réglementaires](docs/pedagogical-catalog.md)
 - [Génération du programme initial](docs/initial-program-generation.md)
 
