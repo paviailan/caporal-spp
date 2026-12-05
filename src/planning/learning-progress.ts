@@ -5,7 +5,7 @@ import type { ExamTrack } from "./types";
 export interface ChapterImportance { chapterId: string; importance: 1 | 2 | 3 | 4 | 5 }
 export interface PracticeSessionSummary { sessionId: string; date: string; total: number; correct: number; accuracyPercent: number }
 export type ProgressTrend = "improving" | "stable" | "declining" | "insufficient-data";
-export interface PracticeHistoryEntry extends LearningAttempt { questionVersion: number; selectedOptionId: string }
+export interface PracticeHistoryEntry extends LearningAttempt { chapterId: string; questionVersion: number; selectedOptionId: string }
 export interface LearningProgress {
   track: ExamTrack;
   totalAttempts: number;
@@ -150,7 +150,7 @@ export function buildLearningProgress(
   const validAttempts = attempts.filter(attempt => !attempt.invalidated && !attempt.technicalInterruption);
   const correctAttempts = validAttempts.filter(attempt => attempt.correct).length;
   const history: PracticeHistoryEntry[] = attempts.map(attempt => ({
-    track, id: attempt.id, questionId: attempt.questionId, questionVersion: attempt.questionVersion,
+    track, id: attempt.id, questionId: attempt.questionId, chapterId: attempt.chapterId, questionVersion: attempt.questionVersion,
     selectedOptionId: attempt.selectedOptionId, sessionId: attempt.sessionId,
     date: attempt.answeredAt.slice(0, 10), correct: attempt.correct, difficulty: attempt.difficulty,
     ...(attempt.errorCategory ? { errorCategory: attempt.errorCategory } : {}),

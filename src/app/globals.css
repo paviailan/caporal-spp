@@ -121,3 +121,24 @@ footer { border-top:1px solid var(--line); padding-top:22px; color:var(--muted);
 .practiceScore { font-size:64px; line-height:1; font-weight:900; letter-spacing:-.06em; color:var(--accent); }
 .practiceScore span { font-size:25px; margin-left:3px; }
 @media(max-width:700px) { .practiceOptions { grid-template-columns:1fr; }.practiceHeading { align-items:flex-start; flex-direction:column; } }
+
+/* Tableau de bord de progression candidat (données de démonstration) */
+.learningDashboard { margin-top:14px; }
+.progressKpis { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:14px 0 22px; }
+.progressKpis>div { padding:14px; border-radius:12px; background:#f6f2e8; }
+.progressKpis span,.progressKpis strong { display:block; }.progressKpis span { color:var(--muted); font-size:10px; }
+.progressKpis strong { margin-top:6px; font-size:23px; letter-spacing:-.04em; }.progressKpis .progressTrend { font-size:14px; letter-spacing:0; }
+.progressSection { min-width:0; margin-top:20px; }.progressSectionTitle { display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:12px; }
+.progressSectionTitle h3 { margin:0; font-size:15px; }.progressSectionTitle>span { color:var(--muted); font-size:10px; }
+.chapterProgressItem { padding:13px 0; border-top:1px solid var(--line); }.chapterProgressTop,.chapterProgressMeta { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.chapterProgressTop strong { font-size:12px; }.masteryStatus { padding:5px 8px; border-radius:99px; background:#f1eee5; font-size:9px; font-weight:800; white-space:nowrap; }
+.status-fragile { background:#fff0ee; color:#9a3832; }.status-mastered { background:#edf5e9; color:#426b39; }.status-to-review { background:#fff0df; color:#8a4b13; }
+.masteryTrack { height:7px; margin:10px 0 7px; overflow:hidden; border-radius:99px; background:#eeeae0; }.masteryTrack span { display:block; height:100%; border-radius:99px; background:var(--accent); }
+.chapterProgressMeta { color:var(--muted); font-size:10px; }.progressTwoColumns { display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+.errorProgressRow,.revisionProgressRow { display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-top:1px solid var(--line); font-size:11px; }
+.errorProgressRow strong { color:var(--wine); }.revisionProgressRow span { color:var(--muted); white-space:nowrap; }
+.attemptHistoryRow { display:grid; grid-template-columns:24px minmax(0,1fr) auto; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line); }
+.attemptMark { display:grid; place-items:center; width:22px; height:22px; border-radius:50%; font-weight:900; }.attemptMark.good { background:#edf5e9; color:#426b39; }.attemptMark.bad { background:#fff0ee; color:#9a3832; }
+.attemptHistoryRow strong,.attemptHistoryRow span { display:block; font-size:11px; }.attemptHistoryRow span,.attemptHistoryRow time { margin-top:3px; color:var(--muted); font-size:10px; }
+.progressFootnote { margin:18px 0 0; color:var(--muted); font-size:10px; line-height:1.6; }
+@media(max-width:700px) { .progressKpis { gap:6px; }.progressKpis>div { padding:10px 8px; }.progressKpis strong { font-size:19px; }.progressKpis .progressTrend { font-size:11px; }.progressTwoColumns { grid-template-columns:1fr; gap:4px; }.chapterProgressMeta { align-items:flex-start; flex-direction:column; gap:3px; } }
