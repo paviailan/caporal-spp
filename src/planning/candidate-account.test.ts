@@ -94,6 +94,22 @@ describe("candidate profile and preparation domain", () => {
     expect(paused.status).toBe("paused");
   });
 
+  it("rejects corrupted or duplicate IDs in the existing preparation aggregate", () => {
+    const current = preparation();
+    expect(() => createCandidatePreparation({
+      id: "new-prep", candidateId: "candidate-1", track: "external-spv", createdAt: updatedAt,
+      weeklyAvailability: availability, weeklyTargetMinutes: 150
+    }, [current, { ...current, id: "duplicate-id" }])).not.toThrow();
+    expect(() => createCandidatePreparation({
+      id: "new-prep", candidateId: "candidate-1", track: "external-spv", createdAt: updatedAt,
+      weeklyAvailability: availability, weeklyTargetMinutes: 150
+    }, [current, { ...current, id: current.id }])).toThrow(/IDs must be unique/);
+    expect(() => createCandidatePreparation({
+      id: "new-prep", candidateId: "candidate-1", track: "external-spv", createdAt: updatedAt,
+      weeklyAvailability: availability, weeklyTargetMinutes: 150
+    }, [{ ...current, status: "unknown" as never }])).toThrow(/unsupported status/);
+  });
+
   it("rejects preparations belonging to another candidate in the same aggregate", () => {
     const other = preparation({ id: "other", candidateId: "candidate-2" });
     expect(() => preparation({ id: "prep-2", candidateId: "candidate-1", createdAt: updatedAt, targetExamDate: "2027-06-20" }))
