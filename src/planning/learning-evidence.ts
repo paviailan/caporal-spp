@@ -27,6 +27,9 @@ function sameAttempt(a: PracticeAttempt, b: PracticeAttempt): boolean {
 }
 
 function assertAttempt(attempt: PracticeAttempt, track: ExamTrack): void {
+  if (attempt && typeof attempt === "object" && attempt.track !== track) {
+    throw new Error("Attempt belongs to a different exam track");
+  }
   if (!attempt || typeof attempt !== "object"
     || typeof attempt.id !== "string" || !attempt.id.trim() || attempt.id !== attempt.id.trim()
     || typeof attempt.questionId !== "string" || !attempt.questionId.trim()
