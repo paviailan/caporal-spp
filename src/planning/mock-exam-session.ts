@@ -50,6 +50,13 @@ function validateCandidateQuestion(question: CandidatePracticeQuestion, track: E
     || typeof question.id !== "string" || !question.id.trim() || question.id !== question.id.trim()
     || question.track !== track
     || !Number.isInteger(question.version) || question.version < 1
+    || typeof question.domainId !== "string" || !question.domainId.trim() || question.domainId !== question.domainId.trim()
+    || typeof question.chapterId !== "string" || !question.chapterId.trim() || question.chapterId !== question.chapterId.trim()
+    || typeof question.learningObjectiveId !== "string" || !question.learningObjectiveId.trim()
+    || question.learningObjectiveId !== question.learningObjectiveId.trim()
+    || typeof question.prompt !== "string" || !question.prompt.trim()
+    || ![1, 2, 3, 4].includes(question.difficulty)
+    || !Number.isInteger(question.estimatedSeconds) || question.estimatedSeconds < 10 || question.estimatedSeconds > 3600
     || !Array.isArray(question.options) || question.options.length !== 4
     || question.options.some((option) => !option || typeof option.id !== "string" || !option.id.trim()
       || option.id !== option.id.trim() || typeof option.text !== "string" || !option.text.trim())
