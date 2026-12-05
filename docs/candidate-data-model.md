@@ -106,3 +106,33 @@ Ne pas demander par défaut : adresse postale, date de naissance, numéro de té
 - Pas de migration SQL, de table, de politique RLS, de route API ni de mécanisme Auth implémenté.
 - Le code actuel valide des objets métier en mémoire ; les contraintes de concurrence et d'unicité doivent être garanties en base.
 - Étape suivante : définir les contrats de lecture/écriture du workspace candidat et les tests d'intégration du dépôt, puis seulement après validation explicite, préparer les migrations pour un projet Caporal SPP dédié.
+
+
+## 9. Modèle de lecture de l'espace candidat
+
+`src/planning/candidate-workspace.ts` assemble un espace de lecture pour un candidat authentifié :
+- profil minimal ;
+- préparations en cours et historiques ;
+- préparation active éventuelle ;
+- progression pédagogique de cette préparation ;
+- programme actif et versionné ;
+- derniers examens blancs sous forme de synthèses.
+
+Les corrections détaillées et les réponses correctes ne sont pas incluses dans les synthèses d'examen. Elles doivent être servies par une lecture distincte, uniquement après finalisation et vérification de propriété.
+
+Le chargement est limité à un identifiant candidat issu de la session authentifiée, à une seule préparation active, au même parcours pour les tentatives/progression/programme/examens, et à 20 examens récents maximum. Si aucune préparation n'est active, l'espace retourne le profil et l'historique des préparations sans interroger les données pédagogiques.
+
+Le repository est un port abstrait en lecture seule. Son implémentation devra appliquer les filtres de propriété dans chaque requête SQL et utiliser une transaction cohérente ou un snapshot de lecture pour éviter de mélanger des versions prises à des instants différents.
+
+## 10. Couverture de tests
+
+Les tests du domaine et de l'espace candidat couvrent notamment :
+- identité Auth et refus d'un profil appartenant à un autre compte ;
+- une seule préparation active, états et versions ;
+- archivage terminal et changement de parcours par nouvelle préparation ;
+- validation de dates, disponibilités et volume cible ;
+- refus de données de progression, programme ou examens provenant d'un autre parcours ;
+- rejet des résumés incohérents et des historiques dupliqués ;
+- limitation du nombre d'examens chargés.
+
+Aucun test d'intégration PostgreSQL/RLS n'est encore possible tant qu'un projet dédié n'a pas été créé et autorisé.
