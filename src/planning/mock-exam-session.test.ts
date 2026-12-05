@@ -167,6 +167,17 @@ describe("mock exam session", () => {
     })).toThrow(/invalid candidate question/);
   });
 
+
+  it("rejects malformed candidate metadata before building the exam", () => {
+    const policy = getOfficialMockExamPolicyRecord("external-classic");
+    const [first, second] = policy.parts;
+    const malformed = { ...makeQuestion("BAD"), prompt: "   " } as CandidatePracticeQuestion;
+    expect(() => createMockExamSession({
+      id: "bad-question", startedAt: "2026-12-05T08:00:00.000Z", policy,
+      questionsByPart: { [first.id]: [malformed], [second.id]: [makeQuestion("TWO")] }
+    })).toThrow(/invalid candidate question/);
+  });
+
   it("rejects unverified policies and malformed timestamps", () => {
     const policy = getOfficialMockExamPolicyRecord("external-classic");
     const [first, second] = policy.parts;
