@@ -56,9 +56,22 @@ function validateCandidateQuestion(question: CandidatePracticeQuestion, track: E
     || new Set(question.options.map((option) => option.id)).size !== 4) {
     throw new Error("Mock exam contains an invalid candidate question");
   }
-  if ("correctOptionId" in question || "explanation" in question || "sources" in question) {
-    throw new Error("Mock exam candidate questions must not contain answer keys or editorial data");
-  }
+}
+
+function projectCandidateQuestion(question: CandidatePracticeQuestion): CandidatePracticeQuestion {
+  // Explicit whitelist: unexpected runtime properties must never leak to the candidate.
+  return {
+    id: question.id,
+    version: question.version,
+    track: question.track,
+    domainId: question.domainId,
+    chapterId: question.chapterId,
+    learningObjectiveId: question.learningObjectiveId,
+    prompt: question.prompt,
+    options: question.options.map((option) => ({ id: option.id, text: option.text })),
+    difficulty: question.difficulty,
+    estimatedSeconds: question.estimatedSeconds
+  };
 }
 
 /**
@@ -75,11 +88,12 @@ export function createMockExamSession(input: {
   if (typeof input.id !== "string" || !input.id.trim() || input.id !== input.id.trim()) {
     throw new Error("Mock exam session ID must be non-empty and trimmed");
   }
-  const startedAt = parseTimestamp(input.startedAt, "startedAt");
+  parseTimestamp(input.startedAt, "startedAt");
   const policy = input.policy;
   if (!policy || policy.verificationStatus !== "verified"
     || (policy.track !== "external-classic" && policy.track !== "external-spv")
-    || !policy.id.trim() || !policy.version.trim()
+    || typeof policy.id !== "string" || !policy.id.trim()
+    || typeof policy.version !== "string" || !policy.version.trim()
     || !Array.isArray(policy.parts) || policy.parts.length === 0) {
     throw new Error("A verified mock exam policy is required");
   }
@@ -90,10 +104,10 @@ export function createMockExamSession(input: {
   const policyPartIds = new Set<string>();
   const allQuestionIds = new Set<string>();
   const parts: MockExamPart[] = policy.parts.map((policyPart) => {
-    if (!policyPart.id.trim() || policyPart.id !== policyPart.id.trim()
-      || policyPartIds.has(policyPart.id)
+    if (!policyPart || typeof policyPart.id !== "string" || !policyPart.id.trim()
+      || policyPart.id !== policyPart.id.trim() || policyPartIds.has(policyPart.id)
       || !Number.isInteger(policyPart.durationMinutes) || policyPart.durationMinutes < 1
-      || !policyPart.title.trim()) {
+      || typeof policyPart.title !== "string" || !policyPart.title.trim()) {
       throw new Error("Mock exam policy contains an invalid part");
     }
     policyPartIds.add(policyPart.id);
@@ -110,10 +124,7 @@ export function createMockExamSession(input: {
       id: policyPart.id,
       title: policyPart.title,
       durationMinutes: policyPart.durationMinutes,
-      questions: questions.map((question) => ({
-        ...question,
-        options: question.options.map((option) => ({ ...option }))
-      }))
+      questions: questions.map(projectCandidateQuestion)
     };
   });
 
@@ -122,8 +133,6 @@ export function createMockExamSession(input: {
     throw new Error("Question sets must match the mock exam policy parts exactly");
   }
 
-  // Force evaluation of the timestamp now so invalid values cannot be retained.
-  if (!Number.isFinite(startedAt)) throw new Error("startedAt is invalid");
   return {
     id: input.id,
     track: policy.track,
