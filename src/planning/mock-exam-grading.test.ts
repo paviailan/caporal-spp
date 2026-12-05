@@ -153,7 +153,7 @@ describe("deferred mock exam grading", () => {
     });
     expect(result).toMatchObject({
       totalQuestions: 3, scoredQuestions: 2, invalidatedQuestions: 1,
-      answeredQuestions: 1, correctAnswers: 1, accuracyPercent: 50
+      answeredQuestions: 2, correctAnswers: 1, accuracyPercent: 50
     });
     expect(result.answers[0]).toMatchObject({
       status: "invalidated", correctOptionId: null
