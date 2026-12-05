@@ -1,7 +1,7 @@
 import { createMockExamSession, recordMockExamAnswer, submitMockExam } from "../../../planning/mock-exam-session";
 import { gradeMockExamSession, type PrivateMockExamQuestionVersion } from "../../../planning/mock-exam-grading";
 import { getOfficialMockExamPolicyRecord } from "../../../planning/official-exam-policy";
-import { buildLearningProgress } from "../../../planning/learning-progress";
+import { buildCandidateLearningSnapshot } from "../../../planning/learning-evidence";
 import type { CandidatePracticeQuestion } from "../../../planning/question-selection";
 
 function makeQuestion(id: string, part: "text" | "math", chapterId: string): CandidatePracticeQuestion {
@@ -69,14 +69,20 @@ function createDemoResult() {
   }
   session = submitMockExam(session, "2026-12-05T09:50:00.000Z");
   const result = gradeMockExamSession({ session, privateQuestionVersions: privateVersions });
-  const progress = buildLearningProgress("external-classic", result.learningAttempts, [
-    { chapterId: "READ-01", importance: 3 },
-    { chapterId: "READ-02", importance: 3 },
-    { chapterId: "MATH-01", importance: 4 },
-    { chapterId: "MATH-02", importance: 4 },
-    { chapterId: "MATH-03", importance: 4 }
-  ], "2026-12-05");
-  return { result, progress };
+  const snapshot = buildCandidateLearningSnapshot({
+    track: "external-classic",
+    existingAttempts: [],
+    examResult: result,
+    chapters: [
+      { chapterId: "READ-01", importance: 3 },
+      { chapterId: "READ-02", importance: 3 },
+      { chapterId: "MATH-01", importance: 4 },
+      { chapterId: "MATH-02", importance: 4 },
+      { chapterId: "MATH-03", importance: 4 }
+    ],
+    today: "2026-12-05"
+  });
+  return { result, progress: snapshot.progress, insertedCount: snapshot.insertedAttemptIds.length };
 }
 
 const demo = createDemoResult();
@@ -88,7 +94,7 @@ const statusLabels = {
 };
 
 export function MockExamResultDemo() {
-  const { result, progress } = demo;
+  const { result, progress, insertedCount } = demo;
   return (
     <section className="demoCard full mockResultDemo">
       <div className="mockResultHeader">
@@ -142,7 +148,7 @@ export function MockExamResultDemo() {
         <div>
           <p className="eyebrow">SUIVI PÉDAGOGIQUE</p>
           <h3>Cette épreuve alimente ta progression</h3>
-          <p>{progress.totalAttempts} réponse(s) valide(s) ajoutée(s) au suivi. Les questions sans réponse ne sont pas transformées en erreurs de connaissance et les questions neutralisées ne comptent pas.</p>
+          <p>{insertedCount} réponse(s) valide(s) intégrée(s) au suivi. Une relance du même enregistrement ne crée pas de doublon. Les questions sans réponse ne sont pas transformées en erreurs de connaissance et les questions neutralisées ne comptent pas.</p>
         </div>
         <div className="mockLearningStats">
           <strong>{progress.accuracyPercent}%</strong>
