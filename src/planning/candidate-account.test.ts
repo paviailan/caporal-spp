@@ -50,10 +50,10 @@ describe("candidate profile and preparation domain", () => {
       id: "profile-id", authUserId: "auth-id", displayName: "Alex", createdAt
     })).toThrow(/match the authenticated user/);
     expect(() => createCandidateProfile({
-      id: "p1", authUserId: "auth-1", displayName: "  ", createdAt
+      id: "p1", authUserId: "p1", displayName: "  ", createdAt
     })).toThrow(/Display name/);
     expect(() => createCandidateProfile({
-      id: "p1", authUserId: "auth-1", displayName: "Alex", createdAt: "2026-02-30T12:00:00.000Z"
+      id: "p1", authUserId: "p1", displayName: "Alex", createdAt: "2026-02-30T12:00:00.000Z"
     })).toThrow(/canonical ISO/);
   });
 
