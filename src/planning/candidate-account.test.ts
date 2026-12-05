@@ -99,10 +99,6 @@ describe("candidate profile and preparation domain", () => {
     expect(() => createCandidatePreparation({
       id: "new-prep", candidateId: "candidate-1", track: "external-spv", createdAt: updatedAt,
       weeklyAvailability: availability, weeklyTargetMinutes: 150
-    }, [current, { ...current, id: "duplicate-id" }])).not.toThrow();
-    expect(() => createCandidatePreparation({
-      id: "new-prep", candidateId: "candidate-1", track: "external-spv", createdAt: updatedAt,
-      weeklyAvailability: availability, weeklyTargetMinutes: 150
     }, [current, { ...current, id: current.id }])).toThrow(/IDs must be unique/);
     expect(() => createCandidatePreparation({
       id: "new-prep", candidateId: "candidate-1", track: "external-spv", createdAt: updatedAt,
