@@ -1,6 +1,7 @@
 import {
   changeCandidatePreparationStatus,
   createCandidatePreparation,
+  createCandidateProfile,
   updateCandidateDisplayName,
   updateCandidatePreparation,
   type CandidatePreparation,
@@ -45,7 +46,7 @@ export async function ensureCandidateProfile(input: {
       }
       return current;
     }
-    const profile = (await import("./candidate-account")).createCandidateProfile({
+    const profile = createCandidateProfile({
       id: input.authenticatedCandidateId,
       authUserId: input.authenticatedCandidateId,
       displayName: input.displayName,
