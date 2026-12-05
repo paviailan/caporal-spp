@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createCandidatePreparation, createCandidateProfile, changeCandidatePreparationStatus } from "./candidate-account";
+import { createCandidatePreparation, createCandidateProfile, changeCandidatePreparationStatus, type CandidatePreparation } from "./candidate-account";
 import {
   loadCandidateWorkspace,
   type CandidateMockExamSummary,
@@ -136,7 +136,7 @@ describe("candidate workspace read model", () => {
   });
 
   it("rejects learning progress for another pathway", async () => {
-    const progress = { track: "external-spv" } as LearningProgress;
+    const progress = { track: "external-spv" } as unknown as LearningProgress;
     const store = repositoryFixture({ progress });
     await expect(loadCandidateWorkspace({
       repository: store.repository, authenticatedCandidateId: candidateId
