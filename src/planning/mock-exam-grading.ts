@@ -253,6 +253,7 @@ export function gradeMockExamSession(input: {
         correctOptionId = null;
         explanation = `Question neutralisée : ${invalidationReason}`;
         invalidatedQuestions += 1;
+        if (selectedOptionId !== null) answeredQuestions += 1;
       } else {
         correctOptionId = authoritative.correctOptionId;
         if (selectedOptionId === null) {
