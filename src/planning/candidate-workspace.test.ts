@@ -127,6 +127,21 @@ describe("candidate workspace read model", () => {
     })).rejects.toThrow(/invalid or foreign/);
   });
 
+  it("rejects corrupted preparation status and version records", async () => {
+    const badStatus = repositoryFixture({
+      preparations: [{ ...preparation, status: "unknown" as never }]
+    });
+    await expect(loadCandidateWorkspace({
+      repository: badStatus.repository, authenticatedCandidateId: candidateId
+    })).rejects.toThrow(/invalid or foreign/);
+    const badVersion = repositoryFixture({
+      preparations: [{ ...preparation, version: 0 }]
+    });
+    await expect(loadCandidateWorkspace({
+      repository: badVersion.repository, authenticatedCandidateId: candidateId
+    })).rejects.toThrow(/invalid or foreign/);
+  });
+
   it("rejects more than one active preparation", async () => {
     const second = { ...preparation, id: "prep-2", track: "external-spv" as const };
     const store = repositoryFixture({ preparations: [preparation, second] });
