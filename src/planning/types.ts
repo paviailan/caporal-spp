@@ -1,6 +1,6 @@
 export type ExamTrack = "external-classic" | "external-spv";
 export type TaskStatus = "planned" | "completed" | "missed" | "partial";
-export type ChangeType = "keep" | "remove";
+export type ChangeType = "keep" | "remove" | "add";
 
 export interface PlanningTask {
   id: string;
@@ -11,6 +11,8 @@ export interface PlanningTask {
   priority: number;
   required: boolean;
   status: TaskStatus;
+  /** Optional pedagogical chapter link, used by generated review tasks. */
+  chapterId?: string;
 }
 
 export interface PlanningInput {
@@ -20,14 +22,24 @@ export interface PlanningInput {
   weekStart: string;
   availableMinutes: number;
   tasks: PlanningTask[];
+  /** New candidate tasks. They are never active until explicitly approved. */
+  proposedTasks?: PlanningTask[];
 }
 
-export interface PlanningChange {
-  taskId: string;
-  type: ChangeType;
-  reasonCode: "preserve_completed" | "missed_not_rescheduled" | "priority_within_capacity" | "capacity_arbitration" | "required_over_capacity";
-  explanation: string;
-}
+export type PlanningChange =
+  | {
+      taskId: string;
+      type: "keep" | "remove";
+      reasonCode: "preserve_completed" | "missed_not_rescheduled" | "priority_within_capacity" | "capacity_arbitration" | "required_over_capacity";
+      explanation: string;
+    }
+  | {
+      taskId: string;
+      type: "add";
+      reasonCode: "spaced_review_added";
+      explanation: string;
+      task: PlanningTask;
+    };
 
 export interface PlanningProposal {
   id: string;

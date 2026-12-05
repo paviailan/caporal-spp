@@ -17,7 +17,7 @@ Construire un coach numérique qui aide le candidat à savoir quoi travailler, q
 - Connaissances relatives à l'activité de sapeur-pompier volontaire.
 - Examens blancs propres à cette voie.
 
-Les parcours et épreuves doivent être paramétrés à partir des textes officiels consolidés et des avis d'ouverture applicables. Les subdivisions pédagogiques ne doivent jamais être présentées comme des intitulés réglementaires officiels.
+Les parcours et épreuves sont paramétrés à partir des textes officiels consolidés et des avis d'ouverture applicables. Le catalogue V1 distingue les intitulés réglementaires nationaux des subdivisions pédagogiques internes ; ces dernières ne sont jamais présentées comme des intitulés réglementaires officiels.
 
 ### Hors périmètre initial
 Le concours interne et l'examen professionnel constituent des voies distinctes et ne doivent pas être mélangés aux parcours externes de la V1.
@@ -45,7 +45,7 @@ Le concours interne et l'examen professionnel constituent des voies distinctes e
 ### 4.1 Autonomie équilibrée
 Le coach est proactif sans devenir interventionniste. Il détecte difficultés, retards, baisses de régularité et changements de disponibilité. Il propose des ajustements pertinents, sans modifier silencieusement le planning actif.
 
-Selon les priorités, il peut proposer de conserver, déplacer, raccourcir, supprimer ou fusionner une tâche, ajouter un renforcement, différer un nouveau chapitre ou préserver une simulation importante. Il ne doit pas réduire systématiquement la durée de toutes les séances.
+Selon les priorités, il peut proposer de conserver, déplacer, raccourcir, supprimer ou fusionner une tâche, ajouter un renforcement, différer un nouveau chapitre ou préserver une simulation importante. Une séance ajoutée reste une proposition : elle n'entre dans le planning actif qu'après validation explicite. Les ajouts sont arbitrés avec les tâches existantes selon la priorité et la capacité disponible ; si une séance doit être retirée pour libérer du temps, le candidat doit pouvoir valider les deux changements ensemble. Il ne doit pas réduire systématiquement la durée de toutes les séances.
 
 ### 4.2 Réévaluation hebdomadaire
 Une revue globale est effectuée chaque semaine à partir :
@@ -80,7 +80,9 @@ Les explications sont générées à partir des décisions réelles du moteur, e
 ## 6. Règles d'intégrité
 - Une tâche terminée est immuable.
 - Une proposition refusée ne change pas le planning actif.
-- Une acceptation partielle n'applique que les changements sélectionnés.
+- Une acceptation partielle n'applique que les changements sélectionnés ; elle est refusée si la combinaison choisie crée un dépassement de disponibilité.
+- Une nouvelle tâche proposée n'est jamais ajoutée au planning actif avant validation explicite.
+- Une tâche ajoutée doit respecter le parcours, la semaine, l'unicité des identifiants et la capacité disponible.
 - Une modification isolée ne doit pas altérer les tâches sans rapport.
 - Les tâches manquées ne sont pas empilées automatiquement.
 - Les disponibilités sont respectées ou font l'objet d'une alerte explicite.
@@ -107,3 +109,18 @@ Présenter la progression par domaine et chapitre, les compétences solides et f
 Workflow : brouillon → relecture → validation experte si nécessaire → publication → mise à jour requise ou archivage.
 
 Chaque question et cours possède un identifiant stable, une voie, un domaine, un niveau, une explication, des sources, une date de vérification et un statut éditorial. Les contenus réglementaires et opérationnels sont vérifiés à partir de sources officielles à jour. Les contenus SUAP et opérationnels nécessitent une validation qualifiée. Les droits de reproduction et licences sont contrôlés.
+
+
+## 11. Génération initiale multi-semaines
+
+Le générateur V1 construit un programme candidat déterministe à partir du parcours, de la période de préparation, du catalogue pédagogique, des prérequis et des disponibilités hebdomadaires. Il respecte les jours disponibles et les plafonds de charge, signale les chapitres impossibles à planifier avant l'échéance et n'active jamais le programme sans validation explicite. La première tranche ne couvre pas encore les examens blancs, les oraux, le sport ni la répétition espacée complète.
+
+
+## 12. Phases indicatives du programme initial
+
+Le programme présente une progression hebdomadaire en quatre phases : fondations, application, consolidation et révision finale. Ces phases sont des repères de lecture, pas des contenus réglementaires ni la preuve qu'un examen blanc est déjà programmé. Leur répartition reste une heuristique ajustable.
+
+
+## 13. Catalogue pédagogique V1
+
+Le catalogue initial est versionné dans `src/planning/catalog.ts` et décrit dans `docs/pedagogical-catalog.md`. Il couvre les trois rubriques officielles de mathématiques, les cinq rubriques officielles du QCM SPV et les compétences pédagogiques de lecture/analyse du dossier commun. Les objectifs, durées, priorités et subdivisions sont éditoriaux et provisoires. Les codes INC/SAP/DIV/TOP/ADM sont des regroupements internes, pas des rubriques réglementaires supplémentaires.
