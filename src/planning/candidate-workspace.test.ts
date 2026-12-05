@@ -57,7 +57,12 @@ function repositoryFixture(input: {
     async listPreparations() { return input.preparations ?? [preparation]; },
     async getLearningProgress() { calls.progress++; return input.progress ?? null; },
     async getActiveProgram() { calls.program++; return input.activeProgram ?? null; },
-    async listRecentMockExams(_id, limit) { calls.exams++; return (input.exams ?? []).slice(0, limit); }
+    async listRecentMockExams(_id, limit) {
+      calls.exams++;
+      return [...(input.exams ?? [])].sort((a, b) =>
+        b.finalizedAt.localeCompare(a.finalizedAt) || a.sessionId.localeCompare(b.sessionId)
+      ).slice(0, limit);
+    }
   };
   const repository: CandidateWorkspaceRepository = {
     async withCandidateReadScope(id, operation) {
