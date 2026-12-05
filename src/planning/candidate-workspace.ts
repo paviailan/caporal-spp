@@ -89,10 +89,19 @@ export async function loadCandidateWorkspace(input: {
     if (!Array.isArray(preparations)) throw new Error("Candidate preparations must be an array");
     const ids = new Set<string>();
     for (const preparation of preparations) {
-      if (!preparation || preparation.candidateId !== profile.id || !preparation.id.trim()
-        || ids.has(preparation.id)) {
+      if (!preparation || typeof preparation !== "object"
+        || preparation.candidateId !== profile.id
+        || typeof preparation.id !== "string" || !preparation.id.trim()
+        || ids.has(preparation.id)
+        || !["active", "paused", "archived"].includes(preparation.status)
+        || !Number.isInteger(preparation.version) || preparation.version < 1
+        || !Array.isArray(preparation.weeklyAvailability)
+        || !Number.isInteger(preparation.weeklyTargetMinutes) || preparation.weeklyTargetMinutes < 20
+        || typeof preparation.physicalPreparationEnabled !== "boolean") {
         throw new Error("Workspace contains invalid or foreign candidate preparations");
       }
+      assertTimestamp(preparation.createdAt, "Preparation createdAt");
+      assertTimestamp(preparation.updatedAt, "Preparation updatedAt");
       ids.add(preparation.id);
       assertTrack(preparation.track);
     }
@@ -123,6 +132,9 @@ export async function loadCandidateWorkspace(input: {
       throw new Error("Learning progress belongs to a different exam track");
     }
     if (activeProgram) {
+      if (!activeProgram.plan || typeof activeProgram !== "object") {
+        throw new Error("Active program record is malformed");
+      }
       assertTrack(activeProgram.track);
       assertTimestamp(activeProgram.generatedAt, "Program generatedAt");
       if (activeProgram.status !== "active" || activeProgram.preparationId !== activePreparation.id
