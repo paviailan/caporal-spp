@@ -78,7 +78,7 @@ describe("createAdaptiveRevisionProposal", () => {
       recurringErrorCategories: ["calculation"],
       scheduledInProposal: true
     });
-    expect(result.recommendations[0].reason).toContain("Erreurs récurrentes déclarées : calculation");
+    expect(result.recommendations[0].reason).toContain("Erreurs récurrentes déclarées : erreur de calcul");
     expect(result.proposal.plannedMinutes).toBe(30);
     expect(input.tasks).toEqual([]);
   });
