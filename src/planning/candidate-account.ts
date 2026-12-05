@@ -122,6 +122,7 @@ export function createCandidateProfile(input: {
 }): CandidateProfile {
   assertId(input.id, "profile ID");
   assertId(input.authUserId, "auth user ID");
+  if (input.id !== input.authUserId) throw new Error("Profile ID must match the authenticated user ID");
   if (typeof input.displayName !== "string" || !input.displayName.trim()
     || input.displayName.trim().length > 80) {
     throw new Error("Display name must contain 1–80 characters");
