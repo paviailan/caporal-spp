@@ -142,7 +142,7 @@ export function createAdaptiveRevisionProposal(
   }
 
   const dueAssessments = [...assessmentByChapter.values()]
-    .filter((assessment) => assessment.isDue)
+    .filter((assessment) => assessment.isDue && assessment.status !== "not-evaluated")
     .sort((a, b) => b.priorityScore - a.priorityScore || a.chapterId.localeCompare(b.chapterId));
 
   const alreadyScheduledChapterIds = dueAssessments
