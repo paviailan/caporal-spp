@@ -37,6 +37,17 @@ function isRealDate(value: string): boolean {
     && new Date(timestamp).toISOString().slice(0, 10) === value;
 }
 
+const errorLabels: Record<LearningErrorCategory, string> = {
+  "knowledge-gap": "lacune de connaissance",
+  confusion: "confusion",
+  calculation: "erreur de calcul",
+  misreading: "mauvaise lecture",
+  reasoning: "raisonnement",
+  rushed: "précipitation"
+};
+
+const confidenceLabels = { low: "faible", medium: "moyenne", high: "élevée" } as const;
+
 function reasonForAssessment(assessment: ChapterAssessment): string {
   const parts: string[] = [];
   if (assessment.status === "fragile") parts.push("Les résultats indiquent des acquis fragiles.");
@@ -46,9 +57,9 @@ function reasonForAssessment(assessment: ChapterAssessment): string {
   else parts.push("Une révision est arrivée à échéance.");
 
   if (assessment.recurringErrorCategories.length > 0) {
-    parts.push(`Erreurs récurrentes déclarées : ${assessment.recurringErrorCategories.join(", ")}.`);
+    parts.push(`Erreurs récurrentes déclarées : ${assessment.recurringErrorCategories.map((category) => errorLabels[category]).join(", ")}.`);
   }
-  parts.push(`Réussite observée : ${assessment.accuracyPercent}% sur ${assessment.validAttemptCount} réponse(s) valide(s), avec une confiance ${assessment.confidence}.`);
+  parts.push(`Réussite observée : ${assessment.accuracyPercent}% sur ${assessment.validAttemptCount} réponse(s) valide(s), avec une confiance ${confidenceLabels[assessment.confidence]}.`);
   return parts.join(" ");
 }
 
