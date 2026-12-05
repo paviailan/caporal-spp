@@ -31,10 +31,10 @@ function preparation(
 describe("candidate profile and preparation domain", () => {
   it("creates a minimal candidate profile without collecting unnecessary personal data", () => {
     const profile = createCandidateProfile({
-      id: "profile-1", authUserId: "auth-user-1", displayName: "  Alex  ", createdAt
+      id: "auth-user-1", authUserId: "auth-user-1", displayName: "  Alex  ", createdAt
     });
     expect(profile).toEqual({
-      id: "profile-1", authUserId: "auth-user-1", displayName: "Alex",
+      id: "auth-user-1", authUserId: "auth-user-1", displayName: "Alex",
       createdAt, updatedAt: createdAt, version: 1
     });
   });
@@ -47,6 +47,9 @@ describe("candidate profile and preparation domain", () => {
       id: "p1", authUserId: " ", displayName: "Alex", createdAt
     })).toThrow(/auth user ID/);
     expect(() => createCandidateProfile({
+      id: "profile-id", authUserId: "auth-id", displayName: "Alex", createdAt
+    })).toThrow(/match the authenticated user/);
+    expect(() => createCandidateProfile({
       id: "p1", authUserId: "auth-1", displayName: "  ", createdAt
     })).toThrow(/Display name/);
     expect(() => createCandidateProfile({
@@ -56,7 +59,7 @@ describe("candidate profile and preparation domain", () => {
 
   it("updates display name only when the expected version matches", () => {
     const profile = createCandidateProfile({
-      id: "profile-1", authUserId: "auth-user-1", displayName: "Alex", createdAt
+      id: "auth-user-1", authUserId: "auth-user-1", displayName: "Alex", createdAt
     });
     const updated = updateCandidateDisplayName(profile, {
       displayName: "  Alex P. ", expectedVersion: 1, updatedAt
