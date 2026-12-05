@@ -116,6 +116,20 @@ describe("createAdaptiveRevisionProposal", () => {
     expect(result.proposal.changes).toHaveLength(0);
   });
 
+  it("does not create a revision for a chapter with no learning evidence", () => {
+    const result = createAdaptiveRevisionProposal(
+      progress([assessment({
+        status: "not-evaluated", confidence: "low", validAttemptCount: 0,
+        distinctQuestionCount: 0, sessionCount: 0, accuracyPercent: 0,
+        masteryPercent: 0, recurringErrorCategories: [], isDue: true
+      })]),
+      planning(),
+      {}
+    );
+    expect(result.recommendations).toHaveLength(0);
+    expect(result.proposal.changes).toHaveLength(0);
+  });
+
   it("rejects cross-track progress and assessments", () => {
     expect(() => createAdaptiveRevisionProposal(
       { ...progress(), track: "external-spv" }, planning(), reviewOptions
