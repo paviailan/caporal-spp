@@ -3,6 +3,7 @@ import { QuestionPracticeDemo } from "./question-practice-demo";
 import { LearningProgressDashboard } from "./learning-progress-dashboard";
 import { AdaptiveRevisionDemo } from "./adaptive-revision-demo";
 import { createCandidateProgressDemo } from "./progress-demo-data";
+import { MockExamResultDemo } from "./mock-exam-result-demo";
 
 export default function CandidateDemoPage() {
   const progress = createCandidateProgressDemo();
@@ -19,6 +20,7 @@ export default function CandidateDemoPage() {
       <div className="demoGrid"><LearningProgressDashboard progress={progress}/></div>
       <div className="demoGrid"><AdaptiveRevisionDemo progress={progress}/></div>
       <div className="demoGrid"><QuestionPracticeDemo/></div>
+      <div className="demoGrid"><MockExamResultDemo/></div>
     </DemoShell>
   );
 }
