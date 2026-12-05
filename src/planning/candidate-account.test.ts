@@ -12,7 +12,10 @@ const createdAt = "2026-12-05T12:00:00.000Z";
 const updatedAt = "2026-12-06T12:00:00.000Z";
 const availability = [{ weekday: 1, minutes: 60 }, { weekday: 3, minutes: 45 }, { weekday: 6, minutes: 90 }];
 
-function preparation(overrides: Partial<Parameters<typeof createCandidatePreparation>[0]> = {}) {
+function preparation(
+  overrides: Partial<Parameters<typeof createCandidatePreparation>[0]> = {},
+  existing: CandidatePreparation[] = []
+) {
   return createCandidatePreparation({
     id: "prep-1",
     candidateId: "candidate-1",
@@ -22,7 +25,7 @@ function preparation(overrides: Partial<Parameters<typeof createCandidatePrepara
     weeklyAvailability: availability,
     weeklyTargetMinutes: 150,
     ...overrides
-  });
+  }, existing);
 }
 
 describe("candidate profile and preparation domain", () => {
@@ -86,7 +89,7 @@ describe("candidate profile and preparation domain", () => {
 
   it("allows only one active preparation per candidate", () => {
     const first = preparation();
-    expect(() => preparation({ id: "prep-2" })).toThrow(/already has an active/);
+    expect(() => preparation({ id: "prep-2" }, [first])).toThrow(/already has an active/);
     const paused = changeCandidatePreparationStatus(first, {
       status: "paused", expectedVersion: 1, updatedAt
     });
@@ -108,8 +111,8 @@ describe("candidate profile and preparation domain", () => {
 
   it("rejects preparations belonging to another candidate in the same aggregate", () => {
     const other = preparation({ id: "other", candidateId: "candidate-2" });
-    expect(() => preparation({ id: "prep-2", candidateId: "candidate-1", createdAt: updatedAt, targetExamDate: "2027-06-20" }))
-      .toThrow(/already has an active/);
+    expect(() => preparation({ id: "prep-2", candidateId: "candidate-1", createdAt: updatedAt, targetExamDate: "2027-06-20" }, [other]))
+      .toThrow(/different candidates/);
     expect(() => createCandidatePreparation({
       id: "prep-3", candidateId: "candidate-1", track: "external-spv", createdAt: updatedAt,
       weeklyAvailability: availability, weeklyTargetMinutes: 150
