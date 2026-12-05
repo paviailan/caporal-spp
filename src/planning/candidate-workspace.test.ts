@@ -46,7 +46,7 @@ function exam(sessionId: string, finalizedAt: string, overrides: Partial<Candida
 
 function repositoryFixture(input: {
   candidateProfile?: typeof profile | null;
-  preparations?: typeof preparation[];
+  preparations?: CandidatePreparation[];
   progress?: LearningProgress | null;
   activeProgram?: CandidateProgramRecord | null;
   exams?: CandidateMockExamSummary[];
