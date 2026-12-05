@@ -69,3 +69,21 @@ Les réponses et corrections détaillées doivent rester inaccessibles avant la 
 - Le snapshot recalcule le bilan à partir des tentatives fournies ; il ne constitue pas un stockage durable.
 - Les libellés de chapitres doivent être résolus depuis le catalogue de parcours côté présentation.
 - Les règles de maîtrise sont versionnées dans le code mais ne sont pas encore enregistrées par tentative en base.
+
+
+## Orchestration applicative transactionnelle
+
+`src/planning/record-exam-learning.ts` ajoute le cas d'usage `recordFinalizedMockExamLearning`. Il définit un port de dépôt transactionnel sans dépendre d'un fournisseur de base de données.
+
+Dans une transaction limitée au candidat authentifié, le service :
+1. charge le résultat finalisé de l'examen demandé, dans le périmètre du candidat ;
+2. charge le journal de tentatives de ce parcours ;
+3. récupère les chapitres et leur importance depuis le catalogue pédagogique correspondant ;
+4. fusionne les nouvelles tentatives avec contrôle d'idempotence ;
+5. insère uniquement les tentatives inédites ;
+6. ajoute un événement d'audit uniquement lorsqu'une nouvelle preuve est ajoutée ;
+7. enregistre le bilan recalculé et sa version de moteur.
+
+Le dépôt concret doit garantir que toutes ces opérations sont atomiques. Si une insertion, un audit ou la sauvegarde du bilan échoue, l'ensemble de la transaction doit être annulé. Le dépôt doit aussi vérifier la propriété de la session et appliquer les contraintes uniques au niveau SQL.
+
+Ce service n'est pas encore relié à Supabase : aucune table, migration, fonction RPC, route API ou politique RLS n'a été créée. Le candidat transmis à ce cas d'usage doit être celui de la session authentifiée côté serveur, jamais un identifiant libre fourni par le navigateur.
