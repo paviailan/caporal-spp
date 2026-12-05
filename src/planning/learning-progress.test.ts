@@ -52,7 +52,7 @@ describe("buildLearningProgress", () => {
     expect(result.sessions).toEqual([{ sessionId: "S", date: "2026-12-01", total: 1, correct: 1, accuracyPercent: 100 }]);
     expect(result.errorCounts.calculation).toBe(0);
     expect(result.history).toHaveLength(3);
-    expect(result.history[1]).toMatchObject({ questionVersion: 1, selectedOptionId: "A", invalidated: true });
+    expect(result.history[1]).toMatchObject({ chapterId: "MATH-01", questionVersion: 1, selectedOptionId: "A", invalidated: true });
   });
 
   it("does not create a trend from sessions containing only invalid attempts", () => {
