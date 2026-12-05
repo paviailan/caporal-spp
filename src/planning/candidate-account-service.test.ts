@@ -22,6 +22,7 @@ function repositoryFixture(input: {
   profile?: CandidateProfile | null;
   preparations?: CandidatePreparation[];
   rejectDuplicateActive?: boolean;
+  concurrentActiveAtInsert?: boolean;
 } = {}) {
   let storedProfile = input.profile === undefined ? profile : input.profile;
   const preparations = [...(input.preparations ?? [])];
@@ -41,6 +42,9 @@ function repositoryFixture(input: {
     async listPreparations() { return preparations.map(item => ({ ...item, weeklyAvailability: item.weeklyAvailability.map(slot => ({ ...slot })) })); },
     async insertPreparation(value) {
       if (preparations.some(item => item.id === value.id)) throw new Error("Duplicate preparation ID");
+      if (input.concurrentActiveAtInsert && value.status === "active") {
+        throw new Error("Unique active preparation constraint");
+      }
       if (input.rejectDuplicateActive && value.status === "active"
         && preparations.some(item => item.candidateId === value.candidateId && item.status === "active")) {
         throw new Error("Unique active preparation constraint");
@@ -193,16 +197,12 @@ describe("candidate account transactional services", () => {
   });
 
   it("uses the database uniqueness constraint as a final concurrent-write guard", async () => {
-    const existing: CandidatePreparation = {
-      id: "prep-1", candidateId, track: "external-classic", status: "active",
-      createdAt, updatedAt: createdAt, version: 1,
-      weeklyAvailability: availability, weeklyTargetMinutes: 90, physicalPreparationEnabled: false
-    };
-    const store = repositoryFixture({ preparations: [existing], rejectDuplicateActive: true });
+    const store = repositoryFixture({ preparations: [], concurrentActiveAtInsert: true });
     await expect(startCandidatePreparation({
       repository: store.repository, authenticatedCandidateId: candidateId,
       preparation: preparationInput("prep-2")
-    })).rejects.toThrow(/already has an active/);
-    expect(store.preparations).toHaveLength(1);
+    })).rejects.toThrow(/Unique active preparation constraint/);
+    expect(store.preparations).toHaveLength(0);
+    expect(store.calls.insertsPreparation).toBe(0);
   });
 });
