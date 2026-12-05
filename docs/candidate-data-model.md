@@ -136,3 +136,17 @@ Les tests du domaine et de l'espace candidat couvrent notamment :
 - limitation du nombre d'examens chargés.
 
 Aucun test d'intégration PostgreSQL/RLS n'est encore possible tant qu'un projet dédié n'a pas été créé et autorisé.
+
+
+## 11. Services applicatifs transactionnels
+
+`src/planning/candidate-account-service.ts` ajoute les cas d'usage :
+- `ensureCandidateProfile` : crée le profil minimal à partir de l'identifiant Auth ou retourne le profil existant ;
+- `renameCandidateProfile` : met à jour le nom d'affichage avec contrôle de version ;
+- `startCandidatePreparation` : vérifie le profil, les préparations existantes et crée une préparation active ;
+- `updateCandidatePreparationSettings` : met à jour les paramètres d'une préparation appartenant au candidat ;
+- `setCandidatePreparationStatus` : met en pause, réactive ou archive une préparation, avec contrôle de l'unicité active.
+
+Le port transactionnel doit implémenter les contraintes de concurrence en base. En particulier, deux créations simultanées peuvent toutes deux lire l'absence de préparation active : l'index unique partiel PostgreSQL doit alors faire échouer l'une des insertions. Les mises à jour doivent comparer atomiquement la version attendue ; le service ne remplace jamais une écriture optimiste par une écriture aveugle.
+
+Ces services restent indépendants de Supabase et sont testés avec un dépôt simulé. Le branchement à un vrai dépôt, les tests de transaction concurrente PostgreSQL et les tests RLS seront une étape distincte, sur un projet Caporal SPP dédié et autorisé.
