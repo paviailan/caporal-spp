@@ -167,7 +167,21 @@ export function createCandidatePreparation(
   assertId(input.id, "preparation ID");
   assertId(input.candidateId, "candidate ID");
   if (!Array.isArray(existing)) throw new Error("Existing preparations must be an array");
-  if (existing.some(item => item.id === input.id)) throw new Error("Preparation ID already exists");
+  const existingIds = new Set<string>();
+  for (const item of existing) {
+    if (!item || typeof item !== "object") throw new Error("Existing preparation is invalid");
+    assertId(item.id, "existing preparation ID");
+    assertId(item.candidateId, "existing candidate ID");
+    if (existingIds.has(item.id)) throw new Error("Existing preparation IDs must be unique");
+    existingIds.add(item.id);
+    if (!["active", "paused", "archived"].includes(item.status)) {
+      throw new Error("Existing preparation has an unsupported status");
+    }
+    if (item.track !== "external-classic" && item.track !== "external-spv") {
+      throw new Error("Existing preparation has an unsupported exam track");
+    }
+  }
+  if (existingIds.has(input.id)) throw new Error("Preparation ID already exists");
   if (existing.some(item => item.candidateId !== input.candidateId)) {
     throw new Error("Cannot combine preparations from different candidates");
   }
