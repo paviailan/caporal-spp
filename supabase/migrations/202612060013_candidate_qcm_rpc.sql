@@ -202,15 +202,18 @@ begin
     pg_catalog.hashtextextended(p_candidate_id::text || ':' || p_idempotency_key::text, 0)
   );
 
-  select pa, iq.delivery_token
-    into attempt_row, existing_delivery_token
+  select pa.*
+    into attempt_row
   from public.practice_attempts pa
-  join public.issued_questions iq on iq.id = pa.issued_question_id
   where pa.candidate_id = p_candidate_id
     and pa.idempotency_key = p_idempotency_key
-  for update of pa;
+  for update;
 
   if found then
+    select iq.delivery_token
+      into existing_delivery_token
+    from public.issued_questions iq
+    where iq.id = attempt_row.issued_question_id;
     if existing_delivery_token <> p_delivery_token
       or attempt_row.session_id <> p_session_id
       or attempt_row.selected_option_id <> p_selected_option_id
