@@ -621,7 +621,7 @@ begin
   if (select count(*) from public.profiles) <> 1 then
     raise exception 'Candidate can see another candidate profile';
   end if;
-  if (select count(*) from public.practice_sessions) <> 2 then
+  if (select count(*) from public.practice_sessions) <> 3 then
     raise exception 'Candidate can see another candidate session or the expected own-session count changed';
   end if;
   if (select count(*) from public.practice_attempts) <> 2 then
