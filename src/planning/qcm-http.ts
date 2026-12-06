@@ -227,8 +227,8 @@ export function createCandidateQcmHttpHandlers(
 ) {
   assertHttpOptions(options);
   const config: QcmHttpOptions = {
-    rateLimiter: config.rateLimiter,
-    allowedOrigins: Object.freeze([...config.allowedOrigins]),
+    rateLimiter: options.rateLimiter,
+    allowedOrigins: Object.freeze([...options.allowedOrigins]),
     maxBodyBytes: options.maxBodyBytes
   };
   return {
