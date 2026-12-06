@@ -31,6 +31,8 @@ export type CandidateQcmRpcHttpResponse =
   | { status: 200 | 201; body: { data: unknown } }
   | { status: 400 | 401 | 404 | 409 | 500; body: { error: { code: string; message: string } } };
 
+class QcmRpcNotFoundError extends Error {}
+
 function errorResponse(
   status: 400 | 401 | 404 | 409 | 500,
   code: string,
@@ -40,6 +42,9 @@ function errorResponse(
 }
 
 function mapRpcFailure(error: unknown): CandidateQcmRpcHttpResponse {
+  if (error instanceof QcmRpcNotFoundError) {
+    return errorResponse(404, "no_question_available", "Aucune question publiée ne correspond à ces critères.");
+  }
   if (error instanceof QcmApiValidationError) {
     return errorResponse(400, "invalid_request", error.message);
   }
@@ -123,12 +128,7 @@ export function handleRpcGetNextPracticeQuestion(
     const sessionId = parsePracticeSessionId(input.sessionId);
     const filters = parseNextQuestionFilters(input.filters);
     const issued = await issueNextCandidatePracticeQuestionRpc(client, candidateId, sessionId, filters);
-    if (!issued) {
-      return {
-        status: 404,
-        data: undefined
-      };
-    }
+    if (!issued) throw new QcmRpcNotFoundError("No question is available for this session and filter.");
     return {
       status: 200,
       data: {
@@ -137,11 +137,6 @@ export function handleRpcGetNextPracticeQuestion(
         issuedAt: issued.issuedAt
       }
     };
-  }).then(response => {
-    if (response.status === 404 && "body" in response && "data" in response.body) {
-      return errorResponse(404, "no_question_available", "Aucune question publiée ne correspond à ces critères.");
-    }
-    return response;
   });
 }
 
