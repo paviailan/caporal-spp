@@ -30,8 +30,28 @@ alter table public.issued_questions
   add constraint issued_questions_attempt_reference_unique
     unique (id, session_id, candidate_id, question_id, question_version);
 
-alter table public.practice_attempts
-  drop constraint practice_attempts_issued_question_id_session_id_candidate_id_fk;
+do $
+declare
+  foreign_key_name text;
+begin
+  select c.conname
+    into foreign_key_name
+  from pg_constraint c
+  where c.conrelid = 'public.practice_attempts'::regclass
+    and c.contype = 'f'
+    and pg_get_constraintdef(c.oid)
+      like 'FOREIGN KEY (issued_question_id, session_id, candidate_id)%';
+
+  if foreign_key_name is null then
+    raise exception 'Could not locate the original practice attempt issuance foreign key';
+  end if;
+
+  execute format(
+    'alter table public.practice_attempts drop constraint %I',
+    foreign_key_name
+  );
+end;
+$;
 
 alter table public.practice_attempts
   add constraint practice_attempts_exact_issuance_fk
