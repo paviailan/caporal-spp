@@ -35,6 +35,17 @@ export interface QcmHttpOptions {
 const DEFAULT_MAX_BODY_BYTES = 16 * 1024;
 const JSON_CONTENT_TYPE = /^application\/json(?:\s*;|\s*$)/i;
 
+
+function assertHttpOptions(options: QcmHttpOptions): void {
+  const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
+  if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes < 1 || maxBodyBytes > 1024 * 1024) {
+    throw new Error("QCM HTTP maxBodyBytes must be an integer between 1 byte and 1 MiB");
+  }
+  if (!options.rateLimiter || typeof options.rateLimiter.check !== "function") {
+    throw new Error("QCM HTTP requires a rate limiter");
+  }
+}
+
 function json(status: number, body: unknown, headers?: HeadersInit): Response {
   const responseHeaders = new Headers(headers);
   responseHeaders.set("content-type", "application/json; charset=utf-8");
