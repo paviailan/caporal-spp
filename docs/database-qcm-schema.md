@@ -15,6 +15,8 @@ Ordre d'application prévu :
 6. `202612060006_sync_current_question_version.sql` — synchronisation de la version courante lors de l'ajout d'une version.
 7. `202612060007_question_version_lifecycle.sql` — ajout séquentiel des versions et retrait automatique du statut publié lorsqu'une nouvelle version est créée.
 8. `202612060008_limit_profile_update_columns.sql` — limite la modification du profil candidat au seul champ `display_name`.
+9. `202612060009_harden_question_report_creation.sql` — force l'état initial et l'instantané d'un signalement depuis l'émission serveur.
+10. `202612060010_validate_question_issuance.sql` — vérifie la session active, le parcours et la version publiée avant chaque émission.
 
 ## Invariants visés
 
@@ -24,9 +26,9 @@ Ordre d'application prévu :
 - Une question publiée dispose d'une source, d'une validation source et d'une validation pédagogique approuvées ; les domaines marqués comme nécessitant une expertise exigent également cette validation.
 - Les versions, choix, sources et avis éditoriaux sont append-only. Une correction crée une nouvelle version.
 - L'ajout d'une nouvelle version met à jour la version courante et retire automatiquement le statut publié jusqu'à une nouvelle validation.
-- Une émission est liée à un candidat, une session, un parcours, une question et une version exacte.
+- Une émission est liée à un candidat, une session active, un parcours, une question publiée et une version exacte courante ; son identifiant opaque et son horodatage sont générés côté base.
 - Une tentative ne peut consommer qu'une émission. Le calcul de justesse est effectué par un trigger SQL à partir de la clé de réponse privée, jamais à partir d'un booléen envoyé par le navigateur.
-- Un signalement est lié à une émission réelle ; son instantané d'énoncé est pris depuis la version enregistrée, et la réponse suggérée ne modifie jamais la réponse officielle.
+- Un signalement est lié à une émission réelle ; son instantané d'énoncé, son état initial et ses dates sont fixés côté base, et la réponse suggérée ne modifie jamais la réponse officielle.
 - Les candidats ne peuvent lire que leurs propres profils, sessions, tentatives et signalements via les politiques RLS prévues.
 - Les tables éditoriales, clés de réponse, émissions, rôles et journaux n'ont volontairement aucune politique d'accès direct client. Les opérations passent par des routes serveur authentifiées et contrôlées.
 
@@ -47,7 +49,7 @@ Ce schéma ne constitue pas encore une couche backend exploitable :
 
 Avant de considérer le schéma comme validé :
 
-1. Appliquer les huit migrations dans l'ordre sur une base PostgreSQL vierge.
+1. Appliquer les dix migrations dans l'ordre sur une base PostgreSQL vierge.
 2. Créer une question de chaque parcours et une première version avec exactement quatre choix.
 3. Vérifier le rejet de 3 ou 5 choix, de choix dupliqués et d'une bonne réponse étrangère à la version.
 4. Vérifier le rejet d'une publication sans source, sans validation source/pédagogique, ou sans validation experte lorsqu'elle est requise.
