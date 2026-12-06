@@ -224,7 +224,7 @@ describe("server-side Supabase QCM RPC adapter", () => {
   it("rejects empty or malformed RPC result sets", async () => {
     const empty = fakeClient([]);
     await expect(startCandidatePracticeSessionRpc(empty.client, candidateId, "external-classic"))
-      .rejects.toThrow("resultat unique valide");
+      .rejects.toThrow("résultat unique valide");
     const malformed = fakeClient([{ session_id: 3 }]);
     await expect(startCandidatePracticeSessionRpc(malformed.client, candidateId, "external-classic"))
       .rejects.toThrow("invalid session_id");
