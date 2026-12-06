@@ -467,14 +467,14 @@ begin
   if (select count(*) from public.profiles) <> 1 then
     raise exception 'Candidate can see another candidate profile';
   end if;
-  if (select count(*) from public.practice_sessions) <> 1 then
-    raise exception 'Candidate can see another candidate session';
+  if (select count(*) from public.practice_sessions) <> 2 then
+    raise exception 'Candidate can see another candidate session or the expected own-session count changed';
   end if;
-  if (select count(*) from public.practice_attempts) <> 1 then
-    raise exception 'Candidate can see another candidate attempt';
+  if (select count(*) from public.practice_attempts) <> 2 then
+    raise exception 'Candidate can see another candidate attempt or the expected own-attempt count changed';
   end if;
-  if (select count(*) from public.question_reports) <> 1 then
-    raise exception 'Candidate can see another candidate report';
+  if (select count(*) from public.question_reports) <> 2 then
+    raise exception 'Candidate can see another candidate report or the expected own-report count changed';
   end if;
 
   -- Candidate JWTs must not be able to query privileged/editorial tables.
