@@ -45,6 +45,9 @@ Le moteur central est testable sans réseau, Supabase ou appel IA.
 - Changement de parcours avec création contrôlée d'un nouveau programme.
 - Refus complet d'une proposition.
 - Acceptation partielle.
+- Ajout d'une révision dans une proposition, refus de cette proposition, acceptation totale et acceptation partielle.
+- Ajout refusé automatiquement si la capacité est insuffisante.
+- Acceptation partielle d'un ajout sans la suppression compensatoire : dépassement bloqué.
 - Décision répétée ou requête dupliquée.
 - Deux décisions concurrentes sur une même version.
 
