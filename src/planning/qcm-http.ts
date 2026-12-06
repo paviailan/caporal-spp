@@ -29,6 +29,8 @@ export interface EditorialQcmHttpService {
 
 export interface QcmHttpOptions {
   rateLimiter: QcmHttpRateLimiter;
+  /** Exact trusted browser origins, e.g. https://app.example.fr. Wildcards are forbidden. */
+  allowedOrigins: readonly string[];
   maxBodyBytes?: number;
 }
 
@@ -43,6 +45,24 @@ function assertHttpOptions(options: QcmHttpOptions): void {
   }
   if (!options.rateLimiter || typeof options.rateLimiter.check !== "function") {
     throw new Error("QCM HTTP requires a rate limiter");
+  }
+  if (!Array.isArray(options.allowedOrigins) || options.allowedOrigins.length === 0) {
+    throw new Error("QCM HTTP requires at least one trusted origin");
+  }
+  for (const origin of options.allowedOrigins) {
+    if (typeof origin !== "string" || origin === "null" || origin.includes("*")) {
+      throw new Error("QCM HTTP origins must be explicit canonical origins");
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(origin);
+    } catch {
+      throw new Error("QCM HTTP origins must be valid URLs");
+    }
+    const localHttp = parsed.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+    if ((!localHttp && parsed.protocol !== "https:") || parsed.origin !== origin) {
+      throw new Error("QCM HTTP origins must be canonical HTTPS origins (HTTP is allowed only for localhost)");
+    }
   }
 }
 
@@ -64,6 +84,18 @@ function serviceResponse(result: ServiceResult): Response {
 
 function methodNotAllowed(allowed: string): Response {
   return failure(405, "method_not_allowed", "Méthode HTTP non autorisée.", { allow: allowed });
+}
+
+function checkTrustedOrigin(request: Request, allowedOrigins: readonly string[]): Response | null {
+  const origin = request.headers.get("origin");
+  if (!origin || origin === "null" || !allowedOrigins.includes(origin)) {
+    return failure(403, "origin_not_allowed", "Origine de la requête non autorisée.");
+  }
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if (fetchSite === "cross-site") {
+    return failure(403, "cross_site_request", "Les requêtes intersites ne sont pas autorisées.");
+  }
+  return null;
 }
 
 async function checkRateLimit(
@@ -151,6 +183,8 @@ async function withJsonBody(
   options: QcmHttpOptions,
   action: (body: unknown) => Promise<ServiceResult>
 ): Promise<Response> {
+  const originFailure = checkTrustedOrigin(request, options.allowedOrigins);
+  if (originFailure) return originFailure;
   const limited = await checkRateLimit(request, operation, options.rateLimiter);
   if (limited) return limited;
   const parsed = await readJsonBody(request, options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES);
@@ -162,31 +196,28 @@ async function withJsonBody(
   }
 }
 
-function readNextQuestionQuery(request: Request):
+function readNextQuestionBody(value: unknown):
   | { ok: true; sessionId: string; filters: Record<string, unknown> }
   | { ok: false; response: Response } {
-  const params = new URL(request.url).searchParams;
-  const allowed = new Set(["sessionId", "domainId", "chapterId", "difficulty"]);
-  for (const key of params.keys()) {
-    if (!allowed.has(key) || params.getAll(key).length !== 1) {
-      return { ok: false, response: failure(400, "invalid_query", "Paramètres de recherche inconnus ou dupliqués.") };
-    }
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return { ok: false, response: failure(400, "invalid_payload", "Le corps doit être un objet JSON.") };
   }
-  const sessionId = params.get("sessionId");
-  if (!sessionId) return { ok: false, response: failure(400, "invalid_query", "sessionId est obligatoire.") };
-  const filters: Record<string, unknown> = {};
-  for (const key of ["domainId", "chapterId"] as const) {
-    const value = params.get(key);
-    if (value !== null) filters[key] = value;
+  const body = value as Record<string, unknown>;
+  if (Object.keys(body).some(key => !["sessionId", "filters"].includes(key))) {
+    return { ok: false, response: failure(400, "invalid_payload", "Le corps contient des champs inconnus.") };
   }
-  const difficulty = params.get("difficulty");
-  if (difficulty !== null) {
-    if (!/^[1-4]$/.test(difficulty)) {
-      return { ok: false, response: failure(400, "invalid_query", "difficulty doit être compris entre 1 et 4.") };
-    }
-    filters.difficulty = Number(difficulty);
+  if (typeof body.sessionId !== "string" || !body.sessionId.trim()) {
+    return { ok: false, response: failure(400, "invalid_payload", "sessionId est obligatoire.") };
   }
-  return { ok: true, sessionId, filters };
+  const filters = body.filters === undefined ? {} : body.filters;
+  if (filters === null || typeof filters !== "object" || Array.isArray(filters)) {
+    return { ok: false, response: failure(400, "invalid_payload", "filters doit être un objet.") };
+  }
+  const filterRecord = filters as Record<string, unknown>;
+  if (Object.keys(filterRecord).some(key => !["domainId", "chapterId", "difficulty"].includes(key))) {
+    return { ok: false, response: failure(400, "invalid_payload", "filters contient des champs inconnus.") };
+  }
+  return { ok: true, sessionId: body.sessionId, filters: filterRecord };
 }
 
 /** Injectable Web Request/Response handlers; no secrets or Supabase client are created here. */
@@ -201,18 +232,14 @@ export function createCandidateQcmHttpHandlers(
       return withJsonBody(request, "candidate.start-session", options, body => service.startSession({ body }));
     },
     nextQuestion(request: Request): Promise<Response> {
-      if (request.method !== "GET") return Promise.resolve(methodNotAllowed("GET"));
-      return (async () => {
-        const limited = await checkRateLimit(request, "candidate.next-question", options.rateLimiter);
-        if (limited) return limited;
-        const query = readNextQuestionQuery(request);
-        if (!query.ok) return query.response;
-        try {
-          return serviceResponse(await service.nextQuestion({ sessionId: query.sessionId, filters: query.filters }));
-        } catch {
-          return failure(500, "internal_error", "Une erreur interne est survenue. Réessayez ultérieurement.");
+      if (request.method !== "POST") return Promise.resolve(methodNotAllowed("POST"));
+      return withJsonBody(request, "candidate.next-question", options, async body => {
+        const parsed = readNextQuestionBody(body);
+        if (!parsed.ok) {
+          return { status: 400, body: { error: { code: "invalid_payload", message: "Les critères de sélection sont invalides." } } };
         }
-      })();
+        return service.nextQuestion({ sessionId: parsed.sessionId, filters: parsed.filters });
+      });
     },
     submitAnswer(request: Request, sessionId: string): Promise<Response> {
       if (request.method !== "POST") return Promise.resolve(methodNotAllowed("POST"));
