@@ -74,7 +74,7 @@ export interface CandidateQcmTransaction {
   findPracticeAnswerByIdempotencyKey(candidateId: string, idempotencyKey: string): Promise<StoredPracticeAnswer | null>;
   findPracticeAnswerByDelivery(deliveryId: string): Promise<StoredPracticeAnswer | null>;
   /** Must atomically insert the attempt and consume the delivery exactly once. */
-  recordPracticeAnswer(input: StoredPracticeAnswer, answeredAt: string): Promise<void>;
+  recordPracticeAnswer(input: StoredPracticeAnswer, answeredAt: string): Promise<CandidateAnswerResult>;
   /** Must enforce one report per delivery and take prompt/version from the stored issuance. */
   insertQuestionReport(input: NewQuestionReportRecord): Promise<QuestionReport>;
 }
@@ -286,14 +286,14 @@ export function handleSubmitPracticeAnswer(
         answeredAt,
         ...(body.errorCategory ? { errorCategory: body.errorCategory } : {})
       });
-      await transaction.recordPracticeAnswer({
+      const savedResult = await transaction.recordPracticeAnswer({
         deliveryId: body.deliveryId,
         idempotencyKey: body.idempotencyKey,
         selectedOptionId: body.selectedOptionId,
         ...(body.errorCategory ? { errorCategory: body.errorCategory } : {}),
         result
       }, answeredAt);
-      return result;
+      return savedResult;
     });
     return { status: 200, data };
   });
