@@ -32,6 +32,10 @@ begin
     (user_a, 'Candidat A'),
     (user_b, 'Candidat B');
 
+  insert into public.user_roles(user_id, role, assigned_by) values
+    (user_a, 'editor', user_b),
+    (user_b, 'admin', user_b);
+
   insert into public.pedagogical_domains(track_id, id, label, requires_expert_validation)
   values ('external-classic', 'MATH', 'Mathématiques', false);
 
@@ -290,6 +294,13 @@ declare
   rpc_report_id uuid;
   rpc_prompt text;
   rpc_options jsonb;
+  corrected_option_ids uuid[] := array[
+    gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), gen_random_uuid()
+  ];
+  corrected_payload jsonb;
+  review_result record;
+  correction_result record;
+  admin_report_id uuid;
   answer_result record;
   replay_result record;
   issue_result record;
@@ -435,6 +446,106 @@ begin
     where report_id = rpc_report_id and actor_id = user_a and event_type = 'created'
   ) then
     raise exception 'RPC report creation did not append an audit event';
+  end if;
+
+  -- Editors may review and correct a report; the correction creates version 3.
+  select * into review_result
+  from public.move_candidate_question_report_into_review(user_a, rpc_report_id);
+
+  if review_result.report_status <> 'in_review' then
+    raise exception 'Editor could not move an open report into review';
+  end if;
+
+  corrected_payload := pg_catalog.jsonb_build_object(
+    'prompt', 'Combien font 4 + 2 ?',
+    'explanation', 'La somme de quatre et deux vaut six.',
+    'difficulty', 2,
+    'estimatedSeconds', 45,
+    'correctOptionId', corrected_option_ids[1],
+    'options', pg_catalog.jsonb_build_array(
+      pg_catalog.jsonb_build_object('id', corrected_option_ids[1], 'text', '6'),
+      pg_catalog.jsonb_build_object('id', corrected_option_ids[2], 'text', '5'),
+      pg_catalog.jsonb_build_object('id', corrected_option_ids[3], 'text', '7'),
+      pg_catalog.jsonb_build_object('id', corrected_option_ids[4], 'text', '8')
+    ),
+    'sources', pg_catalog.jsonb_build_array(
+      pg_catalog.jsonb_build_object(
+        'type', 'original_content',
+        'title', 'Correction originale',
+        'issuer', 'Équipe éditoriale',
+        'reference', 'TEST-CORRECTION-003',
+        'verifiedAt', current_date::text,
+        'licenseNote', 'Contenu de test original'
+      )
+    )
+  );
+
+  select * into correction_result
+  from public.resolve_candidate_question_report(
+    user_a, rpc_report_id, 'corrected',
+    'Correction validée par l’éditeur.', corrected_payload
+  );
+
+  if correction_result.report_decision <> 'corrected'
+    or correction_result.report_status <> 'resolved'
+    or correction_result.question_version <> 3
+    or correction_result.question_status <> 'update_needed' then
+    raise exception 'Editorial correction did not append a new unpublished question version';
+  end if;
+
+  if (select count(*) from public.question_options
+      where question_id = classic_question_id and version = 3) <> 4
+    or (select count(*) from public.question_sources
+      where question_id = classic_question_id and version = 3) <> 1
+    or (select count(*) from public.editorial_reviews
+      where question_id = classic_question_id and version = 3) <> 0 then
+    raise exception 'Corrected version content or fresh-review requirements are invalid';
+  end if;
+
+  select qr.id into admin_report_id
+  from public.question_reports qr
+  where qr.reporter_id = user_b and qr.question_id = classic_question_id
+  order by qr.created_at desc limit 1;
+
+  -- A report on version 2 cannot correct the already-current version 3.
+  begin
+    perform *
+    from public.resolve_candidate_question_report(
+      user_a, admin_report_id, 'corrected',
+      'Tentative de correction obsolète.', corrected_payload
+    );
+    raise exception 'RPC accepted a stale report correction';
+  exception
+    when others then
+      if sqlerrm = 'RPC accepted a stale report correction' then
+        raise;
+      end if;
+  end;
+
+  -- An editor cannot suspend; only the administrator can.
+  begin
+    perform *
+    from public.resolve_candidate_question_report(
+      user_a, admin_report_id, 'suspended',
+      'Suspension interdite à un éditeur.', null
+    );
+    raise exception 'RPC allowed an editor to suspend a question';
+  exception
+    when others then
+      if sqlerrm = 'RPC allowed an editor to suspend a question' then
+        raise;
+      end if;
+  end;
+
+  select * into correction_result
+  from public.resolve_candidate_question_report(
+    user_b, admin_report_id, 'suspended',
+    'Suspension décidée par un administrateur.', null
+  );
+
+  if correction_result.question_status <> 'suspended'
+    or correction_result.report_decision <> 'suspended' then
+    raise exception 'Administrator could not suspend a reported question';
   end if;
 
   -- A delivery can only receive one candidate report.
