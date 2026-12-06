@@ -226,10 +226,15 @@ export function createCandidateQcmHttpHandlers(
   options: QcmHttpOptions
 ) {
   assertHttpOptions(options);
+  const config: QcmHttpOptions = {
+    rateLimiter: config.rateLimiter,
+    allowedOrigins: Object.freeze([...config.allowedOrigins]),
+    maxBodyBytes: options.maxBodyBytes
+  };
   return {
     startSession(request: Request): Promise<Response> {
       if (request.method !== "POST") return Promise.resolve(methodNotAllowed("POST"));
-      return withJsonBody(request, "candidate.start-session", options, body => service.startSession({ body }));
+      return withJsonBody(request, "candidate.start-session", config, body => service.startSession({ body }));
     },
     nextQuestion(request: Request): Promise<Response> {
       if (request.method !== "POST") return Promise.resolve(methodNotAllowed("POST"));
@@ -243,13 +248,13 @@ export function createCandidateQcmHttpHandlers(
     },
     submitAnswer(request: Request, sessionId: string): Promise<Response> {
       if (request.method !== "POST") return Promise.resolve(methodNotAllowed("POST"));
-      return withJsonBody(request, "candidate.submit-answer", options, body =>
+      return withJsonBody(request, "candidate.submit-answer", config, body =>
         service.submitAnswer({ sessionId, body })
       );
     },
     submitReport(request: Request, sessionId: string, deliveryId: string): Promise<Response> {
       if (request.method !== "POST") return Promise.resolve(methodNotAllowed("POST"));
-      return withJsonBody(request, "candidate.submit-report", options, body =>
+      return withJsonBody(request, "candidate.submit-report", config, body =>
         service.submitReport({ sessionId, deliveryId, body })
       );
     }
@@ -261,13 +266,18 @@ export function createEditorialQcmHttpHandlers(
   options: QcmHttpOptions
 ) {
   assertHttpOptions(options);
+  const config: QcmHttpOptions = {
+    rateLimiter: config.rateLimiter,
+    allowedOrigins: Object.freeze([...config.allowedOrigins]),
+    maxBodyBytes: options.maxBodyBytes
+  };
   return {
     moveReportIntoReview(request: Request, reportId: string): Promise<Response> {
       if (request.method !== "POST") return Promise.resolve(methodNotAllowed("POST"));
       return (async () => {
-        const originFailure = checkTrustedOrigin(request, options.allowedOrigins);
+        const originFailure = checkTrustedOrigin(request, config.allowedOrigins);
         if (originFailure) return originFailure;
-        const limited = await checkRateLimit(request, "editorial.move-report", options.rateLimiter);
+        const limited = await checkRateLimit(request, "editorial.move-report", config.rateLimiter);
         if (limited) return limited;
         try {
           return serviceResponse(await service.moveReportIntoReview({ reportId }));
@@ -278,7 +288,7 @@ export function createEditorialQcmHttpHandlers(
     },
     resolveReport(request: Request, reportId: string): Promise<Response> {
       if (request.method !== "POST") return Promise.resolve(methodNotAllowed("POST"));
-      return withJsonBody(request, "editorial.resolve-report", options, body =>
+      return withJsonBody(request, "editorial.resolve-report", config, body =>
         service.resolveReport({ reportId, body })
       );
     }
