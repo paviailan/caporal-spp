@@ -206,4 +206,12 @@ Principes complémentaires :
 7. Ajouter les tests E2E et les contrôles de fuite de données.
 8. Connecter une base Caporal SPP dédiée uniquement après validation explicite du propriétaire du projet.
 
-**État actuel :** les fonctions métier TypeScript de diffusion/correction et de signalement sont présentes et testées. La persistance, les routes, l'authentification, les transactions, les politiques RLS et les tests d'intégration réels ne sont pas encore implémentés.
+**État actuel au 6 décembre 2026 :**
+- Les fonctions métier TypeScript de diffusion/correction et de signalement sont présentes et couvertes par des tests unitaires.
+- Un premier schéma PostgreSQL QCM est désormais présent dans `supabase/migrations/` (11 migrations).
+- Les onze migrations ont été appliquées avec succès sur PostgreSQL 16 jetable dans GitHub Actions.
+- Le test de fumée SQL a réussi : séparation classique/SPV, validation experte SPV, publication, versionnage, retrait automatique à la création d'une nouvelle version, correction calculée par la base, horodatage serveur, émission à usage unique, instantané du signalement, isolation RLS entre deux candidats et refus d'accès candidat aux tables éditoriales/privées.
+- La CI complète a réussi sur cette version : audit dépendances, TypeScript, tests unitaires, build de production et job PostgreSQL.
+- Aucun projet Supabase distant n'a été créé ou modifié.
+
+**Non implémenté à ce stade :** adaptateur de persistance applicatif, routes HTTP, authentification Supabase Auth, contrôle des rôles côté serveur, transactions via API, interface QCM connectée et tests E2E. Les migrations sont un socle validé sur PostgreSQL jetable, pas encore un backend utilisable. Les tests de concurrence simultanée et les tests de tous les rôles restent à compléter.
