@@ -32,6 +32,7 @@ L'application accompagne le candidat dans ses révisions, ses examens blancs, sa
 - [Signalement d'une erreur QCM](docs/question-reporting.md)
 - [Autorisations éditoriales et matrice des rôles](docs/editorial-authorization.md)
 - [Contrats et validation des requêtes API candidat](docs/candidate-api-contract.md)
+- [Handlers applicatifs QCM candidat](docs/qcm-api-handlers.md)
 - [Schéma SQL QCM et tests PostgreSQL/RLS](docs/database-qcm-schema.md)
 
 ## Statut
