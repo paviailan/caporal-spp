@@ -291,23 +291,42 @@ begin
     raise exception 'Candidate can see another candidate report';
   end if;
 
+  -- Candidate JWTs must not be able to query privileged/editorial tables.
+  declare
+    protected_table text;
   begin
-    execute 'select * from public.user_roles';
-    raise exception 'Candidate unexpectedly accessed user_roles';
-  exception
-    when insufficient_privilege then null;
-  end;
-
-  begin
-    execute 'select correct_option_id from public.question_versions';
-    raise exception 'Candidate unexpectedly accessed private answer keys';
-  exception
-    when insufficient_privilege then null;
+    foreach protected_table in array array[
+      'public.user_roles',
+      'public.pedagogical_domains',
+      'public.pedagogical_chapters',
+      'public.learning_objectives',
+      'public.questions',
+      'public.question_versions',
+      'public.question_options',
+      'public.question_sources',
+      'public.editorial_reviews',
+      'public.issued_questions',
+      'public.question_report_events'
+    ] loop
+      begin
+        execute format('select * from %s limit 1', protected_table);
+        raise exception 'Candidate unexpectedly accessed protected table %', protected_table;
+      exception
+        when insufficient_privilege then null;
+      end;
+    end loop;
   end;
 
   begin
     execute 'update public.profiles set created_at = now()';
     raise exception 'Candidate unexpectedly updated a protected profile column';
+  exception
+    when insufficient_privilege then null;
+  end;
+
+  begin
+    execute 'insert into public.question_reports(issued_question_id, reporter_id, question_id, question_version, prompt_snapshot, category, description) values (gen_random_uuid(), auth.uid(), gen_random_uuid(), 1, ''x'', ''other'', ''x'')';
+    raise exception 'Candidate unexpectedly inserted a report without the server route';
   exception
     when insufficient_privilege then null;
   end;
