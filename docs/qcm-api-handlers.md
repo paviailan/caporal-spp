@@ -122,3 +122,35 @@ Le service est testé avec un client RPC simulé ; il ne remplace ni les contrô
 
 
 Les handlers et l'adaptateur RPC sont des composants testés séparément, pas encore une API déployable ni une preuve de sécurité de bout en bout. Aucune clé service_role ni donnée de compte n'est présente dans le dépôt.
+
+
+## Transport HTTP QCM
+
+Le module `src/planning/qcm-http.ts` expose deux factories injectables :
+- `createCandidateQcmHttpHandlers` : démarrage, sélection de question, réponse et signalement ;
+- `createEditorialQcmHttpHandlers` : mise en revue et résolution d'un signalement.
+
+Chaque handler :
+- impose la méthode HTTP attendue et renvoie `405` avec `Allow` sinon ;
+- exige `application/json` pour les payloads ;
+- borne le corps à 16 Kio par défaut, en contrôlant `Content-Length` et le flux réellement reçu (y compris les requêtes chunked) ;
+- refuse JSON invalide, tableau, valeur nulle et paramètres de query inconnus/dupliqués ;
+- renvoie `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` et un type JSON explicite ;
+- exige une interface de limitation de débit injectée et échoue fermée si celle-ci est indisponible ;
+- ne renvoie pas les exceptions internes au client.
+
+Le contrôle métier des champs reste dans les services candidat/éditorial, qui obtiennent l'identité auprès de l'authenticator serveur et appliquent leurs propres listes blanches. Le transport ne prend jamais d'identifiant d'utilisateur ou de rôle depuis le corps de requête.
+
+### Limitation de débit et limites restantes
+
+Aucun limiteur en mémoire ni faux mécanisme distribué n'est présenté comme une protection réelle. L'implémentation de production devra utiliser un stockage partagé et dériver ses clés d'une identité authentifiée et/ou d'une adresse IP fournie par une couche proxy de confiance. Ne pas faire confiance directement à `X-Forwarded-For` fourni par le client. Si le limiteur échoue, la requête est refusée en `503`.
+
+Ces factories sont des adaptateurs testables, pas des routes exposées. Il manque toujours :
+1. les fichiers `app/api/**/route.ts` qui les appellent ;
+2. une implémentation réelle de l'authenticator Supabase Auth ;
+3. un client Supabase serveur/service-role initialisé uniquement après authentification ;
+4. un limiteur distribué configuré ;
+5. les contrôles d'origine/CSRF adaptés au mode de session choisi ;
+6. les tests d'intégration HTTP contre un vrai projet Supabase dédié.
+
+Aucun secret, projet distant, compte réel ou déploiement n'est créé par cette couche.
