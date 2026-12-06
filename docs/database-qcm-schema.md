@@ -1,6 +1,6 @@
 # Schéma SQL QCM — Caporal SPP
 
-Statut : brouillon de migrations, non exécutées et non validées sur PostgreSQL.
+Statut : migrations exécutées avec succès sur PostgreSQL 16 jetable dans GitHub Actions (CI du 6 décembre 2026). Aucun projet Supabase distant n'a été modifié.
 Périmètre : banque éditoriale QCM, sessions d'entraînement, tentatives et signalements.
 
 ## Fichiers
@@ -39,7 +39,7 @@ Ce schéma ne constitue pas encore une couche backend exploitable :
 
 - Les migrations n'ont pas été exécutées sur PostgreSQL ou Supabase.
 - Aucune migration n'a été appliquée à un projet distant.
-- Un job CI PostgreSQL a été ajouté avec un bootstrap minimal de Supabase Auth et des tests de fumée (`supabase/tests/`). Il n'a pas encore fourni de résultat vérifié ; les tests RLS et transactionnels doivent être considérés comme en attente.
+- Le job CI PostgreSQL est vert sur une base vierge avec bootstrap minimal de Supabase Auth et tests de fumée (`supabase/tests/`). Les scénarios RLS et transactionnels inclus ont réussi ; les tests de concurrence réelle, couverture exhaustive et intégration Supabase restent à faire.
 - Les routes serveur, l'authentification applicative, l'attribution de rôles et les transactions de service ne sont pas encore connectées.
 - La création des rôles et des utilisateurs privilégiés devra passer par une procédure d'administration de confiance.
 - Les règles de conservation, d'export et de suppression RGPD restent à définir.
@@ -48,19 +48,21 @@ Ce schéma ne constitue pas encore une couche backend exploitable :
 
 ## Contrôles SQL à exécuter sur une base jetable
 
-Avant de considérer le schéma comme validé :
+Contrôles déjà passés dans la CI (base PostgreSQL 16 jetable) : migrations complètes, parcours classique/SPV, validation experte obligatoire, nouvelle version qui dépublie, correction serveur, timestamp serveur, émission à usage unique, snapshot de signalement et isolation des deux candidats.
 
-1. Appliquer les onze migrations dans l'ordre sur une base PostgreSQL vierge.
-2. Créer une question de chaque parcours et une première version avec exactement quatre choix.
-3. Vérifier le rejet de 3 ou 5 choix, de choix dupliqués et d'une bonne réponse étrangère à la version.
-4. Vérifier le rejet d'une publication sans source, sans validation source/pédagogique, ou sans validation experte lorsqu'elle est requise.
-5. Vérifier qu'une nouvelle version d'une question publiée la fait passer à `update_needed`.
-6. Vérifier qu'une version non séquentielle ou une modification d'une version historique est rejetée.
-7. Créer deux comptes candidats et vérifier l'isolation des profils, sessions, tentatives et signalements.
-8. Vérifier qu'un candidat ne peut lire ni les rôles, ni les réponses correctes, ni les émissions, ni les sources et validations éditoriales.
-9. Soumettre deux tentatives concurrentes pour la même émission : une seule doit être enregistrée et l'émission doit être consommée.
-10. Falsifier `is_correct` lors d'une insertion serveur contrôlée : la base doit recalculer la valeur depuis la réponse officielle.
-11. Vérifier qu'un signalement ne peut viser qu'une question effectivement délivrée au candidat et que son énoncé provient de la version délivrée.
-12. Vérifier les droits de l'éditeur, de l'expert et de l'administrateur, notamment les refus d'actions hors périmètre.
+Contrôles complémentaires avant connexion à une base distante :
+
+1. Tester les migrations sur une seconde version PostgreSQL supportée, si elle est retenue pour l'hébergement.
+2. Étendre les tests aux tentatives concurrentes réellement simultanées et aux collisions de clés d'idempotence.
+3. Tester les permissions de chaque rôle (candidat, éditeur, expert, administrateur) et les refus d'actions hors périmètre.
+4. Tester les transitions invalides de signalement, la double résolution et les écritures concurrentes.
+5. Ajouter des tests de propriété/fuzzing sur les contraintes de données et les dates.
+6. Ajouter les tests d'intégration des routes serveur authentifiées et des réponses HTTP.
+7. Vérifier le parcours complet en navigateur avec Playwright.
+8. Vérifier les journaux d'audit, la rétention, l'export et la suppression RGPD.
+9. Refaire une revue indépendante des fonctions `SECURITY DEFINER`, des `search_path` et des privilèges.
+10. Vérifier le déploiement des migrations sur une base de préproduction dédiée après approbation explicite.
+
+
 
 **Important :** les fichiers SQL sont volontairement conservés comme brouillons sur la branche de travail. Ne pas les appliquer à une base de production, ni à Nexa Field Studio ou PROJECT Triathlon. Un projet Supabase Caporal SPP dédié et une validation explicite seront nécessaires avant toute connexion distante.
