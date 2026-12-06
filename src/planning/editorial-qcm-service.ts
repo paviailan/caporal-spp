@@ -25,8 +25,15 @@ const SOURCE_TYPES: readonly QuestionSourceType[] = [
   "official-regulatory", "institutional", "pedagogical", "original-content", "verified-complementary"
 ];
 
+class EditorialQcmValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "EditorialQcmValidationError";
+  }
+}
+
 function fail(message: string): never {
-  throw new Error(message);
+  throw new EditorialQcmValidationError(message);
 }
 
 function object(value: unknown, field: string): Record<string, unknown> {
@@ -155,6 +162,9 @@ function errorResponse(
 }
 
 function mapFailure(error: unknown): EditorialQcmServiceResponse {
+  if (error instanceof EditorialQcmValidationError) {
+    return errorResponse(400, "invalid_request", error.message);
+  }
   if (error instanceof CandidateQcmRpcError) {
     const detail = error.message.toLowerCase();
     if (/role is required|only an administrator|forbidden|insufficient/.test(detail)) {
