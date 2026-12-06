@@ -46,7 +46,7 @@ Les handlers renvoient des enveloppes `{ data }` ou `{ error: { code, message } 
 
 Les tests couvrent l'authentification avant transaction, les champs falsifiés, la projection sans réponse ni explication, la séparation des parcours, la correction par version émise, les horodatages serveur, l'idempotence, l'usage unique, les catégories d'erreur, les signalements, la conservation de la version effectivement délivrée après mise à jour de la question, et l'absence de mutation de la banque par un candidat.
 
-La dernière CI verte avant l'adaptateur RPC était la n°325 : TypeScript, 329 tests unitaires sur 27 fichiers, audit des dépendances (0 vulnérabilité), build de production, 14 migrations PostgreSQL et tests SQL/RLS/RPC sur base jetable. Une nouvelle CI est lancée pour l'adaptateur et ses tests.
+La CI n°341 est entièrement verte : TypeScript, 341 tests unitaires sur 28 fichiers, audit des dépendances (0 vulnérabilité), build de production, 14 migrations PostgreSQL et tests SQL/RLS/RPC sur base jetable. [Détails de la CI](https://github.com/paviailan/caporal-spp/actions/runs/47636725595).
 
 Ces tests avec dépôts en mémoire ne prouvent pas encore le comportement sous concurrence PostgreSQL. Les tests SQL doivent couvrir deux soumissions concurrentes, la même clé d'idempotence, deux clés pour une émission, la consommation atomique et le signalement concurrent.
 
@@ -62,7 +62,7 @@ Les migrations `202612060013_candidate_qcm_rpc.sql` et `202612060014_editorial_r
 
 Elles sont `SECURITY DEFINER`, utilisent un `search_path` vide et leur exécution est révoquée à `PUBLIC`, `anon` et `authenticated`. Seul `service_role` peut les appeler. Le serveur doit donc vérifier la session Supabase Auth avant d'utiliser cette clé privilégiée. Les RPC éditoriales rechargent les rôles dans `user_roles` : un éditeur peut examiner et corriger en créant une nouvelle version, mais seul un administrateur peut suspendre une question. Les tests PostgreSQL confirment l'absence de fuite de la réponse à l'émission, le calcul côté base, l'idempotence, l'usage unique, la séparation des parcours, le snapshot de signalement, la correction versionnée, le refus de suspension par un éditeur et l'autorisation de suspension par un administrateur.
 
-La CI n°317 est entièrement verte : TypeScript, 329 tests unitaires sur 27 fichiers, audit des dépendances (0 vulnérabilité), build de production, 14 migrations PostgreSQL et tests SQL/RLS/RPC sur base jetable. [Détails de la CI](https://github.com/paviailan/caporal-spp/actions/runs/47635927815).
+La CI n°341 est entièrement verte : TypeScript, 341 tests unitaires sur 28 fichiers, audit des dépendances (0 vulnérabilité), build de production, 14 migrations PostgreSQL et tests SQL/RLS/RPC sur base jetable. [Détails de la CI](https://github.com/paviailan/caporal-spp/actions/runs/47636725595).
 
 ## Adaptateur Supabase RPC typé
 
