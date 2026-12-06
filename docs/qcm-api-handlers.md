@@ -187,3 +187,10 @@ CI PR n°431 : 386 tests réussis sur 32 fichiers ; TypeScript, build Next.js, a
 [CI n°431](https://github.com/paviailan/caporal-spp/actions/runs/47673120878)
 
 La validation reste limitée aux factories de transport injectables. Aucun endpoint Next.js n'est exposé tant que l'authenticator réel, le client serveur et le limiteur distribué ne sont pas configurés.
+
+
+### Configuration d'origine immuable et CI
+
+La liste d'origines de confiance est maintenant copiée et figée à la création des handlers : une modification ultérieure du tableau de configuration appelant ne peut pas ajouter un domaine autorisé. Les options de transport utilisées par les handlers sont capturées au démarrage.
+
+CI push n°440 : 387 tests réussis sur 32 fichiers, TypeScript, build de production, audit npm sans vulnérabilité et tests PostgreSQL/RLS/RPC réussis. [Détails CI](https://github.com/paviailan/caporal-spp/actions/runs/47673343295).
