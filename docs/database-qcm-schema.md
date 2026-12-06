@@ -39,7 +39,7 @@ Ce schéma ne constitue pas encore une couche backend exploitable :
 
 - Les migrations n'ont pas été exécutées sur PostgreSQL ou Supabase.
 - Aucune migration n'a été appliquée à un projet distant.
-- Le job CI PostgreSQL est vert sur une base vierge avec bootstrap minimal de Supabase Auth et tests de fumée (`supabase/tests/`). Les scénarios RLS et transactionnels inclus ont réussi ; les tests de concurrence réelle, couverture exhaustive et intégration Supabase restent à faire.
+- Le job CI PostgreSQL est vert sur une base vierge avec bootstrap minimal de Supabase Auth et tests de fumée (`supabase/tests/`), après correction d'un délimiteur de bloc SQL. Une nouvelle révocation des droits de lecture directe sur le catalogue éditorial a été ajoutée en migration 12 ; elle doit repasser la CI. Les scénarios RLS et transactionnels inclus ont réussi ; les tests de concurrence réelle, couverture exhaustive et intégration Supabase restent à faire.
 - Les routes serveur, l'authentification applicative, l'attribution de rôles et les transactions de service ne sont pas encore connectées.
 - La création des rôles et des utilisateurs privilégiés devra passer par une procédure d'administration de confiance.
 - Les règles de conservation, d'export et de suppression RGPD restent à définir.
