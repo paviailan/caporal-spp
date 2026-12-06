@@ -63,8 +63,28 @@ alter table public.practice_attempts
   )
   on delete restrict;
 
-alter table public.question_reports
-  drop constraint question_reports_issued_question_id_reporter_id_fkey;
+do $
+declare
+  foreign_key_name text;
+begin
+  select c.conname
+    into foreign_key_name
+  from pg_constraint c
+  where c.conrelid = 'public.question_reports'::regclass
+    and c.contype = 'f'
+    and pg_get_constraintdef(c.oid)
+      like 'FOREIGN KEY (issued_question_id, reporter_id)%';
+
+  if foreign_key_name is null then
+    raise exception 'Could not locate the original question report issuance foreign key';
+  end if;
+
+  execute format(
+    'alter table public.question_reports drop constraint %I',
+    foreign_key_name
+  );
+end;
+$;
 
 alter table public.question_reports
   add constraint question_reports_exact_issuance_fk
