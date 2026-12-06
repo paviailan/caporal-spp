@@ -178,3 +178,12 @@ Le transport `src/planning/qcm-http.ts` impose désormais une liste d'origines d
 La récupération de la prochaine question est maintenant une requête `POST` JSON, car elle crée une émission persistée et modifie l'état de la session. `GET` est refusé avec `405 Allow: POST`. Le payload n'accepte que `sessionId` et un objet `filters` contenant domaine, chapitre et difficulté ; les champs inconnus sont refusés.
 
 Ce contrôle d'origine constitue une défense CSRF au niveau transport, mais ne remplace pas la configuration sécurisée des cookies de session (`HttpOnly`, `Secure`, `SameSite` adapté), l'authentification serveur, ni les vérifications d'autorisation en base. L'origine autorisée devra être injectée depuis une configuration serveur maîtrisée, jamais depuis une requête entrante.
+
+
+### Vérification CSRF / méthode d'émission
+
+CI PR n°431 : 386 tests réussis sur 32 fichiers ; TypeScript, build Next.js, audit npm (0 vulnérabilité) et tests PostgreSQL/RLS/RPC réussis. Les tests HTTP vérifient maintenant l'origine absente, l'origine non autorisée, `Sec-Fetch-Site: cross-site`, les origines de configuration non sûres, ainsi que l'interdiction de l'émission de question par GET.
+
+[CI n°431](https://github.com/paviailan/caporal-spp/actions/runs/47673120878)
+
+La validation reste limitée aux factories de transport injectables. Aucun endpoint Next.js n'est exposé tant que l'authenticator réel, le client serveur et le limiteur distribué ne sont pas configurés.
