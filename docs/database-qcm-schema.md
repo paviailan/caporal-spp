@@ -14,6 +14,7 @@ Ordre d'application prévu :
 5. `202612060005_defer_current_version_check.sql` — vérification différée pour permettre la création atomique d'une question et de sa première version.
 6. `202612060006_sync_current_question_version.sql` — synchronisation de la version courante lors de l'ajout d'une version.
 7. `202612060007_question_version_lifecycle.sql` — ajout séquentiel des versions et retrait automatique du statut publié lorsqu'une nouvelle version est créée.
+8. `202612060008_limit_profile_update_columns.sql` — limite la modification du profil candidat au seul champ `display_name`.
 
 ## Invariants visés
 
@@ -46,7 +47,7 @@ Ce schéma ne constitue pas encore une couche backend exploitable :
 
 Avant de considérer le schéma comme validé :
 
-1. Appliquer les sept migrations dans l'ordre sur une base PostgreSQL vierge.
+1. Appliquer les huit migrations dans l'ordre sur une base PostgreSQL vierge.
 2. Créer une question de chaque parcours et une première version avec exactement quatre choix.
 3. Vérifier le rejet de 3 ou 5 choix, de choix dupliqués et d'une bonne réponse étrangère à la version.
 4. Vérifier le rejet d'une publication sans source, sans validation source/pédagogique, ou sans validation experte lorsqu'elle est requise.
