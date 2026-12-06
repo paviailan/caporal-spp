@@ -43,7 +43,7 @@ Ordre d'application prévu :
 Ce schéma ne constitue pas encore une couche backend exploitable :
 
 - Les quinze migrations ont été appliquées sur PostgreSQL 16 jetable dans GitHub Actions ; aucun projet Supabase distant n'a été modifié.
-- La CI n°341 a validé les quatorze premières migrations, les RPC candidat et éditoriales, l'émission sans fuite de clé de réponse, le calcul côté base, l'idempotence, l'usage unique, le signalement, la correction par nouvelle version, la règle de suspension réservée à l'administrateur, les événements d'audit et l'isolation RLS.
+- La CI n°364 a validé les quinze migrations, les RPC candidat et éditoriales, ainsi que le nouveau sélecteur atomique, l'émission sans fuite de clé de réponse, le calcul côté base, l'idempotence, l'usage unique, le signalement, la correction par nouvelle version, la règle de suspension réservée à l'administrateur, les événements d'audit, l'isolation RLS, les filtres du sélecteur de questions et l'absence de répétition dans une même session.
 - Les tests de concurrence réelle, couverture exhaustive et intégration Supabase restent à faire.
 - Les routes serveur, l'authentification applicative, l'attribution de rôles et les transactions de service ne sont pas encore connectées.
 - La création des rôles et des utilisateurs privilégiés devra passer par une procédure d'administration de confiance.
@@ -53,7 +53,7 @@ Ce schéma ne constitue pas encore une couche backend exploitable :
 
 ## Contrôles SQL à exécuter sur une base jetable
 
-Contrôles déjà passés dans la CI n°341 (base PostgreSQL 16 jetable) : 14 migrations, parcours classique/SPV, validation experte obligatoire, nouvelle version qui dépublie, correction serveur, timestamp serveur, émission à usage unique, RPC réservées à `service_role`, absence de fuite de clé de réponse, idempotence, snapshot de signalement, correction éditoriale versionnée, refus de suspension par un éditeur, suspension par un administrateur, audit et isolation des deux candidats.
+Contrôles déjà passés dans la CI n°364 (base PostgreSQL 16 jetable) : 15 migrations, parcours classique/SPV, validation experte obligatoire, nouvelle version qui dépublie, correction serveur, timestamp serveur, émission à usage unique, RPC réservées à `service_role`, absence de fuite de clé de réponse, idempotence, snapshot de signalement, correction éditoriale versionnée, refus de suspension par un éditeur, suspension par un administrateur, audit et isolation des deux candidats.
 
 Contrôles complémentaires avant connexion à une base distante :
 
