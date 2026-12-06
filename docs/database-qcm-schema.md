@@ -18,6 +18,7 @@ Ordre d'application prévu :
 9. `202612060009_harden_question_report_creation.sql` — force l'état initial et l'instantané d'un signalement depuis l'émission serveur.
 10. `202612060010_validate_question_issuance.sql` — vérifie la session active, le parcours et la version publiée avant chaque émission.
 11. `202612060011_server_timestamp_attempts.sql` — fixe l'horodatage des réponses avec l'horloge de la base.
+12. `202612060012_revoke_candidate_editorial_reads.sql` — révoque les droits SQL de lecture directe du catalogue éditorial pour les rôles clients.
 
 ## Invariants visés
 
@@ -37,9 +38,9 @@ Ordre d'application prévu :
 
 Ce schéma ne constitue pas encore une couche backend exploitable :
 
-- Les migrations n'ont pas été exécutées sur PostgreSQL ou Supabase.
-- Aucune migration n'a été appliquée à un projet distant.
-- Le job CI PostgreSQL est vert sur une base vierge avec bootstrap minimal de Supabase Auth et tests de fumée (`supabase/tests/`), après correction d'un délimiteur de bloc SQL. Une nouvelle révocation des droits de lecture directe sur le catalogue éditorial a été ajoutée en migration 12 ; elle doit repasser la CI. Les scénarios RLS et transactionnels inclus ont réussi ; les tests de concurrence réelle, couverture exhaustive et intégration Supabase restent à faire.
+- Les douze migrations ont été appliquées sur PostgreSQL 16 jetable dans GitHub Actions ; aucun projet Supabase distant n'a été modifié.
+- La CI a validé les onze premières migrations et les tests de fumée RLS/transactionnels. La migration 12, qui révoque les droits SQL de lecture du catalogue éditorial, est ajoutée et attend sa nouvelle exécution CI.
+- Les tests de concurrence réelle, couverture exhaustive et intégration Supabase restent à faire.
 - Les routes serveur, l'authentification applicative, l'attribution de rôles et les transactions de service ne sont pas encore connectées.
 - La création des rôles et des utilisateurs privilégiés devra passer par une procédure d'administration de confiance.
 - Les règles de conservation, d'export et de suppression RGPD restent à définir.
