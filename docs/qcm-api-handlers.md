@@ -1,6 +1,6 @@
 # Handlers applicatifs QCM — candidat
 
-Statut : handlers TypeScript testés avec dépôts en mémoire et RPC SQL serveur exécutées sur PostgreSQL 16 jetable ; aucune route Next.js, authentification Supabase Auth ni adaptateur de persistance applicatif n'est connecté.
+Statut : handlers métier et adaptateur RPC typé testés unitairement ; RPC SQL exécutées sur PostgreSQL 16 jetable. Aucune route Next.js, authentification Supabase Auth réelle ni projet Supabase distant n'est connecté.
 
 ## Fonctions livrées
 
@@ -46,7 +46,7 @@ Les handlers renvoient des enveloppes `{ data }` ou `{ error: { code, message } 
 
 Les tests couvrent l'authentification avant transaction, les champs falsifiés, la projection sans réponse ni explication, la séparation des parcours, la correction par version émise, les horodatages serveur, l'idempotence, l'usage unique, les catégories d'erreur, les signalements, la conservation de la version effectivement délivrée après mise à jour de la question, et l'absence de mutation de la banque par un candidat.
 
-La CI n°277 est entièrement verte : TypeScript, 329 tests unitaires sur 27 fichiers, audit des dépendances (0 vulnérabilité), build de production, 12 migrations PostgreSQL et tests SQL/RLS sur base jetable. [Détails de la CI](https://github.com/paviailan/caporal-spp/actions/runs/47635002148).
+La dernière CI verte avant l'adaptateur RPC était la n°325 : TypeScript, 329 tests unitaires sur 27 fichiers, audit des dépendances (0 vulnérabilité), build de production, 14 migrations PostgreSQL et tests SQL/RLS/RPC sur base jetable. Une nouvelle CI est lancée pour l'adaptateur et ses tests.
 
 Ces tests avec dépôts en mémoire ne prouvent pas encore le comportement sous concurrence PostgreSQL. Les tests SQL doivent couvrir deux soumissions concurrentes, la même clé d'idempotence, deux clés pour une émission, la consommation atomique et le signalement concurrent.
 
@@ -64,9 +64,23 @@ Elles sont `SECURITY DEFINER`, utilisent un `search_path` vide et leur exécutio
 
 La CI n°317 est entièrement verte : TypeScript, 329 tests unitaires sur 27 fichiers, audit des dépendances (0 vulnérabilité), build de production, 14 migrations PostgreSQL et tests SQL/RLS/RPC sur base jetable. [Détails de la CI](https://github.com/paviailan/caporal-spp/actions/runs/47635927815).
 
+## Adaptateur Supabase RPC typé
+
+Le module `src/planning/candidate-qcm-rpc.ts` traduit les appels TypeScript en appels aux six RPC SQL et valide strictement leurs résultats :
+- démarrage de session ;
+- émission de question avec projection candidat sans clé de réponse ;
+- correction calculée en base ;
+- création de signalement ;
+- mise en revue éditoriale ;
+- résolution, correction versionnée ou suspension.
+
+Il ne dépend pas encore du package Supabase : il utilise une interface structurelle compatible avec la méthode `rpc` d'un client serveur Supabase. Cela permet de tester les arguments et les résultats sans secret ni projet distant. L'identifiant candidat/éditeur fourni à ces fonctions doit impérativement provenir d'une session Supabase Auth vérifiée côté serveur, jamais du corps HTTP.
+
+L'émission prend un identifiant de question choisi par un sélecteur serveur ; le sélecteur n'est pas encore implémenté dans cet adaptateur. Les handlers transactionnels existants (`qcm-api-handlers.ts`) et cet adaptateur RPC sont deux couches distinctes : ne pas tenter de simuler une transaction multi-requêtes PostgREST en enchaînant les appels. Il faudra soit faire évoluer les handlers pour utiliser chaque RPC atomique, soit fournir un véritable adaptateur transactionnel PostgreSQL côté serveur.
+
 ## Ce qui reste à faire avant un vrai lancement
 
-1. Implémenter l'adaptateur PostgreSQL pour `CandidateQcmRepository`, en s'appuyant sur les 14 migrations SQL et les RPC disponibles, et en traduisant les identifiants opaques vers les clés internes.
+1. Choisir et finaliser l'orchestration serveur entre les handlers métier et les RPC atomiques, notamment le sélecteur de question publiée.
 2. Connecter un authenticator Supabase Auth côté serveur, uniquement dans un projet Caporal SPP dédié.
 3. Créer les routes Next.js avec limites de taille des payloads, limitation de débit et journalisation minimisée.
 4. Écrire des tests d'intégration PostgreSQL de concurrence/idempotence et des tests HTTP.
@@ -74,4 +88,4 @@ La CI n°317 est entièrement verte : TypeScript, 329 tests unitaires sur 27 fic
 6. Connecter l'interface QCM candidate et la file de signalements admin.
 7. Créer un projet Supabase Caporal SPP dédié seulement après accord explicite ; aucun projet distant existant ne doit être réutilisé.
 
-Les handlers sont une frontière applicative testée, pas encore une API déployable ni une preuve de sécurité de bout en bout.
+Les handlers et l'adaptateur RPC sont des composants testés séparément, pas encore une API déployable ni une preuve de sécurité de bout en bout. Aucune clé service_role ni donnée de compte n'est présente dans le dépôt.
