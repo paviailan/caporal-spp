@@ -46,7 +46,7 @@ Les handlers renvoient des enveloppes `{ data }` ou `{ error: { code, message } 
 
 Les tests couvrent l'authentification avant transaction, les champs falsifiés, la projection sans réponse ni explication, la séparation des parcours, la correction par version émise, les horodatages serveur, l'idempotence, l'usage unique, les catégories d'erreur, les signalements, la conservation de la version effectivement délivrée après mise à jour de la question, et l'absence de mutation de la banque par un candidat.
 
-Dernière CI entièrement verte avant la migration 015 : n°346, 341 tests unitaires sur 28 fichiers, audit des dépendances (0 vulnérabilité), build de production, 14 migrations PostgreSQL et tests SQL/RLS/RPC sur base jetable. La CI de la nouvelle sélection et de la migration 015 est en cours.
+La CI n°364 est entièrement verte : TypeScript, 344 tests unitaires sur 28 fichiers, audit des dépendances (0 vulnérabilité), build de production, 15 migrations PostgreSQL et tests SQL/RLS/RPC sur base jetable. [Détails de la CI](https://github.com/paviailan/caporal-spp/actions/runs/47639359630).
 
 Ces tests avec dépôts en mémoire ne prouvent pas encore le comportement sous concurrence PostgreSQL. Les tests SQL doivent couvrir deux soumissions concurrentes, la même clé d'idempotence, deux clés pour une émission, la consommation atomique et le signalement concurrent.
 
