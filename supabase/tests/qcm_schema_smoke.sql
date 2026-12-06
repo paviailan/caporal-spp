@@ -124,10 +124,10 @@ begin
   -- Deliberately submit a false client-side correctness value.
   insert into public.practice_attempts(
     id, issued_question_id, session_id, candidate_id, question_id,
-    question_version, selected_option_id, is_correct, idempotency_key
+    question_version, selected_option_id, is_correct, idempotency_key, answered_at
   ) values (
     attempt_id, delivery_id, session_id, user_a, qid,
-    2, option_ids[1], false, gen_random_uuid()
+    2, option_ids[1], false, gen_random_uuid(), timestamptz '2000-01-01 00:00:00+00'
   ) returning is_correct into correct_result;
 
   if correct_result is distinct from true then
