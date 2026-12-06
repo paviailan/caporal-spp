@@ -12,22 +12,34 @@ create or replace function public.assert_question_current_version()
 returns trigger
 language plpgsql
 set search_path = ''
-as $$
+as $
 declare
+  persisted_current_version integer;
   highest_version integer;
 begin
+  -- This is a deferred constraint trigger. Re-read the final row state rather
+  -- than comparing NEW from an earlier update in the same transaction.
+  select q.current_version
+    into persisted_current_version
+  from public.questions q
+  where q.id = new.id;
+
+  if not found then
+    return null;
+  end if;
+
   select max(qv.version)
     into highest_version
   from public.question_versions qv
   where qv.question_id = new.id;
 
-  if highest_version is null or new.current_version <> highest_version then
+  if highest_version is null or persisted_current_version <> highest_version then
     raise exception 'Question current_version must reference its highest available version';
   end if;
 
-  return new;
+  return null;
 end;
-$$;
+$;
 
 create trigger questions_current_version_is_latest
 before insert or update of current_version
