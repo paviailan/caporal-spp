@@ -30,7 +30,7 @@ alter table public.issued_questions
   add constraint issued_questions_attempt_reference_unique
     unique (id, session_id, candidate_id, question_id, question_version);
 
-do $
+do $block$
 declare
   foreign_key_name text;
 begin
@@ -51,7 +51,7 @@ begin
     foreign_key_name
   );
 end;
-$;
+$block$;
 
 alter table public.practice_attempts
   add constraint practice_attempts_exact_issuance_fk
@@ -63,7 +63,7 @@ alter table public.practice_attempts
   )
   on delete restrict;
 
-do $
+do $block$
 declare
   foreign_key_name text;
 begin
@@ -84,7 +84,7 @@ begin
     foreign_key_name
   );
 end;
-$;
+$block$;
 
 alter table public.question_reports
   add constraint question_reports_exact_issuance_fk
