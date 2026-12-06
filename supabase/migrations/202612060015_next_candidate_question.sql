@@ -1,6 +1,10 @@
 -- Atomic server-side selection and issuance of the next published QCM.
 -- Selection is constrained to the candidate session's track and never repeats
 -- a question already issued in that session. Optional filters support focused practice.
+create index if not exists questions_published_selection_idx
+  on public.questions(track_id, domain_id, chapter_id, id)
+  where status = 'published';
+
 create or replace function public.issue_next_candidate_practice_question(
   p_candidate_id uuid,
   p_session_id uuid,
