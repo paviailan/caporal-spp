@@ -69,7 +69,7 @@ async function executeAuthenticated(
 ): Promise<CandidateQcmRpcHttpResponse> {
   try {
     const candidateId = await dependencies.authenticator.getAuthenticatedUserId();
-    if (typeof candidateId !== "string" || !candidateId.trim() || candidateId !== candidateId.trim()) {
+    if (typeof candidateId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidateId)) {
       return errorResponse(401, "unauthenticated", "Une session utilisateur valide est nécessaire.");
     }
     // Do not even construct/use the privileged RPC client until authentication succeeds.
