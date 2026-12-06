@@ -56,7 +56,7 @@ function mapRpcFailure(error: unknown): CandidateQcmRpcHttpResponse {
     if (/already|not active|does not match|consumed|conflict|stale/.test(message)) {
       return errorResponse(409, "conflict", "Cette opération n'est plus possible dans l'état actuel de la session.");
     }
-    if (/required|unsupported|must be|between|invalid/.test(message)) {
+    if (/required|unsupported|must be|between|invalid|does not belong/.test(message)) {
       return errorResponse(400, "invalid_request", "Les données transmises ne permettent pas cette opération.");
     }
   }
