@@ -9,6 +9,10 @@ declare
   user_a uuid := '10000000-0000-4000-8000-000000000001';
   user_b uuid := '10000000-0000-4000-8000-000000000002';
   qid uuid;
+  qspv uuid;
+  spv_option_ids uuid[] := array[
+    gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), gen_random_uuid()
+  ];
   session_id uuid;
   session_b uuid;
   delivery_id uuid;
@@ -199,6 +203,55 @@ begin
   values ('external-spv', 'INC', 'INC-01', 'Fondamentaux incendie');
   insert into public.learning_objectives(track_id, domain_id, chapter_id, id, label)
   values ('external-spv', 'INC', 'INC-01', 'INC-01-OBJ-01', 'Connaissances');
+
+  insert into public.questions(
+    stable_key, track_id, domain_id, chapter_id, learning_objective_id
+  ) values (
+    'TEST-SPV-001', 'external-spv', 'INC', 'INC-01', 'INC-01-OBJ-01'
+  ) returning id into qspv;
+
+  insert into public.question_versions(
+    question_id, version, prompt, explanation, difficulty,
+    estimated_seconds, correct_option_id
+  ) values (
+    qspv, 1, 'Question SPV de contrôle', 'Explication de contrôle.', 1, 30, spv_option_ids[1]
+  );
+
+  insert into public.question_options(id, question_id, version, option_text, position)
+  values
+    (spv_option_ids[1], qspv, 1, 'Choix A', 1),
+    (spv_option_ids[2], qspv, 1, 'Choix B', 2),
+    (spv_option_ids[3], qspv, 1, 'Choix C', 3),
+    (spv_option_ids[4], qspv, 1, 'Choix D', 4);
+
+  insert into public.question_sources(
+    question_id, version, source_type, title, issuer, reference, verified_at
+  ) values (
+    qspv, 1, 'institutional', 'Référence institutionnelle', 'Organisme',
+    'TEST-SPV-001', current_date
+  );
+
+  insert into public.editorial_reviews(
+    question_id, version, stage, decision, reviewer_id
+  ) values
+    (qspv, 1, 'source', 'approved', user_a),
+    (qspv, 1, 'pedagogical', 'approved', user_a);
+
+  begin
+    update public.questions set status = 'published' where id = qspv;
+    raise exception 'SPV question unexpectedly published without expert validation';
+  exception
+    when others then
+      if sqlerrm = 'SPV question unexpectedly published without expert validation' then
+        raise;
+      end if;
+  end;
+
+  insert into public.editorial_reviews(
+    question_id, version, stage, decision, reviewer_id
+  ) values (qspv, 1, 'expert', 'approved', user_a);
+
+  update public.questions set status = 'published' where id = qspv;
 end;
 $$;
 
