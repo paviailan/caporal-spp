@@ -333,7 +333,7 @@ begin
 
   select count(*) into available_question_count
   from public.issue_next_candidate_practice_question(
-    user_a, auto_session_id, 'SAP', 'SAP-01', 1
+    user_a, auto_session_id, 'SAP', 'SAP-01', 1::smallint
   );
   if available_question_count <> 0 then
     raise exception 'Next-question selector ignored the requested domain/chapter filters';
@@ -341,7 +341,7 @@ begin
 
   select * into auto_issue_result
   from public.issue_next_candidate_practice_question(
-    user_a, auto_session_id, 'INC', 'INC-01', 1
+    user_a, auto_session_id, 'INC', 'INC-01', 1::smallint
   );
 
   if auto_issue_result.question_id is distinct from spv_question_id
