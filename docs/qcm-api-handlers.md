@@ -90,14 +90,25 @@ Le module `src/planning/qcm-rpc-handlers.ts` relie l'authenticator serveur à l'
 
 Le client RPC est injecté par dépendance. Le module ne crée pas de client Supabase, ne lit aucune variable d'environnement et ne fournit pas encore d'implémentation réelle de l'authenticator. Il s'agit d'une couche de handlers testable, pas encore de routes Next.js.
 
+## Service applicatif candidat
+
+Le module `src/planning/candidate-qcm-service.ts` orchestre les quatre opérations du parcours candidat en s'appuyant directement sur les RPC atomiques :
+- `startSession` valide le parcours et démarre une session ;
+- `nextQuestion` valide la session et les filtres facultatifs (domaine, chapitre, difficulté), puis appelle la sélection/délivrance atomique ;
+- `submitAnswer` valide l'émission, l'option et la clé d'idempotence, puis laisse PostgreSQL calculer la correction ;
+- `submitReport` valide le signalement et l'associe à l'émission serveur.
+
+Le service lit d'abord l'identifiant depuis un authenticator injecté, refuse une session absente ou un identifiant non UUID et ne lit jamais l'identité dans le payload. Les erreurs SQL sont converties en réponses génériques : aucun détail de schéma ou message interne n'est renvoyé au candidat. Une sélection sans question disponible renvoie explicitement `{ question: null }`, sans créer de fausse question ni modifier la session.
+
+Les tests du service utilisent un client RPC simulé. Ils vérifient l'ordre authentification/validation/appel SQL, les listes blanches de propriétés, les filtres de sélection, la liaison d'un signalement à l'émission, l'absence de champs de correction fournis par le client et la non-divulgation des erreurs internes. Ce service n'est pas encore une route HTTP et son authenticator doit être relié à une vraie session Supabase Auth côté serveur avant toute utilisation réelle.
+
 ## Ce qui reste à faire avant un vrai lancement
 
-1. Finaliser l'orchestration serveur entre les handlers métier et les sept RPC atomiques, puis choisir la politique de sélection adaptative (chapitres prioritaires, difficulté, répétition espacée).
-2. Connecter un authenticator Supabase Auth côté serveur, uniquement dans un projet Caporal SPP dédié.
-3. Créer les routes Next.js avec limites de taille des payloads, limitation de débit et journalisation minimisée.
-4. Écrire des tests d'intégration PostgreSQL de concurrence/idempotence et des tests HTTP.
-5. Vérifier les bundles client, HTML initial et réponses réseau pour toute fuite de réponse correcte ou d'explication avant correction.
-6. Connecter l'interface QCM candidate et la file de signalements admin.
-7. Créer un projet Supabase Caporal SPP dédié seulement après accord explicite ; aucun projet distant existant ne doit être réutilisé.
+1. Relier le service applicatif à un authenticator Supabase Auth côté serveur et aux routes Next.js, avec limites de payload et limitation de débit.
+2. Finaliser les tests HTTP et les tests PostgreSQL de concurrence/idempotence.
+3. Vérifier les bundles client, HTML initial et réponses réseau pour toute fuite de réponse correcte ou d'explication avant correction.
+4. Connecter l'interface QCM candidate et la file de signalements admin.
+5. Créer un projet Supabase Caporal SPP dédié seulement après accord explicite ; aucun projet distant existant ne doit être réutilisé.
+
 
 Les handlers et l'adaptateur RPC sont des composants testés séparément, pas encore une API déployable ni une preuve de sécurité de bout en bout. Aucune clé service_role ni donnée de compte n'est présente dans le dépôt.
