@@ -238,7 +238,7 @@ export function createCandidateQcmHttpHandlers(
     },
     nextQuestion(request: Request): Promise<Response> {
       if (request.method !== "POST") return Promise.resolve(methodNotAllowed("POST"));
-      return withJsonBody(request, "candidate.next-question", options, async body => {
+      return withJsonBody(request, "candidate.next-question", config, async body => {
         const parsed = readNextQuestionBody(body);
         if (!parsed.ok) {
           return { status: 400, body: { error: { code: "invalid_payload", message: "Les critères de sélection sont invalides." } } };
