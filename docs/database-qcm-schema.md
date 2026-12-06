@@ -21,6 +21,7 @@ Ordre d'application prévu :
 12. `202612060012_revoke_candidate_editorial_reads.sql` — révoque les droits SQL de lecture directe du catalogue éditorial pour les rôles clients.
 13. `202612060013_candidate_qcm_rpc.sql` — ajoute les RPC transactionnelles réservées au rôle serveur : création de session, émission de question, correction idempotente et signalement.
 14. `202612060014_editorial_report_rpc.sql` — ajoute les RPC éditoriales réservées au rôle serveur : mise en revue, résolution, correction par nouvelle version et suspension administrateur uniquement.
+15. `202612060015_next_candidate_question.sql` — sélectionne et émet atomiquement la prochaine question publiée selon le parcours de la session et des filtres optionnels domaine/chapitre/difficulté, sans répétition dans une même session.
 
 ## Invariants visés
 
@@ -31,6 +32,7 @@ Ordre d'application prévu :
 - Les versions, choix, sources et avis éditoriaux sont append-only. Une correction crée une nouvelle version.
 - L'ajout d'une nouvelle version met à jour la version courante et retire automatiquement le statut publié jusqu'à une nouvelle validation.
 - Une émission est liée à un candidat, une session active, un parcours, une question publiée et une version exacte courante ; son identifiant opaque et son horodatage sont générés côté base.
+- La sélection de la prochaine question se fait côté base : parcours strict de la session, filtres optionnels domaine/chapitre/difficulté, pas de répétition dans la session et ordre pseudo-aléatoire stable propre à la session. Une question peut revenir dans une session ultérieure pour la révision espacée.
 - Une tentative ne peut consommer qu'une émission. Le calcul de justesse est effectué par un trigger SQL à partir de la clé de réponse privée, jamais à partir d'un booléen envoyé par le navigateur.
 - Un signalement est lié à une émission réelle ; son instantané d'énoncé, son état initial et ses dates sont fixés côté base, et la réponse suggérée ne modifie jamais la réponse officielle.
 - Les candidats ne peuvent lire que leurs propres profils, sessions, tentatives et signalements via les politiques RLS prévues.
@@ -40,8 +42,8 @@ Ordre d'application prévu :
 
 Ce schéma ne constitue pas encore une couche backend exploitable :
 
-- Les quatorze migrations ont été appliquées sur PostgreSQL 16 jetable dans GitHub Actions ; aucun projet Supabase distant n'a été modifié.
-- La CI n°317 a validé les quatorze migrations, les RPC candidat et éditoriales, l'émission sans fuite de clé de réponse, le calcul côté base, l'idempotence, l'usage unique, le signalement, la correction par nouvelle version, la règle de suspension réservée à l'administrateur, les événements d'audit et l'isolation RLS.
+- Les quinze migrations ont été appliquées sur PostgreSQL 16 jetable dans GitHub Actions ; aucun projet Supabase distant n'a été modifié.
+- La CI n°341 a validé les quatorze premières migrations, les RPC candidat et éditoriales, l'émission sans fuite de clé de réponse, le calcul côté base, l'idempotence, l'usage unique, le signalement, la correction par nouvelle version, la règle de suspension réservée à l'administrateur, les événements d'audit et l'isolation RLS.
 - Les tests de concurrence réelle, couverture exhaustive et intégration Supabase restent à faire.
 - Les routes serveur, l'authentification applicative, l'attribution de rôles et les transactions de service ne sont pas encore connectées.
 - La création des rôles et des utilisateurs privilégiés devra passer par une procédure d'administration de confiance.
@@ -51,7 +53,7 @@ Ce schéma ne constitue pas encore une couche backend exploitable :
 
 ## Contrôles SQL à exécuter sur une base jetable
 
-Contrôles déjà passés dans la CI n°317 (base PostgreSQL 16 jetable) : 14 migrations, parcours classique/SPV, validation experte obligatoire, nouvelle version qui dépublie, correction serveur, timestamp serveur, émission à usage unique, RPC réservées à `service_role`, absence de fuite de clé de réponse, idempotence, snapshot de signalement, correction éditoriale versionnée, refus de suspension par un éditeur, suspension par un administrateur, audit et isolation des deux candidats.
+Contrôles déjà passés dans la CI n°341 (base PostgreSQL 16 jetable) : 14 migrations, parcours classique/SPV, validation experte obligatoire, nouvelle version qui dépublie, correction serveur, timestamp serveur, émission à usage unique, RPC réservées à `service_role`, absence de fuite de clé de réponse, idempotence, snapshot de signalement, correction éditoriale versionnée, refus de suspension par un éditeur, suspension par un administrateur, audit et isolation des deux candidats.
 
 Contrôles complémentaires avant connexion à une base distante :
 
