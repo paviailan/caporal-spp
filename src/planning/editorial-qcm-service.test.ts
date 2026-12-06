@@ -121,7 +121,12 @@ describe("editorial QCM application service", () => {
       p_admin_comment: "Correction validée après vérification.",
       p_corrected_version: {
         prompt: "Combien font 2 + 2 ?",
-        options: [{ id: optionIds[0], text: "4" }],
+        options: [
+          { id: optionIds[0], text: "4" },
+          { id: optionIds[1], text: "3" },
+          { id: optionIds[2], text: "5" },
+          { id: optionIds[3], text: "6" }
+        ],
         sources: [{ type: "original_content", verifiedAt: "2026-12-06" }]
       }
     });
