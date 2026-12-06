@@ -153,6 +153,27 @@ describe("QCM HTTP transport", () => {
     expect(response.status).toBe(403);
   });
 
+  it("uses the frozen origin allowlist for next-question issuance too", async () => {
+    const allowedOrigins = ["https://example.test"];
+    const service: CandidateQcmHttpService = {
+      async startSession() { return created; },
+      async nextQuestion() { return ok; },
+      async submitAnswer() { return ok; },
+      async submitReport() { return created; }
+    };
+    const handler = createCandidateQcmHttpHandlers(service, {
+      rateLimiter: { check: async () => ({ allowed: true }) },
+      allowedOrigins
+    });
+    allowedOrigins.push("https://attacker.example");
+    const response = await handler.nextQuestion(request(
+      "/api/qcm/questions/next", "POST",
+      { sessionId: "s-1" },
+      { origin: "https://attacker.example" }
+    ));
+    expect(response.status).toBe(403);
+  });
+
   it("rejects unsafe or non-canonical configured origins at initialization", () => {
     const service: CandidateQcmHttpService = {
       async startSession() { return created; },
