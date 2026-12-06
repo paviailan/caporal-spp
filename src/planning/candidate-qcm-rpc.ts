@@ -170,20 +170,7 @@ export interface RpcIssuedQuestion {
   issuedAt: string;
 }
 
-export async function issueCandidatePracticeQuestionRpc(
-  client: SupabaseServerRpcClient,
-  authenticatedCandidateId: string,
-  sessionId: string,
-  questionId: string
-): Promise<RpcIssuedQuestion> {
-  assertTrustedUuid(authenticatedCandidateId, "authenticatedCandidateId");
-  assertTrustedUuid(sessionId, "sessionId");
-  assertTrustedUuid(questionId, "questionId");
-  const row = await callOne(client, "issue_candidate_practice_question", {
-    p_candidate_id: authenticatedCandidateId,
-    p_session_id: sessionId,
-    p_question_id: questionId
-  });
+function mapIssuedQuestion(row: Record<string, unknown>): RpcIssuedQuestion {
   const rawOptions = row.options;
   if (!Array.isArray(rawOptions) || rawOptions.length !== 4) {
     throw new Error("Supabase RPC returned an invalid candidate option list");
@@ -192,6 +179,9 @@ export async function issueCandidatePracticeQuestionRpc(
     if (!isRecord(option)) throw new Error(`Supabase RPC returned invalid option ${index + 1}`);
     return { id: requiredString(option, "id"), text: requiredString(option, "text") };
   });
+  if (new Set(options.map(option => option.id)).size !== 4) {
+    throw new Error("Supabase RPC returned duplicate candidate option IDs");
+  }
   const difficulty = requiredInteger(row, "difficulty");
   if (difficulty < 1 || difficulty > 4) throw new Error("Supabase RPC returned invalid question difficulty");
   const question = {
@@ -209,12 +199,78 @@ export async function issueCandidatePracticeQuestionRpc(
   if (question.version < 1 || question.estimatedSeconds < 10 || question.estimatedSeconds > 3600) {
     throw new Error("Supabase RPC returned invalid question version or estimated time");
   }
-  // Deliberately project only candidate-safe fields. Never expose answer keys or explanations here.
   return {
     deliveryToken: requiredString(row, "delivery_token"),
     question,
     issuedAt: requiredString(row, "issued_at")
   };
+}
+
+export async function issueCandidatePracticeQuestionRpc(
+  client: SupabaseServerRpcClient,
+  authenticatedCandidateId: string,
+  sessionId: string,
+  questionId: string
+): Promise<RpcIssuedQuestion> {
+  assertTrustedUuid(authenticatedCandidateId, "authenticatedCandidateId");
+  assertTrustedUuid(sessionId, "sessionId");
+  assertTrustedUuid(questionId, "questionId");
+  const row = await callOne(client, "issue_candidate_practice_question", {
+    p_candidate_id: authenticatedCandidateId,
+    p_session_id: sessionId,
+    p_question_id: questionId
+  });
+  // Deliberately project only candidate-safe fields. Never expose answer keys or explanations here.
+  return mapIssuedQuestion(row);
+}
+
+export interface NextQuestionFilters {
+  domainId?: string;
+  chapterId?: string;
+  difficulty?: 1 | 2 | 3 | 4;
+}
+
+/**
+ * Selects and issues one published question in a single database transaction.
+ * Returns null when no eligible question remains for this session/filter.
+ */
+export async function issueNextCandidatePracticeQuestionRpc(
+  client: SupabaseServerRpcClient,
+  authenticatedCandidateId: string,
+  sessionId: string,
+  filters: NextQuestionFilters = {}
+): Promise<RpcIssuedQuestion | null> {
+  assertTrustedUuid(authenticatedCandidateId, "authenticatedCandidateId");
+  assertTrustedUuid(sessionId, "sessionId");
+  for (const [field, value] of [["domainId", filters.domainId], ["chapterId", filters.chapterId]] as const) {
+    if (value !== undefined && (typeof value !== "string" || !value.trim() || value.length > 128)) {
+      throw new Error(`${field} must contain 1 to 128 characters`);
+    }
+  }
+  if (filters.difficulty !== undefined
+    && ![1, 2, 3, 4].includes(filters.difficulty)) {
+    throw new Error("difficulty must be between 1 and 4");
+  }
+  const result = await client.rpc("issue_next_candidate_practice_question", {
+    p_candidate_id: authenticatedCandidateId,
+    p_session_id: sessionId,
+    p_domain_id: filters.domainId ?? null,
+    p_chapter_id: filters.chapterId ?? null,
+    p_difficulty: filters.difficulty ?? null
+  });
+  if (result.error) {
+    throw new CandidateQcmRpcError(result.error.message, "issue_next_candidate_practice_question");
+  }
+  const rows = Array.isArray(result.data) ? result.data : result.data === null ? [] : [result.data];
+  if (rows.length === 0) return null;
+  if (rows.length !== 1 || !isRecord(rows[0])) {
+    throw new CandidateQcmRpcError(
+      "La base n'a pas renvoyé un résultat unique valide.",
+      "issue_next_candidate_practice_question"
+    );
+  }
+  // SQL returns only the same safe projection as the explicit-issue RPC.
+  return mapIssuedQuestion(rows[0]);
 }
 
 export interface RpcCandidateAnswer {
