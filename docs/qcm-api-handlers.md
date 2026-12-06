@@ -52,9 +52,10 @@ Ces tests avec dépôts en mémoire ne prouvent pas encore le comportement sous 
 
 ## RPC PostgreSQL serveur disponibles
 
-Les migrations `202612060013_candidate_qcm_rpc.sql` et `202612060014_editorial_report_rpc.sql` ajoutent six fonctions transactionnelles :
+Les migrations `202612060013_candidate_qcm_rpc.sql` et `202612060014_editorial_report_rpc.sql` ajoutent six fonctions transactionnelles. La migration 015 ajoute une septième fonction de sélection et délivrance atomique :
 - `start_candidate_practice_session` ;
 - `issue_candidate_practice_question` ;
+- `issue_next_candidate_practice_question` (sélection filtrée et émission atomique) ;
 - `submit_candidate_practice_answer` ;
 - `create_candidate_question_report` ;
 - `move_candidate_question_report_into_review` ;
