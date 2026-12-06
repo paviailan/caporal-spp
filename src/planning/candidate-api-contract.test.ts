@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CandidateApiValidationError,
   parseCandidateWorkspaceQuery,
+  parseEnsureCandidateProfileBody,
   parseChangeCandidatePreparationStatusBody,
   parsePreparationId,
   parseRenameCandidateProfileBody,
@@ -15,6 +16,13 @@ const availability = [
 ];
 
 describe("candidate API request contracts", () => {
+  it("accepts profile onboarding with only a display name", () => {
+    expect(parseEnsureCandidateProfileBody({ displayName: "  Alex  " })).toEqual({ displayName: "Alex" });
+    expect(() => parseEnsureCandidateProfileBody({
+      displayName: "Alex", authUserId: "victim"
+    })).toThrow(/unsupported field/);
+  });
+
   it("accepts a minimal profile rename and trims display name", () => {
     expect(parseRenameCandidateProfileBody({
       displayName: "  Alex  ", expectedVersion: 2
