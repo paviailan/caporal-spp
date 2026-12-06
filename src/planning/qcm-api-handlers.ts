@@ -151,6 +151,15 @@ async function executeAuthenticated<T>(
   }
 }
 
+function serverUuid(dependencies: CandidateQcmHandlerDependencies, purpose: string): string {
+  const value = dependencies.createId();
+  try {
+    return parseDeliveryId(value);
+  } catch {
+    throw new Error(`Server ID generator returned an invalid UUID for ${purpose}`);
+  }
+}
+
 function serverTimestamp(dependencies: CandidateQcmHandlerDependencies): string {
   const value = dependencies.now();
   const timestamp = Date.parse(value);
@@ -206,8 +215,9 @@ export function handleGetNextPracticeQuestion(
         question,
         issuance: delivery.issuance
       });
+      const opaqueDeliveryId = parseDeliveryId(stored.deliveryId);
       return {
-        deliveryId: stored.deliveryId,
+        deliveryId: opaqueDeliveryId,
         question: delivery.question
       };
     });
@@ -251,7 +261,7 @@ export function handleSubmitPracticeAnswer(
 
       const result = gradeIssuedCandidateAnswer(stored.question, stored.issuance, {
         selectedOptionId: body.selectedOptionId,
-        attemptId: dependencies.createId(),
+        attemptId: serverUuid(dependencies, "practice attempt"),
         sessionId,
         answeredAt,
         ...(body.errorCategory ? { errorCategory: body.errorCategory } : {})
@@ -292,7 +302,7 @@ export function handleSubmitQuestionReport(
         stored.question,
         getTrackPedagogicalCatalog(stored.question.track),
         {
-          id: dependencies.createId(),
+          id: serverUuid(dependencies, "question report"),
           reporterId: candidateId,
           category: body.category,
           description: body.description,
