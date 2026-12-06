@@ -34,7 +34,7 @@ function publishedQuestion(): BankQuestion {
   };
 }
 
-function fixture(options: { authenticatedUserId?: string | null; question?: BankQuestion } = {}) {
+function fixture(options: { authenticatedUserId?: string | null; question?: BankQuestion; generatedId?: string } = {}) {
   const question = options.question ?? publishedQuestion();
   const catalog: TrackPedagogicalCatalog = getTrackPedagogicalCatalog("external-classic");
   let session: CandidatePracticeSession | null = null;
@@ -103,7 +103,7 @@ function fixture(options: { authenticatedUserId?: string | null; question?: Bank
       calls.auth++;
       return options.authenticatedUserId === undefined ? candidateId : options.authenticatedUserId;
     } },
-    repository, now: () => now, createId: () => attemptId
+    repository, now: () => now, createId: () => options.generatedId ?? attemptId
   };
   return { dependencies, calls, answers, reports, getSession: () => session, getIssued: () => issued, question, catalog };
 }
@@ -215,6 +215,18 @@ describe("candidate QCM API handlers", () => {
     }, db.dependencies);
     expect(response.status).toBe(400);
     expect(db.calls.savedAnswers).toBe(0);
+  });
+
+  it("fails closed when the server-side ID generator returns a malformed UUID", async () => {
+    const db = fixture({ generatedId: "not-a-uuid" });
+    await handleStartPracticeSession({ body: { track: "external-classic" } }, db.dependencies);
+    await handleGetNextPracticeQuestion({ sessionId }, db.dependencies);
+    const response = await handleSubmitPracticeAnswer({
+      sessionId, body: { deliveryId, selectedOptionId: optionIds[0], idempotencyKey }
+    }, db.dependencies);
+    expect(response.status).toBe(500);
+    expect(db.calls.savedAnswers).toBe(0);
+    expect(JSON.stringify(response)).not.toContain("not-a-uuid");
   });
 
   it("rejects an error category on a correct answer", async () => {
