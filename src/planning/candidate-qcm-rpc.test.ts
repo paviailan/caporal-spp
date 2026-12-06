@@ -3,6 +3,7 @@ import {
   CandidateQcmRpcError,
   createCandidateQuestionReportRpc,
   issueCandidatePracticeQuestionRpc,
+  issueNextCandidatePracticeQuestionRpc,
   moveCandidateQuestionReportIntoReviewRpc,
   resolveCandidateQuestionReportRpc,
   startCandidatePracticeSessionRpc,
@@ -75,6 +76,51 @@ describe("server-side Supabase QCM RPC adapter", () => {
     expect(JSON.stringify(result)).not.toContain("correctOptionId");
     expect(JSON.stringify(result)).not.toContain("correct_option_id");
     expect(JSON.stringify(result)).not.toContain("explanation");
+  });
+
+  it("selects the next question with server-side track and focus filters", async () => {
+    const db = fakeClient([{
+      delivery_token: deliveryToken, question_id: questionId, question_version: 1,
+      track_id: "external-classic", domain_id: "MATH", chapter_id: "MATH-01",
+      learning_objective_id: "MATH-01-OBJ-01", prompt: "Question ciblée",
+      options: optionIds.map((id, index) => ({ id, text: `Choix ${index + 1}` })),
+      difficulty: 2, estimated_seconds: 45, issued_at: now
+    }]);
+    const result = await issueNextCandidatePracticeQuestionRpc(
+      db.client, candidateId, sessionId,
+      { domainId: "MATH", chapterId: "MATH-01", difficulty: 2 }
+    );
+    expect(db.calls).toEqual([{
+      functionName: "issue_next_candidate_practice_question",
+      args: {
+        p_candidate_id: candidateId, p_session_id: sessionId,
+        p_domain_id: "MATH", p_chapter_id: "MATH-01", p_difficulty: 2
+      }
+    }]);
+    expect(result?.question).toMatchObject({
+      id: questionId, track: "external-classic", chapterId: "MATH-01",
+      difficulty: 2, prompt: "Question ciblée"
+    });
+    expect(JSON.stringify(result)).not.toContain("correct_option_id");
+    expect(JSON.stringify(result)).not.toContain("explanation");
+  });
+
+  it("returns null when the session has no eligible published question", async () => {
+    const db = fakeClient([]);
+    await expect(issueNextCandidatePracticeQuestionRpc(db.client, candidateId, sessionId))
+      .resolves.toBeNull();
+    expect(db.calls[0].functionName).toBe("issue_next_candidate_practice_question");
+  });
+
+  it("rejects invalid filters before calling the database", async () => {
+    const db = fakeClient([]);
+    await expect(issueNextCandidatePracticeQuestionRpc(
+      db.client, candidateId, sessionId, { difficulty: 5 as 1 | 2 | 3 | 4 }
+    )).rejects.toThrow("difficulty must be between 1 and 4");
+    await expect(issueNextCandidatePracticeQuestionRpc(
+      db.client, candidateId, sessionId, { chapterId: " ".repeat(3) }
+    )).rejects.toThrow("chapterId must contain 1 to 128 characters");
+    expect(db.calls).toHaveLength(0);
   });
 
   it("rejects malformed option lists returned by the database", async () => {
