@@ -46,7 +46,7 @@ Les handlers renvoient des enveloppes `{ data }` ou `{ error: { code, message } 
 
 Les tests couvrent l'authentification avant transaction, les champs falsifiés, la projection sans réponse ni explication, la séparation des parcours, la correction par version émise, les horodatages serveur, l'idempotence, l'usage unique, les catégories d'erreur, les signalements, la conservation de la version effectivement délivrée après mise à jour de la question, et l'absence de mutation de la banque par un candidat.
 
-La CI n°341 est entièrement verte : TypeScript, 341 tests unitaires sur 28 fichiers, audit des dépendances (0 vulnérabilité), build de production, 14 migrations PostgreSQL et tests SQL/RLS/RPC sur base jetable. [Détails de la CI](https://github.com/paviailan/caporal-spp/actions/runs/47636725595).
+Dernière CI entièrement verte avant la migration 015 : n°346, 341 tests unitaires sur 28 fichiers, audit des dépendances (0 vulnérabilité), build de production, 14 migrations PostgreSQL et tests SQL/RLS/RPC sur base jetable. La CI de la nouvelle sélection et de la migration 015 est en cours.
 
 Ces tests avec dépôts en mémoire ne prouvent pas encore le comportement sous concurrence PostgreSQL. Les tests SQL doivent couvrir deux soumissions concurrentes, la même clé d'idempotence, deux clés pour une émission, la consommation atomique et le signalement concurrent.
 
@@ -65,7 +65,7 @@ Elles sont `SECURITY DEFINER`, utilisent un `search_path` vide et leur exécutio
 
 ## Adaptateur Supabase RPC typé
 
-Le module `src/planning/candidate-qcm-rpc.ts` traduit les appels TypeScript en appels aux six RPC SQL et valide strictement leurs résultats :
+Le module `src/planning/candidate-qcm-rpc.ts` traduit les appels TypeScript en appels aux sept RPC SQL et valide strictement leurs résultats :
 - démarrage de session ;
 - émission de question avec projection candidat sans clé de réponse ;
 - correction calculée en base ;
@@ -75,11 +75,11 @@ Le module `src/planning/candidate-qcm-rpc.ts` traduit les appels TypeScript en a
 
 Il ne dépend pas encore du package Supabase : il utilise une interface structurelle compatible avec la méthode `rpc` d'un client serveur Supabase. Cela permet de tester les arguments et les résultats sans secret ni projet distant. L'identifiant candidat/éditeur fourni à ces fonctions doit impérativement provenir d'une session Supabase Auth vérifiée côté serveur, jamais du corps HTTP.
 
-L'émission prend un identifiant de question choisi par un sélecteur serveur ; le sélecteur n'est pas encore implémenté dans cet adaptateur. Les handlers transactionnels existants (`qcm-api-handlers.ts`) et cet adaptateur RPC sont deux couches distinctes : ne pas tenter de simuler une transaction multi-requêtes PostgREST en enchaînant les appels. Il faudra soit faire évoluer les handlers pour utiliser chaque RPC atomique, soit fournir un véritable adaptateur transactionnel PostgreSQL côté serveur.
+La migration `202612060015_next_candidate_question.sql` ajoute `issue_next_candidate_practice_question` : la sélection et l'émission se font dans une seule transaction SQL, avec parcours de la session, filtres optionnels domaine/chapitre/difficulté, absence de doublon dans la session et ordre pseudo-aléatoire stable par session. Les questions déjà vues peuvent réapparaître dans une session ultérieure pour la révision espacée. L'adaptateur expose `issueNextCandidatePracticeQuestionRpc` et renvoie `null` quand le pool filtré est épuisé. Les handlers transactionnels existants (`qcm-api-handlers.ts`) et cet adaptateur RPC restent deux couches distinctes : ne pas simuler une transaction multi-requêtes PostgREST en enchaînant les appels. Il faudra encore finaliser l'orchestration serveur.
 
 ## Ce qui reste à faire avant un vrai lancement
 
-1. Choisir et finaliser l'orchestration serveur entre les handlers métier et les RPC atomiques, notamment le sélecteur de question publiée.
+1. Finaliser l'orchestration serveur entre les handlers métier et les sept RPC atomiques, puis choisir la politique de sélection adaptative (chapitres prioritaires, difficulté, répétition espacée).
 2. Connecter un authenticator Supabase Auth côté serveur, uniquement dans un projet Caporal SPP dédié.
 3. Créer les routes Next.js avec limites de taille des payloads, limitation de débit et journalisation minimisée.
 4. Écrire des tests d'intégration PostgreSQL de concurrence/idempotence et des tests HTTP.
