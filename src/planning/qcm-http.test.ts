@@ -84,7 +84,7 @@ describe("QCM HTTP transport", () => {
           controller.close();
         }
       })
-    });
+      duplex: "half"\n    });
     expect((await app.candidate.startSession(malformed)).status).toBe(400);
     expect((await app.candidate.startSession(oversized)).status).toBe(413);
     expect((await app.candidate.startSession(chunked)).status).toBe(413);
