@@ -273,6 +273,189 @@ begin
 end;
 $$;
 
+-- Exercise the server-only RPC boundary using the isolated service role.
+set role service_role;
+
+do $
+declare
+  user_a uuid := '10000000-0000-4000-8000-000000000001';
+  classic_question_id uuid;
+  spv_question_id uuid;
+  rpc_session_id uuid;
+  rpc_delivery_token uuid;
+  rpc_option_id uuid;
+  rpc_idempotency_key uuid := gen_random_uuid();
+  rpc_attempt_id uuid;
+  replay_attempt_id uuid;
+  rpc_report_id uuid;
+  rpc_prompt text;
+  rpc_options jsonb;
+  answer_result record;
+  replay_result record;
+  issue_result record;
+  report_result record;
+begin
+  if has_function_privilege('authenticated',
+    'public.start_candidate_practice_session(uuid,text)', 'EXECUTE') then
+    raise exception 'Browser authenticated role can execute server-only QCM RPC';
+  end if;
+
+  select id into classic_question_id
+  from public.questions where stable_key = 'TEST-CLASSIC-001';
+
+  select id into spv_question_id
+  from public.questions where stable_key = 'TEST-SPV-001';
+
+  select qo.id into rpc_option_id
+  from public.question_options qo
+  where qo.question_id = classic_question_id and qo.version = 2
+  order by qo.position limit 1;
+
+  select started.session_id into rpc_session_id
+  from public.start_candidate_practice_session(user_a, 'external-classic') started;
+
+  select * into issue_result
+  from public.issue_candidate_practice_question(user_a, rpc_session_id, classic_question_id);
+
+  rpc_delivery_token := issue_result.delivery_token;
+  rpc_prompt := issue_result.prompt;
+  rpc_options := issue_result.options;
+
+  if rpc_prompt <> 'Combien font 3 + 2 ?' then
+    raise exception 'RPC did not return the issued question prompt';
+  end if;
+  if jsonb_array_length(rpc_options) <> 4
+    or rpc_options::text like '%correct_option_id%'
+    or rpc_options::text like '%explanation%' then
+    raise exception 'RPC question projection exposed private answer data or invalid options';
+  end if;
+
+  -- Same question cannot be issued twice in one active session.
+  begin
+    perform *
+    from public.issue_candidate_practice_question(user_a, rpc_session_id, classic_question_id);
+    raise exception 'RPC unexpectedly issued the same question twice in one session';
+  exception
+    when others then
+      if sqlerrm = 'RPC unexpectedly issued the same question twice in one session' then
+        raise;
+      end if;
+  end;
+
+  -- A classic session cannot receive an SPV question.
+  begin
+    perform *
+    from public.issue_candidate_practice_question(user_a, rpc_session_id, spv_question_id);
+    raise exception 'RPC unexpectedly mixed the classic and SPV tracks';
+  exception
+    when others then
+      if sqlerrm = 'RPC unexpectedly mixed the classic and SPV tracks' then
+        raise;
+      end if;
+  end;
+
+  select * into answer_result
+  from public.submit_candidate_practice_answer(
+    user_a, rpc_session_id, rpc_delivery_token, rpc_option_id,
+    rpc_idempotency_key, null
+  );
+
+  if answer_result.is_correct is distinct from true
+    or answer_result.correct_option_id is distinct from rpc_option_id
+    or answer_result.explanation <> 'La somme vaut cinq.' then
+    raise exception 'RPC did not return the server-calculated answer correction';
+  end if;
+  rpc_attempt_id := answer_result.attempt_id;
+
+  -- A retry with the same key and payload returns the original attempt.
+  select * into replay_result
+  from public.submit_candidate_practice_answer(
+    user_a, rpc_session_id, rpc_delivery_token, rpc_option_id,
+    rpc_idempotency_key, null
+  );
+  replay_attempt_id := replay_result.attempt_id;
+
+  if replay_attempt_id <> rpc_attempt_id then
+    raise exception 'Idempotent RPC retry created a second attempt';
+  end if;
+
+  -- Reusing the key with a different payload is rejected.
+  begin
+    perform *
+    from public.submit_candidate_practice_answer(
+      user_a, rpc_session_id, rpc_delivery_token,
+      (select qo.id from public.question_options qo
+       where qo.question_id = classic_question_id and qo.version = 2
+       order by qo.position desc limit 1),
+      rpc_idempotency_key, null
+    );
+    raise exception 'RPC accepted an idempotency key with a different payload';
+  exception
+    when others then
+      if sqlerrm = 'RPC accepted an idempotency key with a different payload' then
+        raise;
+      end if;
+  end;
+
+  -- A different key cannot consume the same issuance a second time.
+  begin
+    perform *
+    from public.submit_candidate_practice_answer(
+      user_a, rpc_session_id, rpc_delivery_token, rpc_option_id,
+      gen_random_uuid(), null
+    );
+    raise exception 'RPC accepted a second answer for one issuance';
+  exception
+    when others then
+      if sqlerrm = 'RPC accepted a second answer for one issuance' then
+        raise;
+      end if;
+  end;
+
+  select * into report_result
+  from public.create_candidate_question_report(
+    user_a, rpc_session_id, rpc_delivery_token,
+    'incorrect-answer', 'Merci de vérifier cette question.', 'Une autre réponse'
+  );
+
+  rpc_report_id := report_result.report_id;
+
+  if report_result.report_status <> 'open'
+    or report_result.question_version <> 2 then
+    raise exception 'RPC did not create an open report on the exact issued version';
+  end if;
+
+  if (select prompt_snapshot from public.question_reports where id = rpc_report_id)
+    <> 'Combien font 3 + 2 ?' then
+    raise exception 'RPC report did not preserve the server-side issued prompt snapshot';
+  end if;
+
+  if not exists (
+    select 1 from public.question_report_events
+    where report_id = rpc_report_id and actor_id = user_a and event_type = 'created'
+  ) then
+    raise exception 'RPC report creation did not append an audit event';
+  end if;
+
+  -- A delivery can only receive one candidate report.
+  begin
+    perform *
+    from public.create_candidate_question_report(
+      user_a, rpc_session_id, rpc_delivery_token,
+      'other', 'Deuxième signalement', null
+    );
+    raise exception 'RPC unexpectedly accepted a duplicate report for one delivery';
+  exception
+    when others then
+      if sqlerrm = 'RPC unexpectedly accepted a duplicate report for one delivery' then
+        raise;
+      end if;
+  end;
+end;
+$;
+
+reset role;
+
 -- Exercise RLS as candidate A: only A's records must be visible.
 set role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', false);
