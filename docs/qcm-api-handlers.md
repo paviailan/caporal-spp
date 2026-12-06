@@ -102,9 +102,19 @@ Le service lit d'abord l'identifiant depuis un authenticator injecté, refuse un
 
 Les tests du service utilisent un client RPC simulé. Ils vérifient l'ordre authentification/validation/appel SQL, les listes blanches de propriétés, les filtres de sélection, la liaison d'un signalement à l'émission, l'absence de champs de correction fournis par le client et la non-divulgation des erreurs internes. Ce service n'est pas encore une route HTTP et son authenticator doit être relié à une vraie session Supabase Auth côté serveur avant toute utilisation réelle.
 
+## Service éditorial
+
+Le module `src/planning/editorial-qcm-service.ts` relie l'authentification serveur aux deux RPC de gestion des signalements :
+- passage d'un signalement ouvert en revue ;
+- résolution sans changement, rejet, doublon, correction versionnée ou suspension.
+
+Le payload de correction est validé avant l'appel SQL : quatre options distinctes, UUID valides, une réponse correcte parmi les options, difficulté et durée bornées, au moins une source documentée, dates réelles et URL HTTPS lorsqu'elle est fournie. Les champs supplémentaires sont refusés. Les autorisations finales restent vérifiées en base à partir de `user_roles` : un éditeur ne peut pas suspendre une question ; seul un administrateur le peut. Les erreurs de permission, d'état obsolète et les erreurs internes sont converties en réponses 403, 409 ou 500 sans exposer les détails SQL.
+
+Le service est testé avec un client RPC simulé ; il ne remplace ni les contrôles SQL ni une authentification Supabase Auth réelle.
+
 ## Ce qui reste à faire avant un vrai lancement
 
-1. Relier le service applicatif à un authenticator Supabase Auth côté serveur et aux routes Next.js, avec limites de payload et limitation de débit.
+1. Relier les services candidat et éditorial à un authenticator Supabase Auth côté serveur et aux routes Next.js, avec limites de payload et limitation de débit.
 2. Finaliser les tests HTTP et les tests PostgreSQL de concurrence/idempotence.
 3. Vérifier les bundles client, HTML initial et réponses réseau pour toute fuite de réponse correcte ou d'explication avant correction.
 4. Connecter l'interface QCM candidate et la file de signalements admin.
