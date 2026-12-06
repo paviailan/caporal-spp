@@ -1,6 +1,7 @@
 -- Minimal Supabase Auth compatibility layer for isolated PostgreSQL CI tests.
 create role anon nologin;
 create role authenticated nologin;
+create role service_role nologin bypassrls;
 
 create schema auth;
 create table auth.users (
@@ -17,4 +18,4 @@ $$;
 
 grant usage on schema auth to authenticated;
 grant execute on function auth.uid() to authenticated;
-grant usage on schema public to authenticated;
+grant usage on schema public to authenticated, service_role;
