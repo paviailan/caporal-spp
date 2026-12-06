@@ -134,6 +134,23 @@ begin
     raise exception 'Database did not calculate correctness from the answer key';
   end if;
 
+  if (select answered_at < timestamptz '2020-01-01 00:00:00+00'
+      from public.practice_attempts where id = attempt_id) then
+    raise exception 'Database accepted a forged historical answer timestamp';
+  end if;
+
+  begin
+    update public.question_versions
+    set prompt = 'Tentative de réécriture historique'
+    where question_id = qid and version = 1;
+    raise exception 'An immutable question version was unexpectedly modified';
+  exception
+    when others then
+      if sqlerrm = 'An immutable question version was unexpectedly modified' then
+        raise;
+      end if;
+  end;
+
   -- The same issuance cannot be consumed twice, even with a new idempotency key.
   begin
     insert into public.practice_attempts(
