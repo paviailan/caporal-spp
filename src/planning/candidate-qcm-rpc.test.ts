@@ -188,12 +188,31 @@ describe("server-side Supabase QCM RPC adapter", () => {
     });
   });
 
-  it("does not call SQL when correction payload and decision disagree", async () => {
+  it("does not call SQL when a correction omits its corrected version", async () => {
     const db = fakeClient([]);
     await expect(resolveCandidateQuestionReportRpc(db.client, candidateId, reportId, {
-      decision: "suspended", adminComment: "Suspension"
-    })).resolves.toBeDefined();
-    expect(db.calls[0].args.p_corrected_version).toBeNull();
+      decision: "corrected", adminComment: "Correction validée."
+    })).rejects.toThrow("A corrected question version is required");
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it("does not call SQL when a non-correction includes a corrected version", async () => {
+    const db = fakeClient([]);
+    const correctedVersion = {
+      version: 2, prompt: "Énoncé", explanation: "Explication",
+      difficulty: 1 as const, estimatedSeconds: 30,
+      correctOptionId: optionIds[0],
+      options: optionIds.map((id, index) => ({ id, text: `Option ${index + 1}` })),
+      sources: [{
+        id: "source-1", type: "original-content" as const,
+        title: "Source", issuer: "Équipe", reference: "TEST",
+        verifiedAt: "2026-12-06"
+      }]
+    };
+    await expect(resolveCandidateQuestionReportRpc(db.client, candidateId, reportId, {
+      decision: "suspended", adminComment: "Suspension", correctedVersion
+    })).rejects.toThrow("A corrected version is only allowed for a correction");
+    expect(db.calls).toHaveLength(0);
   });
 
   it("surfaces SQL failures without converting them into success", async () => {
