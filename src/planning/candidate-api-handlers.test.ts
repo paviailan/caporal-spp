@@ -214,6 +214,27 @@ describe("authenticated candidate API handlers", () => {
     expect(db.getPreparations()[0].track).toBe("external-classic");
   });
 
+  it("maps cross-field preparation validation to a client error without mutation", async () => {
+    const db = fixture();
+    await handleEnsureCandidateProfile({ body: { displayName: "Alex" } }, db.dependencies);
+    await handleStartCandidatePreparation({ body: preparationBody() }, db.dependencies);
+    const response = await handleUpdateCandidatePreparation({
+      preparationId: "prep-generated-1",
+      body: { expectedVersion: 1, patch: { weeklyTargetMinutes: 150 } }
+    }, db.dependencies);
+    expect(response.status).toBe(400);
+    expect(db.getPreparations()[0]).toMatchObject({ weeklyTargetMinutes: 90, version: 1 });
+  });
+
+  it("maps a missing prerequisite profile to a state conflict", async () => {
+    const db = fixture();
+    const response = await handleStartCandidatePreparation({
+      body: preparationBody()
+    }, db.dependencies);
+    expect(response.status).toBe(409);
+    expect(db.getPreparations()).toHaveLength(0);
+  });
+
   it("returns only the authenticated candidate workspace and bounds query options", async () => {
     const db = fixture();
     await handleEnsureCandidateProfile({ body: { displayName: "Alex" } }, db.dependencies);
