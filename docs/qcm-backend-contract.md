@@ -1,7 +1,7 @@
 # Contrat backend — parcours QCM candidat et signalements
 
 Version : 0.1  
-Statut : spécification technique, non connectée à une base de données.
+Statut : contrats métier et validateurs de requêtes candidats testés ; non connectés à des routes HTTP ni à une base distante.
 
 Ce document prépare la future persistance du parcours QCM. Il ne crée ni projet Supabase, ni table distante, ni secret. Les noms de tables et routes ci-dessous sont des contrats proposés à valider avant migration.
 
@@ -199,7 +199,7 @@ Principes complémentaires :
 
 1. Valider le schéma et les rôles avec les besoins produit.
 2. Écrire les migrations SQL et les tests PostgreSQL/RLS, sans les déployer.
-3. Implémenter les services serveur et leurs schémas de validation.
+3. Implémenter les services serveur et leurs schémas de validation. Les validateurs stricts du profil et des préparations candidat sont désormais présents dans `candidate-api-contract.ts`.
 4. Implémenter les routes de diffusion, réponse et signalement.
 5. Brancher l'interface candidat sur ces routes.
 6. Brancher la file de signalements et les actions éditoriales admin.
@@ -214,4 +214,4 @@ Principes complémentaires :
 - La CI complète n°213 a réussi sur le commit incluant le service éditorial transactionnel : audit dépendances (0 vulnérabilité), TypeScript, 262 tests unitaires sur 23 fichiers, build de production et job PostgreSQL avec les 12 migrations et les tests RLS renforcés.
 - Aucun projet Supabase distant n'a été créé ou modifié.
 
-**Non implémenté à ce stade :** adaptateur de persistance applicatif, routes HTTP, authentification Supabase Auth, contrôle des rôles côté serveur connecté, transactions via API, interface QCM connectée et tests E2E. Une politique TypeScript d'autorisation éditoriale et un service transactionnel de traitement des signalements sont présents et testés : l'identité authentifiée détermine les rôles chargés côté serveur, les décisions sont limitées selon la matrice, les mises à jour sont conditionnelles et les événements sont journalisés. Ils restent des contrats métier : aucun dépôt PostgreSQL réel ni route HTTP n'est connecté. Les migrations sont un socle validé sur PostgreSQL jetable, pas encore un backend utilisable. Les tests de concurrence simultanée et les tests de tous les rôles restent à compléter.
+**Non implémenté à ce stade :** adaptateur de persistance applicatif, routes HTTP, authentification Supabase Auth, contrôle des rôles côté serveur connecté, transactions via API, interface QCM connectée et tests E2E. Les contrats de requêtes candidat rejettent les champs inconnus et les champs réservés au serveur ; ils restent des validateurs purs, non encore branchés sur une frontière HTTP. Une politique TypeScript d'autorisation éditoriale et un service transactionnel de traitement des signalements sont présents et testés : l'identité authentifiée détermine les rôles chargés côté serveur, les décisions sont limitées selon la matrice, les mises à jour sont conditionnelles et les événements sont journalisés. Ils restent des contrats métier : aucun dépôt PostgreSQL réel ni route HTTP n'est connecté. Les migrations sont un socle validé sur PostgreSQL jetable, pas encore un backend utilisable. Les tests de concurrence simultanée et les tests de tous les rôles restent à compléter.
