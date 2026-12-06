@@ -44,7 +44,10 @@ function mapFailure(error: unknown): CandidateApiResponse {
     return errorResponse(400, "invalid_request", error.message);
   }
   if (error instanceof Error) {
-    if (/Stale .*version|version conflict|status conflict|already has an active preparation|Unique active preparation constraint|Archived preparations cannot be reactivated/i.test(error.message)) {
+    if (/Weekly target must be between|Target exam date must be after|Weekly availability must have/i.test(error.message)) {
+      return errorResponse(400, "invalid_request", "Les paramètres de préparation sont incohérents.");
+    }
+    if (/Stale .*version|version conflict|status conflict|already has an active preparation|Unique active preparation constraint|Archived preparations cannot be reactivated|update timestamp cannot move backwards|Candidate profile is required before starting/i.test(error.message)) {
       return errorResponse(409, "conflict", "La préparation a changé ou cette opération n'est plus possible. Rechargez les données puis réessayez.");
     }
     if (/not found|does not belong|does not match the authenticated user/i.test(error.message)) {
