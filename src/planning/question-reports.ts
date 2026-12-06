@@ -140,16 +140,29 @@ export function submitQuestionReport(
     description: string;
     suggestedAnswer?: string;
     submittedAt: string;
+    /** Server-stored version from the issuance record; never accepted from a browser payload. */
+    issuedVersion?: number;
   }
 ): QuestionReport {
   assertBankQuestionValid(question, catalog);
-  if (question.status !== "published") throw new Error("Only a published question can be reported from candidate practice");
-  const version = question.versions.find((item) => item.version === question.currentVersion);
+  if (input.issuedVersion === undefined && question.status !== "published") {
+    throw new Error("Only a published question can be reported from candidate practice");
+  }
+  if (input.issuedVersion !== undefined
+    && !["published", "update-needed", "suspended"].includes(question.status)) {
+    throw new Error("The issued question is no longer eligible for candidate reporting");
+  }
+  if (input.issuedVersion !== undefined
+    && (!Number.isInteger(input.issuedVersion) || input.issuedVersion < 1)) {
+    throw new Error("Issued question version must be a positive integer");
+  }
+  const versionNumber = input.issuedVersion ?? question.currentVersion;
+  const version = question.versions.find((item) => item.version === versionNumber);
   if (!version) throw new Error("Current question version is missing");
   const report: QuestionReport = {
     id: input.id,
     questionId: question.id,
-    questionVersion: question.currentVersion,
+    questionVersion: version.version,
     questionPromptSnapshot: version.prompt,
     reporterId: input.reporterId,
     category: input.category,
