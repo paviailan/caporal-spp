@@ -64,6 +64,7 @@ export interface CandidateQcmTransaction {
     startedAt: string;
   }): Promise<CandidatePracticeSession>;
   getPracticeSession(sessionId: string, candidateId: string, lockForUpdate: boolean): Promise<CandidatePracticeSession | null>;
+  /** Select only a published question on this track, excluding already issued questions as required by the anti-repeat policy. */
   selectNextPublishedQuestion(session: CandidatePracticeSession): Promise<BankQuestion | null>;
   insertIssuedQuestion(input: {
     question: BankQuestion;
@@ -126,7 +127,7 @@ function mapFailure(error: unknown): CandidateQcmApiResponse {
     if (/Selected option does not belong|A selected answer option is required|Unsupported learning error category|An error category can only be attached/i.test(error.message)) {
       return errorResponse(400, "invalid_answer", "La réponse ou la catégorie d'erreur est invalide.");
     }
-    if (/already been consumed|not active|suspended or archived|does not match|no longer available|already has a report/i.test(error.message)) {
+    if (/already been consumed|not active|suspended or archived|does not match|no longer available|already has a report|unique constraint/i.test(error.message)) {
       return errorResponse(409, "conflict", "Cette question ou cette session ne permet plus cette opération.");
     }
   }
@@ -240,7 +241,10 @@ export function handleSubmitPracticeAnswer(
       assertActiveSession(session);
       const stored = await transaction.getIssuedQuestion(body.deliveryId, sessionId, candidateId, true);
       if (!stored) throw new QcmApiNotFoundError("La question délivrée est introuvable pour cette session.");
-      if (stored.consumedAt) throw new QcmApiConflictError("Cette question a déjà reçu une réponse.");
+      const existingDeliveryAnswer = await transaction.findPracticeAnswerByDelivery(body.deliveryId);
+      if (stored.consumedAt || existingDeliveryAnswer) {
+        throw new QcmApiConflictError("Cette question a déjà reçu une réponse.");
+      }
 
       const result = gradeIssuedCandidateAnswer(stored.question, stored.issuance, {
         selectedOptionId: body.selectedOptionId,
