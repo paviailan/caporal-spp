@@ -10,6 +10,10 @@ export class CandidateApiValidationError extends Error {
   }
 }
 
+export interface EnsureCandidateProfileBody {
+  displayName: string;
+}
+
 export interface RenameCandidateProfileBody {
   displayName: string;
   expectedVersion: number;
@@ -94,6 +98,12 @@ function parseAvailability(value: unknown): WeeklyAvailability[] {
     return { weekday, minutes: slot.minutes as number };
   });
   return slots.sort((a, b) => a.weekday - b.weekday);
+}
+
+export function parseEnsureCandidateProfileBody(value: unknown): EnsureCandidateProfileBody {
+  const body = asObject(value, "body");
+  exactKeys(body, ["displayName"], "body");
+  return { displayName: requiredString(body.displayName, "displayName", 80) };
 }
 
 export function parseRenameCandidateProfileBody(value: unknown): RenameCandidateProfileBody {
