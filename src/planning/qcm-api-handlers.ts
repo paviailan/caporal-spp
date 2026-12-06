@@ -199,6 +199,7 @@ export function handleStartPracticeSession(
     if (session.candidateId !== candidateId || session.track !== body.track || session.status !== "active") {
       throw new Error("Practice session repository returned an invalid new session");
     }
+    parsePracticeSessionId(session.id);
     return {
       status: 201,
       data: { id: session.id, track: session.track, status: session.status, startedAt: session.startedAt }
@@ -265,6 +266,11 @@ export function handleSubmitPracticeAnswer(
       assertActiveSession(session);
       const stored = await transaction.getIssuedQuestion(body.deliveryId, sessionId, candidateId, true);
       if (!stored) throw new QcmApiNotFoundError("La question délivrée est introuvable pour cette session.");
+      if (stored.deliveryId !== body.deliveryId || stored.issuance.sessionId !== session.id
+        || stored.issuance.questionId !== stored.question.id
+        || stored.issuance.chapterId !== stored.question.chapterId) {
+        throw new Error("Issued question repository returned a mismatched delivery or session");
+      }
       if (stored.question.track !== session.track || stored.issuance.track !== session.track) {
         throw new Error("Issued question does not match the candidate session track");
       }
