@@ -1,6 +1,6 @@
 # Handlers applicatifs QCM — candidat
 
-Statut : couche applicative TypeScript testée avec dépôts en mémoire ; aucune route Next.js ni persistance PostgreSQL réelle n'est connectée.
+Statut : handlers TypeScript testés avec dépôts en mémoire et RPC SQL serveur exécutées sur PostgreSQL 16 jetable ; aucune route Next.js, authentification Supabase Auth ni adaptateur de persistance applicatif n'est connecté.
 
 ## Fonctions livrées
 
@@ -50,9 +50,21 @@ La CI n°277 est entièrement verte : TypeScript, 329 tests unitaires sur 27 fic
 
 Ces tests avec dépôts en mémoire ne prouvent pas encore le comportement sous concurrence PostgreSQL. Les tests SQL doivent couvrir deux soumissions concurrentes, la même clé d'idempotence, deux clés pour une émission, la consommation atomique et le signalement concurrent.
 
+## RPC PostgreSQL serveur disponibles
+
+La migration `202612060013_candidate_qcm_rpc.sql` ajoute quatre fonctions transactionnelles :
+- `start_candidate_practice_session` ;
+- `issue_candidate_practice_question` ;
+- `submit_candidate_practice_answer` ;
+- `create_candidate_question_report`.
+
+Elles sont `SECURITY DEFINER`, utilisent un `search_path` vide et leur exécution est révoquée à `PUBLIC`, `anon` et `authenticated`. Seul `service_role` peut les appeler. Le serveur doit donc vérifier la session Supabase Auth avant d'utiliser cette clé privilégiée. Les tests PostgreSQL confirment l'absence de fuite de la réponse à l'émission, le calcul côté base, l'idempotence, l'usage unique, la séparation des parcours, le snapshot de signalement et l'audit.
+
+La CI n°301 est entièrement verte : TypeScript, 329 tests unitaires sur 27 fichiers, audit des dépendances (0 vulnérabilité), build de production, 13 migrations PostgreSQL et tests SQL/RLS/RPC sur base jetable. [Détails de la CI](https://github.com/paviailan/caporal-spp/actions/runs/47635557098).
+
 ## Ce qui reste à faire avant un vrai lancement
 
-1. Implémenter l'adaptateur PostgreSQL pour `CandidateQcmRepository`, en s'appuyant sur les 12 migrations SQL existantes et en traduisant les identifiants opaques vers les clés internes.
+1. Implémenter l'adaptateur PostgreSQL pour `CandidateQcmRepository`, en s'appuyant sur les 13 migrations SQL et les RPC disponibles, et en traduisant les identifiants opaques vers les clés internes.
 2. Connecter un authenticator Supabase Auth côté serveur, uniquement dans un projet Caporal SPP dédié.
 3. Créer les routes Next.js avec limites de taille des payloads, limitation de débit et journalisation minimisée.
 4. Écrire des tests d'intégration PostgreSQL de concurrence/idempotence et des tests HTTP.
