@@ -62,11 +62,11 @@ Les migrations `202612060013_candidate_qcm_rpc.sql` et `202612060014_editorial_r
 
 Elles sont `SECURITY DEFINER`, utilisent un `search_path` vide et leur exécution est révoquée à `PUBLIC`, `anon` et `authenticated`. Seul `service_role` peut les appeler. Le serveur doit donc vérifier la session Supabase Auth avant d'utiliser cette clé privilégiée. Les RPC éditoriales rechargent les rôles dans `user_roles` : un éditeur peut examiner et corriger en créant une nouvelle version, mais seul un administrateur peut suspendre une question. Les tests PostgreSQL confirment l'absence de fuite de la réponse à l'émission, le calcul côté base, l'idempotence, l'usage unique, la séparation des parcours, le snapshot de signalement, la correction versionnée, le refus de suspension par un éditeur et l'autorisation de suspension par un administrateur.
 
-La CI n°317 est entièrement verte : TypeScript, 329 tests unitaires sur 27 fichiers, audit des dépendances (0 vulnérabilité), build de production, 14 migrations PostgreSQL et tests SQL/RLS/RPC sur base jetable. [Détails de la CI](https://github.com/paviailan/caporal-spp/actions/runs/47635557098).
+La CI n°317 est entièrement verte : TypeScript, 329 tests unitaires sur 27 fichiers, audit des dépendances (0 vulnérabilité), build de production, 14 migrations PostgreSQL et tests SQL/RLS/RPC sur base jetable. [Détails de la CI](https://github.com/paviailan/caporal-spp/actions/runs/47635927815).
 
 ## Ce qui reste à faire avant un vrai lancement
 
-1. Implémenter l'adaptateur PostgreSQL pour `CandidateQcmRepository`, en s'appuyant sur les 13 migrations SQL et les RPC disponibles, et en traduisant les identifiants opaques vers les clés internes.
+1. Implémenter l'adaptateur PostgreSQL pour `CandidateQcmRepository`, en s'appuyant sur les 14 migrations SQL et les RPC disponibles, et en traduisant les identifiants opaques vers les clés internes.
 2. Connecter un authenticator Supabase Auth côté serveur, uniquement dans un projet Caporal SPP dédié.
 3. Créer les routes Next.js avec limites de taille des payloads, limitation de débit et journalisation minimisée.
 4. Écrire des tests d'intégration PostgreSQL de concurrence/idempotence et des tests HTTP.
