@@ -1,7 +1,7 @@
 # Contrat backend — parcours QCM candidat et signalements
 
 Version : 0.1  
-Statut : contrats métier et validateurs de requêtes candidats testés ; non connectés à des routes HTTP ni à une base distante.
+Statut : contrats métier, validateurs et handlers applicatifs QCM/candidat testés avec dépôts en mémoire ; aucune route Next.js ni persistance PostgreSQL réelle n'est connectée.
 
 Ce document prépare la future persistance du parcours QCM. Il ne crée ni projet Supabase, ni table distante, ni secret. Les noms de tables et routes ci-dessous sont des contrats proposés à valider avant migration.
 
@@ -57,6 +57,8 @@ Les clés primaires techniques peuvent être des UUID. Les identifiants métier 
 - `question_report_events` ou un journal d'audit équivalent conserve chaque transition et son auteur.
 
 ## 3. Contrat des routes serveur
+
+Les opérations candidat QCM sont maintenant orchestrées par `src/planning/qcm-api-handlers.ts` : création de session, délivrance d'une question, soumission d'une réponse et signalement. Les validateurs stricts sont dans `qcm-api-contract.ts`. Les détails de l'interface dépôt et des garanties transactionnelles attendues sont décrits dans `docs/qcm-api-handlers.md`. Les routes HTTP et l'adaptateur PostgreSQL restent à réaliser.
 
 Toutes les routes exigent une session Supabase Auth valide. Les identifiants utilisateur et rôles sont dérivés de cette session et des tables d'autorisation, jamais du corps de requête.
 
@@ -208,10 +210,11 @@ Principes complémentaires :
 
 **État actuel au 6 décembre 2026 :**
 - Les fonctions métier TypeScript de diffusion/correction et de signalement sont présentes et couvertes par des tests unitaires.
+- Les handlers QCM candidat sont présents : session, émission sans fuite de réponse, correction serveur sur version émise, clé d'idempotence, consommation unique et signalement basé sur l'émission.
 - Un premier schéma PostgreSQL QCM est désormais présent dans `supabase/migrations/` (12 migrations).
 - Les douze migrations ont été appliquées avec succès sur PostgreSQL 16 jetable dans GitHub Actions.
 - Le test de fumée SQL a réussi : séparation classique/SPV, validation experte SPV, publication, versionnage, retrait automatique à la création d'une nouvelle version, correction calculée par la base, horodatage serveur, émission à usage unique, instantané du signalement, isolation RLS entre deux candidats et refus d'accès candidat aux tables éditoriales/privées.
 - La CI complète n°242 a réussi sur le commit incluant les handlers applicatifs candidat : audit dépendances (0 vulnérabilité), TypeScript, 300 tests unitaires sur 25 fichiers, build de production et job PostgreSQL avec les 12 migrations et les tests RLS renforcés.
 - Aucun projet Supabase distant n'a été créé ou modifié.
 
-**Non implémenté à ce stade :** adaptateur de persistance applicatif, routes HTTP, authentification Supabase Auth, contrôle des rôles côté serveur connecté, transactions via API, interface QCM connectée et tests E2E. Les contrats de requêtes candidat rejettent les champs inconnus et les champs réservés au serveur ; les validateurs sont couverts par des tests de payloads malformés, de parcours, de dates, de disponibilités, de versions et de champs interdits. Les handlers applicatifs candidat authentifient avant validation, injectent les IDs/horodatages côté serveur, appellent les services métier et renvoient des erreurs HTTP structurées sans détails internes. Ils restent des fonctions indépendantes de Next.js, avec authenticator et dépôts injectés, sans adaptateur Auth ni persistance PostgreSQL réelle. Une politique TypeScript d'autorisation éditoriale et un service transactionnel de traitement des signalements sont présents et testés : l'identité authentifiée détermine les rôles chargés côté serveur, les décisions sont limitées selon la matrice, les mises à jour sont conditionnelles et les événements sont journalisés. Ils restent des contrats métier : aucun dépôt PostgreSQL réel ni route HTTP n'est connecté. Les migrations sont un socle validé sur PostgreSQL jetable, pas encore un backend utilisable. Les tests de concurrence simultanée et les tests de tous les rôles restent à compléter.
+**Non implémenté à ce stade :** adaptateur de persistance applicatif pour les handlers QCM/candidat, routes Next.js, authentification Supabase Auth connectée, transactions PostgreSQL via API, interface QCM connectée et tests E2E. Les handlers utilisent un authenticator et des dépôts injectés testés en mémoire ; ils ne sont pas une API déployable. Les contrats de requêtes candidat rejettent les champs inconnus et les champs réservés au serveur ; les validateurs sont couverts par des tests de payloads malformés, de parcours, de dates, de disponibilités, de versions et de champs interdits. Les handlers applicatifs candidat authentifient avant validation, injectent les IDs/horodatages côté serveur, appellent les services métier et renvoient des erreurs HTTP structurées sans détails internes. Ils restent des fonctions indépendantes de Next.js, avec authenticator et dépôts injectés, sans adaptateur Auth ni persistance PostgreSQL réelle. Une politique TypeScript d'autorisation éditoriale et un service transactionnel de traitement des signalements sont présents et testés : l'identité authentifiée détermine les rôles chargés côté serveur, les décisions sont limitées selon la matrice, les mises à jour sont conditionnelles et les événements sont journalisés. Ils restent des contrats métier : aucun dépôt PostgreSQL réel ni route HTTP n'est connecté. Les migrations sont un socle validé sur PostgreSQL jetable, pas encore un backend utilisable. Les tests de concurrence simultanée et les tests de tous les rôles restent à compléter.
