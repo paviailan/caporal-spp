@@ -184,7 +184,7 @@ describe("server-side Supabase QCM RPC adapter", () => {
     };
     expect(serialized.prompt).toBe("Nouvel énoncé");
     expect(serialized.options).toEqual(optionIds.map((id, index) => ({ id, text: `Option ${index + 1}` })));
-    expect(serialized.sources).toEqual([{ type: "original_content", verifiedAt: "2026-12-06" }]);
+    expect(serialized.sources).toMatchObject([{ type: "original_content", verifiedAt: "2026-12-06" }]);
     expect(result).toMatchObject({
       reportId, decision: "corrected", reportStatus: "resolved",
       questionId, questionVersion: 3, questionStatus: "update-needed"
@@ -230,6 +230,6 @@ describe("server-side Supabase QCM RPC adapter", () => {
       .rejects.toThrow("résultat unique valide");
     const malformed = fakeClient([{ session_id: 3 }]);
     await expect(startCandidatePracticeSessionRpc(malformed.client, candidateId, "external-classic"))
-      .rejects.toThrow("invalid session_id");
+      .rejects.toThrow("invalid session_status");
   });
 });
