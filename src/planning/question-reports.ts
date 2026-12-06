@@ -42,7 +42,7 @@ export interface QuestionReport {
 
 export interface QuestionReportActor {
   userId: string;
-  role: "candidate" | "admin";
+  role: "candidate" | "editor" | "expert_validator" | "admin";
 }
 
 export interface ResolveQuestionReportInput {
@@ -71,10 +71,20 @@ function assertDate(value: string, field: string): void {
   }
 }
 
-function requireAdmin(actor: QuestionReportActor): void {
-  if (!actor || actor.role !== "admin" || typeof actor.userId !== "string" || !actor.userId.trim()) {
-    throw new Error("Only an authenticated administrator may review or resolve a question report");
+function requireEditorialReviewer(actor: QuestionReportActor): void {
+  if (!actor || !["editor", "admin"].includes(actor.role)
+    || typeof actor.userId !== "string" || !actor.userId.trim()) {
+    throw new Error("Only an authorized editor or administrator may review a question report");
   }
+}
+
+function requireResolutionPermission(actor: QuestionReportActor, decision: QuestionReportDecision): void {
+  if (!actor || typeof actor.userId !== "string" || !actor.userId.trim()) {
+    throw new Error("An authenticated editorial actor is required");
+  }
+  if (actor.role === "admin") return;
+  if (actor.role === "editor" && decision !== "suspended") return;
+  throw new Error("Only an administrator may suspend a question; other resolutions require an authorized editor");
 }
 
 function cloneReport(report: QuestionReport): QuestionReport {
@@ -152,20 +162,20 @@ export function submitQuestionReport(
   return cloneReport(report);
 }
 
-/** Administrator-only queue action. Candidate submissions cannot set this status. */
+/** Editorial queue action. Candidate submissions cannot set this status. */
 export function markQuestionReportInReview(
   report: QuestionReport,
   actor: QuestionReportActor
 ): QuestionReport {
-  requireAdmin(actor);
+  requireEditorialReviewer(actor);
   assertQuestionReportValid(report);
   if (report.status !== "open") throw new Error("Only an open report can be moved into review");
   return { ...cloneReport(report), status: "in-review" };
 }
 
 /**
- * Administrator-only resolution. A correction creates a new version and moves
- * the question to update-needed until fresh editorial reviews approve it.
+ * Editorial resolution. Editors may resolve reports and correct questions;
+ * suspension remains administrator-only. A correction creates a new version.
  */
 export function resolveQuestionReport(
   report: QuestionReport,
@@ -174,7 +184,7 @@ export function resolveQuestionReport(
   actor: QuestionReportActor,
   input: ResolveQuestionReportInput
 ): { report: QuestionReport; question: BankQuestion } {
-  requireAdmin(actor);
+  requireResolutionPermission(actor, input.decision);
   assertQuestionReportValid(report);
   assertBankQuestionValid(question, catalog);
   if (report.status !== "open" && report.status !== "in-review") {
