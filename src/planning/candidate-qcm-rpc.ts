@@ -1,5 +1,5 @@
 import type { ExamTrack } from "./types";
-import type { QuestionVersion, QuestionSourceType, QuestionEditorialStatus } from "./question-bank";
+import type { QuestionVersion, QuestionEditorialStatus } from "./question-bank";
 import type { LearningErrorCategory } from "./assessment";
 import type { QuestionReportCategory, QuestionReportDecision } from "./question-reports";
 
