@@ -241,6 +241,9 @@ export function handleSubmitPracticeAnswer(
       assertActiveSession(session);
       const stored = await transaction.getIssuedQuestion(body.deliveryId, sessionId, candidateId, true);
       if (!stored) throw new QcmApiNotFoundError("La question délivrée est introuvable pour cette session.");
+      if (stored.question.track !== session.track || stored.issuance.track !== session.track) {
+        throw new Error("Issued question does not match the candidate session track");
+      }
       const existingDeliveryAnswer = await transaction.findPracticeAnswerByDelivery(body.deliveryId);
       if (stored.consumedAt || existingDeliveryAnswer) {
         throw new QcmApiConflictError("Cette question a déjà reçu une réponse.");
@@ -280,6 +283,11 @@ export function handleSubmitQuestionReport(
       if (!session) throw new QcmApiNotFoundError("La session d'entraînement est introuvable.");
       const stored = await transaction.getIssuedQuestion(deliveryId, sessionId, candidateId, true);
       if (!stored) throw new QcmApiNotFoundError("La question délivrée est introuvable pour cette session.");
+      if (stored.question.track !== session.track || stored.issuance.track !== session.track
+        || stored.issuance.questionId !== stored.question.id
+        || stored.issuance.sessionId !== session.id) {
+        throw new Error("Issued question does not match the candidate session");
+      }
       const report = submitQuestionReport(
         stored.question,
         getTrackPedagogicalCatalog(stored.question.track),
@@ -289,7 +297,8 @@ export function handleSubmitQuestionReport(
           category: body.category,
           description: body.description,
           ...(body.suggestedAnswer === undefined ? {} : { suggestedAnswer: body.suggestedAnswer }),
-          submittedAt: submittedAt.slice(0, 10)
+          submittedAt: submittedAt.slice(0, 10),
+          issuedVersion: stored.issuance.questionVersion
         }
       );
       const saved = await transaction.insertQuestionReport({ deliveryId, reporterId: candidateId, report });
