@@ -13,7 +13,7 @@ const created = { status: 201 as const, body: { data: { id: "session" } } };
 function request(path: string, method = "POST", body?: unknown, headers: Record<string, string> = {}) {
   return new Request(`https://example.test${path}`, {
     method,
-    headers: body === undefined ? headers : { "content-type": "application/json", ...headers },
+    headers: { origin: "https://example.test", ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers },
     ...(body === undefined ? {} : { body: JSON.stringify(body) })
   });
 }
@@ -34,8 +34,8 @@ function setup() {
   const rateLimiter: QcmHttpRateLimiter = { check };
   return {
     calls, check,
-    candidate: createCandidateQcmHttpHandlers(candidate, { rateLimiter }),
-    editorial: createEditorialQcmHttpHandlers(editorial, { rateLimiter })
+    candidate: createCandidateQcmHttpHandlers(candidate, { rateLimiter, allowedOrigins: ["https://example.test"] }),
+    editorial: createEditorialQcmHttpHandlers(editorial, { rateLimiter, allowedOrigins: ["https://example.test"] })
   };
 }
 
@@ -71,11 +71,11 @@ describe("QCM HTTP transport", () => {
   it("rejects malformed JSON and oversized bodies, including chunked bodies", async () => {
     const app = setup();
     const malformed = new Request("https://example.test/api/qcm/sessions", {
-      method: "POST", headers: { "content-type": "application/json" }, body: "{"
+      method: "POST", headers: { "content-type": "application/json", origin: "https://example.test" }, body: "{"
     });
     const oversized = request("/api/qcm/sessions", "POST", { payload: "x".repeat(17_000) });
     const chunked = new Request("https://example.test/api/qcm/sessions", {
-      method: "POST", headers: { "content-type": "application/json" },
+      method: "POST", headers: { "content-type": "application/json", origin: "https://example.test" },
       body: new ReadableStream({
         start(controller) {
           controller.enqueue(new TextEncoder().encode('{"large":"'));
@@ -92,25 +92,59 @@ describe("QCM HTTP transport", () => {
     expect(app.calls).toHaveLength(0);
   });
 
-  it("validates next-question query parameters and rejects duplicates", async () => {
+  it("issues the next question only through POST with a strict JSON selection body", async () => {
     const app = setup();
     const good = await app.candidate.nextQuestion(request(
-      "/api/qcm/questions/next?sessionId=s-1&domainId=INC&difficulty=2", "GET"
-    ));
-    const duplicate = await app.candidate.nextQuestion(request(
-      "/api/qcm/questions/next?sessionId=s-1&difficulty=2&difficulty=3", "GET"
+      "/api/qcm/questions/next", "POST", {
+        sessionId: "s-1", filters: { domainId: "INC", difficulty: 2 }
+      }
     ));
     const unknown = await app.candidate.nextQuestion(request(
-      "/api/qcm/questions/next?sessionId=s-1&answerKey=true", "GET"
+      "/api/qcm/questions/next", "POST", { sessionId: "s-1", answerKey: true }
+    ));
+    const invalidFilter = await app.candidate.nextQuestion(request(
+      "/api/qcm/questions/next", "POST", { sessionId: "s-1", filters: { correctOptionId: "secret" } }
+    ));
+    const get = await app.candidate.nextQuestion(request(
+      "/api/qcm/questions/next?sessionId=s-1", "GET"
     ));
     expect(good.status).toBe(200);
     expect(app.calls[0]).toEqual({
       method: "nextQuestion",
       input: { sessionId: "s-1", filters: { domainId: "INC", difficulty: 2 } }
     });
-    expect(duplicate.status).toBe(400);
     expect(unknown.status).toBe(400);
+    expect(invalidFilter.status).toBe(400);
+    expect(get.status).toBe(405);
+    expect(get.headers.get("allow")).toBe("POST");
     expect(app.calls).toHaveLength(1);
+  });
+
+  it("blocks missing, untrusted and cross-site origins before rate limiting", async () => {
+    const app = setup();
+    const missing = new Request("https://example.test/api/qcm/sessions", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ track: "external-classic" })
+    });
+    const untrusted = request("/api/qcm/sessions", "POST", { track: "external-classic" }, { origin: "https://attacker.example" });
+    const crossSite = request("/api/qcm/sessions", "POST", { track: "external-classic" }, { "sec-fetch-site": "cross-site" });
+    expect((await app.candidate.startSession(missing)).status).toBe(403);
+    expect((await app.candidate.startSession(untrusted)).status).toBe(403);
+    expect((await app.candidate.startSession(crossSite)).status).toBe(403);
+    expect(app.check).not.toHaveBeenCalled();
+    expect(app.calls).toHaveLength(0);
+  });
+
+  it("rejects unsafe or non-canonical configured origins at initialization", () => {
+    const service: CandidateQcmHttpService = {
+      async startSession() { return created; },
+      async nextQuestion() { return ok; },
+      async submitAnswer() { return ok; },
+      async submitReport() { return created; }
+    };
+    const rateLimiter: QcmHttpRateLimiter = { check: async () => ({ allowed: true }) };
+    expect(() => createCandidateQcmHttpHandlers(service, { rateLimiter, allowedOrigins: ["*"] })).toThrow();
+    expect(() => createCandidateQcmHttpHandlers(service, { rateLimiter, allowedOrigins: ["http://example.test"] })).toThrow();
+    expect(() => createCandidateQcmHttpHandlers(service, { rateLimiter, allowedOrigins: [] })).toThrow();
   });
 
   it("passes route identifiers separately from candidate-controlled JSON", async () => {
@@ -170,7 +204,7 @@ describe("QCM HTTP transport", () => {
       async submitAnswer() { throw new Error("private stack"); },
       async submitReport() { throw new Error("private stack"); }
     };
-    const handler = createCandidateQcmHttpHandlers(broken, { rateLimiter: { check: async () => ({ allowed: true }) } });
+    const handler = createCandidateQcmHttpHandlers(broken, { rateLimiter: { check: async () => ({ allowed: true }) }, allowedOrigins: ["https://example.test"] });
     const response = await handler.startSession(request("/api/qcm/sessions", "POST", { track: "external-classic" }));
     expect(response.status).toBe(500);
     expect(JSON.stringify(await response.json())).not.toContain("private stack");
