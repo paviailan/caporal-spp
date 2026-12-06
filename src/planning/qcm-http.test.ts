@@ -30,7 +30,7 @@ function setup() {
     async moveReportIntoReview(input) { calls.push({ method: "moveReportIntoReview", input }); return ok; },
     async resolveReport(input) { calls.push({ method: "resolveReport", input }); return ok; }
   };
-  const check = vi.fn(async () => ({ allowed: true }));
+  const check = vi.fn(async (_request: Request, _operation: Parameters<QcmHttpRateLimiter["check"]>[1]): Promise<{ allowed: boolean; retryAfterSeconds?: number }> => ({ allowed: true }));
   const rateLimiter: QcmHttpRateLimiter = { check };
   return {
     calls, check,
