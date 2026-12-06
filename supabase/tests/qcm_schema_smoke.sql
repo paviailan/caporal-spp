@@ -287,6 +287,7 @@ declare
   classic_question_id uuid;
   spv_question_id uuid;
   rpc_session_id uuid;
+  auto_session_id uuid;
   rpc_delivery_token uuid;
   rpc_option_id uuid;
   rpc_idempotency_key uuid := gen_random_uuid();
@@ -305,11 +306,18 @@ declare
   answer_result record;
   replay_result record;
   issue_result record;
+  auto_issue_result record;
   report_result record;
+  available_question_count integer;
 begin
   if has_function_privilege('authenticated',
     'public.start_candidate_practice_session(uuid,text)', 'EXECUTE') then
     raise exception 'Browser authenticated role can execute server-only QCM RPC';
+  end if;
+
+  if has_function_privilege('authenticated',
+    'public.issue_next_candidate_practice_question(uuid,uuid,text,text,smallint)', 'EXECUTE') then
+    raise exception 'Browser authenticated role can execute next-question selection RPC';
   end if;
 
   select id into classic_question_id
@@ -317,6 +325,40 @@ begin
 
   select id into spv_question_id
   from public.questions where stable_key = 'TEST-SPV-001';
+
+  -- The server selects only published questions matching the session track
+  -- and optional pedagogical filters. No candidate-supplied question ID is needed.
+  select started.session_id into auto_session_id
+  from public.start_candidate_practice_session(user_a, 'external-spv') started;
+
+  select count(*) into available_question_count
+  from public.issue_next_candidate_practice_question(
+    user_a, auto_session_id, 'SAP', 'SAP-01', 1
+  );
+  if available_question_count <> 0 then
+    raise exception 'Next-question selector ignored the requested domain/chapter filters';
+  end if;
+
+  select * into auto_issue_result
+  from public.issue_next_candidate_practice_question(
+    user_a, auto_session_id, 'INC', 'INC-01', 1
+  );
+
+  if auto_issue_result.question_id is distinct from spv_question_id
+    or auto_issue_result.track_id <> 'external-spv'
+    or auto_issue_result.domain_id <> 'INC'
+    or auto_issue_result.chapter_id <> 'INC-01'
+    or auto_issue_result.difficulty <> 1
+    or auto_issue_result.prompt <> 'Question SPV de contrôle'
+    or jsonb_array_length(auto_issue_result.options) <> 4 then
+    raise exception 'Next-question selector returned a question outside its filters or an unsafe projection';
+  end if;
+
+  select count(*) into available_question_count
+  from public.issue_next_candidate_practice_question(user_a, auto_session_id, null, null, null);
+  if available_question_count <> 0 then
+    raise exception 'Next-question selector repeated a question within the same session';
+  end if;
 
   select qo.id into rpc_option_id
   from public.question_options qo
