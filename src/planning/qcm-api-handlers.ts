@@ -169,8 +169,18 @@ function serverTimestamp(dependencies: CandidateQcmHandlerDependencies): string 
   return value;
 }
 
-function assertActiveSession(session: CandidatePracticeSession | null): asserts session is CandidatePracticeSession {
+function assertSessionOwner(
+  session: CandidatePracticeSession | null,
+  candidateId: string,
+  sessionId: string
+): asserts session is CandidatePracticeSession {
   if (!session) throw new QcmApiNotFoundError("La session d'entraînement est introuvable.");
+  if (session.id !== sessionId || session.candidateId !== candidateId) {
+    throw new Error("Practice session repository returned a mismatched owner or ID");
+  }
+}
+
+function assertActiveSession(session: CandidatePracticeSession): void {
   if (session.status !== "active") {
     throw new QcmApiConflictError("La session d'entraînement n'est plus active.");
   }
@@ -186,6 +196,9 @@ export function handleStartPracticeSession(
     const session = await dependencies.repository.withCandidateQcmTransaction(candidateId, transaction =>
       transaction.createPracticeSession({ candidateId, track: body.track, startedAt })
     );
+    if (session.candidateId !== candidateId || session.track !== body.track || session.status !== "active") {
+      throw new Error("Practice session repository returned an invalid new session");
+    }
     return {
       status: 201,
       data: { id: session.id, track: session.track, status: session.status, startedAt: session.startedAt }
@@ -202,6 +215,7 @@ export function handleGetNextPracticeQuestion(
     const issuedAt = serverTimestamp(dependencies);
     const data = await dependencies.repository.withCandidateQcmTransaction(candidateId, async transaction => {
       const session = await transaction.getPracticeSession(sessionId, candidateId, true);
+      assertSessionOwner(session, candidateId, sessionId);
       assertActiveSession(session);
       const question = await transaction.selectNextPublishedQuestion(session);
       if (!question) throw new QcmApiNotFoundError("Aucune question publiée n'est disponible pour ce parcours.");
@@ -235,7 +249,7 @@ export function handleSubmitPracticeAnswer(
     const answeredAt = serverTimestamp(dependencies);
     const data = await dependencies.repository.withCandidateQcmTransaction(candidateId, async transaction => {
       const session = await transaction.getPracticeSession(sessionId, candidateId, true);
-      if (!session) throw new QcmApiNotFoundError("La session d'entraînement est introuvable.");
+      assertSessionOwner(session, candidateId, sessionId);
 
       const replay = await transaction.findPracticeAnswerByIdempotencyKey(candidateId, body.idempotencyKey);
       if (replay) {
@@ -290,12 +304,12 @@ export function handleSubmitQuestionReport(
     const submittedAt = serverTimestamp(dependencies);
     const data = await dependencies.repository.withCandidateQcmTransaction(candidateId, async transaction => {
       const session = await transaction.getPracticeSession(sessionId, candidateId, true);
-      if (!session) throw new QcmApiNotFoundError("La session d'entraînement est introuvable.");
+      assertSessionOwner(session, candidateId, sessionId);
       const stored = await transaction.getIssuedQuestion(deliveryId, sessionId, candidateId, true);
       if (!stored) throw new QcmApiNotFoundError("La question délivrée est introuvable pour cette session.");
-      if (stored.question.track !== session.track || stored.issuance.track !== session.track
-        || stored.issuance.questionId !== stored.question.id
-        || stored.issuance.sessionId !== session.id) {
+      if (stored.deliveryId !== deliveryId || stored.issuance.track !== session.track
+        || stored.question.track !== session.track || stored.issuance.questionId !== stored.question.id
+        || stored.issuance.chapterId !== stored.question.chapterId || stored.issuance.sessionId !== session.id) {
         throw new Error("Issued question does not match the candidate session");
       }
       const report = submitQuestionReport(
