@@ -283,6 +283,7 @@ set role service_role;
 do $rpc$
 declare
   user_a uuid := '10000000-0000-4000-8000-000000000001';
+  user_b uuid := '10000000-0000-4000-8000-000000000002';
   classic_question_id uuid;
   spv_question_id uuid;
   rpc_session_id uuid;
