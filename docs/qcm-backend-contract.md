@@ -208,10 +208,10 @@ Principes complémentaires :
 
 **État actuel au 6 décembre 2026 :**
 - Les fonctions métier TypeScript de diffusion/correction et de signalement sont présentes et couvertes par des tests unitaires.
-- Un premier schéma PostgreSQL QCM est désormais présent dans `supabase/migrations/` (11 migrations).
-- Les onze migrations ont été appliquées avec succès sur PostgreSQL 16 jetable dans GitHub Actions.
+- Un premier schéma PostgreSQL QCM est désormais présent dans `supabase/migrations/` (12 migrations).
+- Les douze migrations ont été appliquées avec succès sur PostgreSQL 16 jetable dans GitHub Actions.
 - Le test de fumée SQL a réussi : séparation classique/SPV, validation experte SPV, publication, versionnage, retrait automatique à la création d'une nouvelle version, correction calculée par la base, horodatage serveur, émission à usage unique, instantané du signalement, isolation RLS entre deux candidats et refus d'accès candidat aux tables éditoriales/privées.
-- La CI complète a réussi sur cette version : audit dépendances, TypeScript, tests unitaires, build de production et job PostgreSQL.
+- La CI complète n°191 a réussi sur le commit qui inclut les 12 migrations et les tests RLS renforcés : audit dépendances (0 vulnérabilité), TypeScript, 242 tests unitaires sur 21 fichiers, build de production et job PostgreSQL.
 - Aucun projet Supabase distant n'a été créé ou modifié.
 
-**Non implémenté à ce stade :** adaptateur de persistance applicatif, routes HTTP, authentification Supabase Auth, contrôle des rôles côté serveur, transactions via API, interface QCM connectée et tests E2E. Les migrations sont un socle validé sur PostgreSQL jetable, pas encore un backend utilisable. Les tests de concurrence simultanée et les tests de tous les rôles restent à compléter.
+**Non implémenté à ce stade :** adaptateur de persistance applicatif, routes HTTP, authentification Supabase Auth, contrôle des rôles côté serveur connecté, transactions via API, interface QCM connectée et tests E2E. Une politique métier TypeScript d'autorisation éditoriale (éditeur, expert, administrateur) est désormais présente et testée, mais elle n'est pas encore reliée à une source de rôles fiable ni aux opérations d'édition. Les migrations sont un socle validé sur PostgreSQL jetable, pas encore un backend utilisable. Les tests de concurrence simultanée et les tests de tous les rôles restent à compléter.
