@@ -19,6 +19,7 @@ Ordre d'application prévu :
 10. `202612060010_validate_question_issuance.sql` — vérifie la session active, le parcours et la version publiée avant chaque émission.
 11. `202612060011_server_timestamp_attempts.sql` — fixe l'horodatage des réponses avec l'horloge de la base.
 12. `202612060012_revoke_candidate_editorial_reads.sql` — révoque les droits SQL de lecture directe du catalogue éditorial pour les rôles clients.
+13. `202612060013_candidate_qcm_rpc.sql` — ajoute les RPC transactionnelles réservées au rôle serveur : création de session, émission de question, correction idempotente et signalement.
 
 ## Invariants visés
 
@@ -32,14 +33,14 @@ Ordre d'application prévu :
 - Une tentative ne peut consommer qu'une émission. Le calcul de justesse est effectué par un trigger SQL à partir de la clé de réponse privée, jamais à partir d'un booléen envoyé par le navigateur.
 - Un signalement est lié à une émission réelle ; son instantané d'énoncé, son état initial et ses dates sont fixés côté base, et la réponse suggérée ne modifie jamais la réponse officielle.
 - Les candidats ne peuvent lire que leurs propres profils, sessions, tentatives et signalements via les politiques RLS prévues.
-- Les tables éditoriales, clés de réponse, émissions, rôles et journaux n'ont volontairement aucune politique d'accès direct client. Les opérations passent par des routes serveur authentifiées et contrôlées.
+- Les tables éditoriales, clés de réponse, émissions, rôles et journaux n'ont volontairement aucune politique d'accès direct client. Les opérations passent par des RPC `SECURITY DEFINER` dont l'exécution est révoquée à `anon`/`authenticated` et accordée uniquement à `service_role`, après authentification dans le serveur.
 
 ## Limites et points à valider avant toute utilisation
 
 Ce schéma ne constitue pas encore une couche backend exploitable :
 
-- Les douze migrations ont été appliquées sur PostgreSQL 16 jetable dans GitHub Actions ; aucun projet Supabase distant n'a été modifié.
-- La CI a validé les onze premières migrations et les tests de fumée RLS/transactionnels. La migration 12, qui révoque les droits SQL de lecture du catalogue éditorial, est ajoutée et attend sa nouvelle exécution CI.
+- Les treize migrations ont été appliquées sur PostgreSQL 16 jetable dans GitHub Actions ; aucun projet Supabase distant n'a été modifié.
+- La CI n°301 a validé les treize migrations, les RPC serveur, l'émission sans fuite de clé de réponse, le calcul côté base, l'idempotence, l'usage unique, le signalement, les événements d'audit et l'isolation RLS.
 - Les tests de concurrence réelle, couverture exhaustive et intégration Supabase restent à faire.
 - Les routes serveur, l'authentification applicative, l'attribution de rôles et les transactions de service ne sont pas encore connectées.
 - La création des rôles et des utilisateurs privilégiés devra passer par une procédure d'administration de confiance.
@@ -49,7 +50,7 @@ Ce schéma ne constitue pas encore une couche backend exploitable :
 
 ## Contrôles SQL à exécuter sur une base jetable
 
-Contrôles déjà passés dans la CI (base PostgreSQL 16 jetable) : migrations complètes, parcours classique/SPV, validation experte obligatoire, nouvelle version qui dépublie, correction serveur, timestamp serveur, émission à usage unique, snapshot de signalement et isolation des deux candidats.
+Contrôles déjà passés dans la CI n°301 (base PostgreSQL 16 jetable) : 13 migrations, parcours classique/SPV, validation experte obligatoire, nouvelle version qui dépublie, correction serveur, timestamp serveur, émission à usage unique, RPC réservées à `service_role`, absence de fuite de clé de réponse, idempotence, snapshot de signalement, audit et isolation des deux candidats.
 
 Contrôles complémentaires avant connexion à une base distante :
 
