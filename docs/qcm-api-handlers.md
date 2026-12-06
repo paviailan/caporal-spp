@@ -164,3 +164,17 @@ CI n°420 et CI de pull request n°421 : 384 tests réussis sur 32 fichiers, Typ
 - [CI pull request n°421](https://github.com/paviailan/caporal-spp/actions/runs/47645036593)
 
 Cette validation porte sur les factories HTTP injectables ; elle ne constitue pas encore un test d'une route exposée avec Supabase Auth réel.
+
+
+## Protection CSRF et méthodes HTTP
+
+Le transport `src/planning/qcm-http.ts` impose désormais une liste d'origines de confiance explicites (`allowedOrigins`) au démarrage :
+- aucune origine absente, `null`, inconnue ou wildcard n'est acceptée ;
+- les origines configurées doivent être canoniques en HTTPS (HTTP uniquement pour localhost en développement) ;
+- les requêtes avec `Sec-Fetch-Site: cross-site` sont refusées ;
+- le contrôle d'origine intervient avant le rate limiter et avant tout appel métier ;
+- les mutations éditoriales et candidates sont protégées de la même façon.
+
+La récupération de la prochaine question est maintenant une requête `POST` JSON, car elle crée une émission persistée et modifie l'état de la session. `GET` est refusé avec `405 Allow: POST`. Le payload n'accepte que `sessionId` et un objet `filters` contenant domaine, chapitre et difficulté ; les champs inconnus sont refusés.
+
+Ce contrôle d'origine constitue une défense CSRF au niveau transport, mais ne remplace pas la configuration sécurisée des cookies de session (`HttpOnly`, `Secure`, `SameSite` adapté), l'authentification serveur, ni les vérifications d'autorisation en base. L'origine autorisée devra être injectée depuis une configuration serveur maîtrisée, jamais depuis une requête entrante.
