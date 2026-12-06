@@ -10,7 +10,9 @@ declare
   user_b uuid := '10000000-0000-4000-8000-000000000002';
   qid uuid;
   session_id uuid;
+  session_b uuid;
   delivery_id uuid;
+  delivery_b uuid;
   attempt_id uuid := gen_random_uuid();
   report_id uuid;
   option_ids uuid[] := array[
@@ -163,6 +165,31 @@ begin
   if (select status from public.question_reports where id = report_id) <> 'open' then
     raise exception 'New candidate report was not forced to open state';
   end if;
+
+  -- Create equivalent records for candidate B so every ownership policy is
+  -- tested against real rows belonging to another account.
+  insert into public.practice_sessions(candidate_id, track_id)
+  values (user_b, 'external-classic')
+  returning id into session_b;
+
+  insert into public.issued_questions(
+    session_id, candidate_id, question_id, question_version
+  ) values (session_b, user_b, qid, 2)
+  returning id into delivery_b;
+
+  insert into public.practice_attempts(
+    issued_question_id, session_id, candidate_id, question_id,
+    question_version, selected_option_id, is_correct, idempotency_key
+  ) values (
+    delivery_b, session_b, user_b, qid, 2, option_ids[2], true, gen_random_uuid()
+  );
+
+  insert into public.question_reports(
+    issued_question_id, reporter_id, question_id, question_version,
+    prompt_snapshot, category, description
+  ) values (
+    delivery_b, user_b, qid, 2, 'ignored', 'other', 'Signalement candidat B'
+  );
 
   -- A candidate cannot publish a question without expert validation on an
   -- expert-required domain.
