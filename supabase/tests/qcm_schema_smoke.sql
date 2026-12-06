@@ -276,7 +276,7 @@ $$;
 -- Exercise the server-only RPC boundary using the isolated service role.
 set role service_role;
 
-do $
+do $rpc$
 declare
   user_a uuid := '10000000-0000-4000-8000-000000000001';
   classic_question_id uuid;
@@ -452,7 +452,7 @@ begin
       end if;
   end;
 end;
-$;
+$rpc$;
 
 reset role;
 
