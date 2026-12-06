@@ -51,6 +51,16 @@ describe("authenticated candidate QCM RPC handlers", () => {
     expect(test.calls).toHaveLength(0);
   });
 
+  it("rejects a malformed authenticated user ID before constructing the RPC client", async () => {
+    const test = setup([], "not-a-uuid");
+    const response = await handleRpcStartPracticeSession(
+      { body: { track: "external-classic" } }, test.dependencies
+    );
+    expect(response).toMatchObject({ status: 401 });
+    expect(test.clientCreated()).toBe(false);
+    expect(test.calls).toHaveLength(0);
+  });
+
   it("starts a session from the authenticated identity and validated track", async () => {
     const test = setup([{
       session_id: sessionId, track_id: "external-classic",
