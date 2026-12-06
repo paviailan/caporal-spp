@@ -52,15 +52,17 @@ Ces tests avec dépôts en mémoire ne prouvent pas encore le comportement sous 
 
 ## RPC PostgreSQL serveur disponibles
 
-La migration `202612060013_candidate_qcm_rpc.sql` ajoute quatre fonctions transactionnelles :
+Les migrations `202612060013_candidate_qcm_rpc.sql` et `202612060014_editorial_report_rpc.sql` ajoutent six fonctions transactionnelles :
 - `start_candidate_practice_session` ;
 - `issue_candidate_practice_question` ;
 - `submit_candidate_practice_answer` ;
-- `create_candidate_question_report`.
+- `create_candidate_question_report` ;
+- `move_candidate_question_report_into_review` ;
+- `resolve_candidate_question_report`.
 
-Elles sont `SECURITY DEFINER`, utilisent un `search_path` vide et leur exécution est révoquée à `PUBLIC`, `anon` et `authenticated`. Seul `service_role` peut les appeler. Le serveur doit donc vérifier la session Supabase Auth avant d'utiliser cette clé privilégiée. Les tests PostgreSQL confirment l'absence de fuite de la réponse à l'émission, le calcul côté base, l'idempotence, l'usage unique, la séparation des parcours, le snapshot de signalement et l'audit.
+Elles sont `SECURITY DEFINER`, utilisent un `search_path` vide et leur exécution est révoquée à `PUBLIC`, `anon` et `authenticated`. Seul `service_role` peut les appeler. Le serveur doit donc vérifier la session Supabase Auth avant d'utiliser cette clé privilégiée. Les RPC éditoriales rechargent les rôles dans `user_roles` : un éditeur peut examiner et corriger en créant une nouvelle version, mais seul un administrateur peut suspendre une question. Les tests PostgreSQL confirment l'absence de fuite de la réponse à l'émission, le calcul côté base, l'idempotence, l'usage unique, la séparation des parcours, le snapshot de signalement, la correction versionnée, le refus de suspension par un éditeur et l'autorisation de suspension par un administrateur.
 
-La CI n°301 est entièrement verte : TypeScript, 329 tests unitaires sur 27 fichiers, audit des dépendances (0 vulnérabilité), build de production, 13 migrations PostgreSQL et tests SQL/RLS/RPC sur base jetable. [Détails de la CI](https://github.com/paviailan/caporal-spp/actions/runs/47635557098).
+La CI n°317 est entièrement verte : TypeScript, 329 tests unitaires sur 27 fichiers, audit des dépendances (0 vulnérabilité), build de production, 14 migrations PostgreSQL et tests SQL/RLS/RPC sur base jetable. [Détails de la CI](https://github.com/paviailan/caporal-spp/actions/runs/47635557098).
 
 ## Ce qui reste à faire avant un vrai lancement
 
