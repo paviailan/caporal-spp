@@ -265,6 +265,8 @@ export function createEditorialQcmHttpHandlers(
     moveReportIntoReview(request: Request, reportId: string): Promise<Response> {
       if (request.method !== "POST") return Promise.resolve(methodNotAllowed("POST"));
       return (async () => {
+        const originFailure = checkTrustedOrigin(request, options.allowedOrigins);
+        if (originFailure) return originFailure;
         const limited = await checkRateLimit(request, "editorial.move-report", options.rateLimiter);
         if (limited) return limited;
         try {
