@@ -154,3 +154,13 @@ Ces factories sont des adaptateurs testables, pas des routes exposées. Il manqu
 6. les tests d'intégration HTTP contre un vrai projet Supabase dédié.
 
 Aucun secret, projet distant, compte réel ou déploiement n'est créé par cette couche.
+
+
+### Vérification de la couche HTTP
+
+CI n°420 et CI de pull request n°421 : 384 tests réussis sur 32 fichiers, TypeScript réussi, build Next.js de production réussi, audit npm sans vulnérabilité et 15 migrations PostgreSQL avec tests SQL/RLS/RPC réussis. Les 10 nouveaux tests HTTP couvrent notamment les méthodes, le JSON, les payloads trop volumineux (y compris flux chunked), les paramètres dupliqués, le rate limiting, l'échec fermé du limiteur et l'absence de fuite d'erreurs internes.
+
+- [CI push n°420](https://github.com/paviailan/caporal-spp/actions/runs/47645032443)
+- [CI pull request n°421](https://github.com/paviailan/caporal-spp/actions/runs/47645036593)
+
+Cette validation porte sur les factories HTTP injectables ; elle ne constitue pas encore un test d'une route exposée avec Supabase Auth réel.
