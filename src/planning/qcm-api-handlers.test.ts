@@ -80,6 +80,7 @@ function fixture(options: { authenticatedUserId?: string | null; question?: Bank
       answers.push(input);
       issued = { ...issued, consumedAt: answeredAt };
       calls.savedAnswers++;
+      return input.result;
     },
     async insertQuestionReport(input) {
       if (reports.some(report => report.deliveryId === input.deliveryId)) {
