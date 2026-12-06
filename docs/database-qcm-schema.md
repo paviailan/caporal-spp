@@ -17,6 +17,7 @@ Ordre d'application prévu :
 8. `202612060008_limit_profile_update_columns.sql` — limite la modification du profil candidat au seul champ `display_name`.
 9. `202612060009_harden_question_report_creation.sql` — force l'état initial et l'instantané d'un signalement depuis l'émission serveur.
 10. `202612060010_validate_question_issuance.sql` — vérifie la session active, le parcours et la version publiée avant chaque émission.
+11. `202612060011_server_timestamp_attempts.sql` — fixe l'horodatage des réponses avec l'horloge de la base.
 
 ## Invariants visés
 
@@ -38,7 +39,7 @@ Ce schéma ne constitue pas encore une couche backend exploitable :
 
 - Les migrations n'ont pas été exécutées sur PostgreSQL ou Supabase.
 - Aucune migration n'a été appliquée à un projet distant.
-- Aucun test d'intégration PostgreSQL, pgTAP ou RLS n'a encore été exécuté.
+- Un job CI PostgreSQL a été ajouté avec un bootstrap minimal de Supabase Auth et des tests de fumée (`supabase/tests/`). Il n'a pas encore fourni de résultat vérifié ; les tests RLS et transactionnels doivent être considérés comme en attente.
 - Les routes serveur, l'authentification applicative, l'attribution de rôles et les transactions de service ne sont pas encore connectées.
 - La création des rôles et des utilisateurs privilégiés devra passer par une procédure d'administration de confiance.
 - Les règles de conservation, d'export et de suppression RGPD restent à définir.
@@ -49,7 +50,7 @@ Ce schéma ne constitue pas encore une couche backend exploitable :
 
 Avant de considérer le schéma comme validé :
 
-1. Appliquer les dix migrations dans l'ordre sur une base PostgreSQL vierge.
+1. Appliquer les onze migrations dans l'ordre sur une base PostgreSQL vierge.
 2. Créer une question de chaque parcours et une première version avec exactement quatre choix.
 3. Vérifier le rejet de 3 ou 5 choix, de choix dupliqués et d'une bonne réponse étrangère à la version.
 4. Vérifier le rejet d'une publication sans source, sans validation source/pédagogique, ou sans validation experte lorsqu'elle est requise.
