@@ -270,7 +270,7 @@ describe("candidate QCM API handlers", () => {
     const first = await handleSubmitQuestionReport({ sessionId, deliveryId, body: { category: "other", description: "Problème" } }, db.dependencies);
     const second = await handleSubmitQuestionReport({ sessionId, deliveryId, body: { category: "other", description: "Autre signalement" } }, db.dependencies);
     expect(first.status).toBe(201);
-    expect(second.status).toBe(500);
+    expect(second.status).toBe(409);
     expect(JSON.stringify(second)).not.toContain("Question delivery already has a report");
   });
 
