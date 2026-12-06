@@ -12,7 +12,7 @@ create or replace function public.assert_question_current_version()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $function$
 declare
   persisted_current_version integer;
   highest_version integer;
@@ -39,7 +39,7 @@ begin
 
   return null;
 end;
-$;
+$function$;
 
 create trigger questions_current_version_is_latest
 before insert or update of current_version
