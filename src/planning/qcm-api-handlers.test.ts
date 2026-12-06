@@ -257,7 +257,7 @@ describe("candidate QCM API handlers", () => {
     expect(db.reports).toHaveLength(1);
     expect(db.reports[0].report).toMatchObject({
       reporterId: candidateId, questionId: db.question.id, questionVersion: 1,
-      questionPromptSnapshot: oldPrompt, questionVersion: 1, status: "open", suggestedAnswer: "0,65"
+      questionPromptSnapshot: oldPrompt, status: "open", suggestedAnswer: "0,65"
     });
     expect(db.question).not.toEqual(before);
     expect(db.question.currentVersion).toBe(2);
