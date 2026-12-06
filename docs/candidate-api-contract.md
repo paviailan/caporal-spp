@@ -50,7 +50,7 @@ Le module `candidate-api-handlers.ts` orchestre les opérations suivantes :
 
 Les handlers authentifient avant de parser le corps, dérivent le candidat depuis l'authenticator injecté, puis appellent les services métier existants. Ils convertissent les erreurs de validation en 400, les sessions absentes en 401, les conflits de version en 409 et les erreurs internes en réponse générique sans détails de base de données.
 
-Les tests utilisent des dépôts en mémoire : ils vérifient l'ordre authentification/validation, l'absence de confiance dans les identifiants client, les modifications de version, la séparation du parcours et l'absence de fuite des erreurs internes. Ces tests ne remplacent pas des tests HTTP ou PostgreSQL.
+Les tests utilisent des dépôts en mémoire : ils vérifient l'ordre authentification/validation, l'absence de confiance dans les identifiants client, les modifications de version, la séparation du parcours, les conflits métier et l'absence de fuite des erreurs internes. La CI n°242 valide 300 tests unitaires sur 25 fichiers, le typage, l'audit des dépendances, le build et les migrations PostgreSQL/RLS sur base jetable. Ces tests ne remplacent pas des tests HTTP ou PostgreSQL du service applicatif.
 
 ## Intégration future obligatoire
 
