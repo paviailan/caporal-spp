@@ -233,6 +233,10 @@ describe("candidate QCM API handlers", () => {
     await handleStartPracticeSession({ body: { track: "external-classic" } }, db.dependencies);
     await handleGetNextPracticeQuestion({ sessionId }, db.dependencies);
     const before = structuredClone(db.question);
+    const oldPrompt = db.question.versions[0].prompt;
+    db.question.versions.push({ ...db.question.versions[0], version: 2, prompt: "Nouvel énoncé après révision." });
+    db.question.currentVersion = 2;
+    db.question.status = "update-needed";
     const response = await handleSubmitQuestionReport({
       sessionId, deliveryId,
       body: { category: "incorrect-answer", description: "Je pense que la réponse proposée est incorrecte.", suggestedAnswer: "0,65" }
@@ -241,9 +245,10 @@ describe("candidate QCM API handlers", () => {
     expect(db.reports).toHaveLength(1);
     expect(db.reports[0].report).toMatchObject({
       reporterId: candidateId, questionId: db.question.id, questionVersion: 1,
-      questionPromptSnapshot: "Quel nombre est le plus grand ?", status: "open", suggestedAnswer: "0,65"
+      questionPromptSnapshot: oldPrompt, questionVersion: 1, status: "open", suggestedAnswer: "0,65"
     });
-    expect(db.question).toEqual(before);
+    expect(db.question).not.toEqual(before);
+    expect(db.question.currentVersion).toBe(2);
     expect(JSON.stringify(response.body)).not.toContain("correctOptionId");
   });
 
