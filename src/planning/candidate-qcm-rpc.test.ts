@@ -177,11 +177,14 @@ describe("server-side Supabase QCM RPC adapter", () => {
       decision: "corrected", adminComment: "Correction validée.", correctedVersion
     });
     expect(db.calls[0].functionName).toBe("resolve_candidate_question_report");
-    expect(db.calls[0].args.p_corrected_version).toMatchObject({
-      prompt: "Nouvel énoncé",
-      options: [{ id: optionIds[0], text: "Option 1" }],
-      sources: [{ type: "original_content", verifiedAt: "2026-12-06" }]
-    });
+    const serialized = db.calls[0].args.p_corrected_version as {
+      prompt: string;
+      options: { id: string; text: string }[];
+      sources: { type: string; verifiedAt: string }[];
+    };
+    expect(serialized.prompt).toBe("Nouvel énoncé");
+    expect(serialized.options).toEqual(optionIds.map((id, index) => ({ id, text: `Option ${index + 1}` })));
+    expect(serialized.sources).toEqual([{ type: "original_content", verifiedAt: "2026-12-06" }]);
     expect(result).toMatchObject({
       reportId, decision: "corrected", reportStatus: "resolved",
       questionId, questionVersion: 3, questionStatus: "update-needed"
