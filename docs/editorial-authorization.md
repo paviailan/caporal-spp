@@ -1,6 +1,6 @@
 # Autorisations éditoriales côté serveur
 
-Statut : politique métier pure, couverte par tests unitaires ; pas encore reliée à Supabase Auth ni à un dépôt de rôles réel.
+Statut : politique métier et orchestration transactionnelle couvertes par tests unitaires ; pas encore reliées à Supabase Auth ni à un dépôt PostgreSQL réel.
 
 ## Principe
 
@@ -36,9 +36,11 @@ Les droits cumulés sont explicites : un utilisateur qui possède plusieurs rôl
 - Le dépôt de rôles est interrogé uniquement avec l'identifiant Auth fourni au service.
 - Les rôles candidate, editor, expert_validator et admin sont les seuls acceptés.
 - Le service ne réalise pas lui-même l'authentification : son appelant doit fournir un identifiant issu d'une session Auth validée.
+- Le service éditorial orchestre la vérification des rôles, la lecture du signalement et de la question, la mise à jour conditionnelle, puis l'événement d'audit dans une transaction fournie par le dépôt.
+- Le dépôt doit garantir l'atomicité et appliquer les conditions de version/statut en SQL ; une simple implémentation en mémoire ne constitue pas une protection contre les accès concurrents.
 - Le service ne remplace ni les transactions SQL, ni les contraintes, ni RLS. L'action métier devra être exécutée dans le même périmètre de confiance que la vérification des rôles, avec une revalidation adaptée pour éviter une révocation concurrente.
-- Aucune route HTTP ni interface d'administration n'est connectée à ce stade.
+- Aucune route HTTP ni interface d'administration n'est connectée à ce stade. Le dépôt transactionnel reste une interface à implémenter.
 
 ## Tests
 
-La suite couvre les permissions positives et négatives, les cumuls de rôles, l'interdiction de publication/suspension pour un éditeur, l'isolation du rôle expert, les rôles inconnus/dupliqués, les identifiants invalides et le fait que les rôles ne sont pas fournis par le client.
+La suite couvre les permissions positives et négatives, les cumuls de rôles, l'interdiction de publication/suspension pour un éditeur, l'isolation du rôle expert, les rôles inconnus/dupliqués, les identifiants invalides, le fait que les rôles ne sont pas fournis par le client, les résolutions transactionnelles, les mises à jour conditionnelles et la journalisation des événements.
