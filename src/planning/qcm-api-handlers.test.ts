@@ -26,7 +26,7 @@ function publishedQuestion(): BankQuestion {
   const version = source.versions[0];
   return {
     ...source, status: "published",
-    versions: [{ ...version, options: version.options.map((option, index) => ({ ...option, id: optionIds[index] })) }],
+    versions: [{ ...version, correctOptionId: optionIds[version.options.findIndex(option => option.id === version.correctOptionId)], options: version.options.map((option, index) => ({ ...option, id: optionIds[index] })) }],
     reviews: [
       { stage: "source", decision: "approved", reviewerId: "editor-1", reviewedAt: "2026-12-05" },
       { stage: "pedagogical", decision: "approved", reviewerId: "editor-2", reviewedAt: "2026-12-05" }
