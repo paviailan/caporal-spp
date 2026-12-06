@@ -194,6 +194,7 @@ export function createCandidateQcmHttpHandlers(
   service: CandidateQcmHttpService,
   options: QcmHttpOptions
 ) {
+  assertHttpOptions(options);
   return {
     startSession(request: Request): Promise<Response> {
       if (request.method !== "POST") return Promise.resolve(methodNotAllowed("POST"));
@@ -232,6 +233,7 @@ export function createEditorialQcmHttpHandlers(
   service: EditorialQcmHttpService,
   options: QcmHttpOptions
 ) {
+  assertHttpOptions(options);
   return {
     moveReportIntoReview(request: Request, reportId: string): Promise<Response> {
       if (request.method !== "POST") return Promise.resolve(methodNotAllowed("POST"));
