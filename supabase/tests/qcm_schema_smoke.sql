@@ -25,6 +25,7 @@ declare
   correct_result boolean;
   report_snapshot text;
   question_status public.question_status;
+  protected_table text;
 begin
   insert into auth.users(id) values (user_a), (user_b);
   insert into public.profiles(id, display_name) values
@@ -292,10 +293,7 @@ begin
   end if;
 
   -- Candidate JWTs must not be able to query privileged/editorial tables.
-  declare
-    protected_table text;
-  begin
-    foreach protected_table in array array[
+  foreach protected_table in array array[
       'public.user_roles',
       'public.pedagogical_domains',
       'public.pedagogical_chapters',
@@ -314,8 +312,7 @@ begin
       exception
         when insufficient_privilege then null;
       end;
-    end loop;
-  end;
+  end loop;
 
   begin
     execute 'update public.profiles set created_at = now()';
