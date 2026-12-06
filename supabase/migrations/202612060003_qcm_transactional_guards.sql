@@ -31,7 +31,7 @@ alter table public.issued_questions
     unique (id, session_id, candidate_id, question_id, question_version);
 
 alter table public.practice_attempts
-  drop constraint practice_attempts_issued_question_id_session_id_candidate_id_fkey;
+  drop constraint practice_attempts_issued_question_id_session_id_candidate_id_fk;
 
 alter table public.practice_attempts
   add constraint practice_attempts_exact_issuance_fk
