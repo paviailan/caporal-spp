@@ -1,6 +1,6 @@
 # Contrats de requêtes API — espace candidat
 
-Statut : validateurs TypeScript purs et tests unitaires ; aucune route HTTP ni session Auth n'est encore connectée.
+Statut : validateurs de payload et handlers applicatifs authentifiés avec dépôts injectés ; pas encore de routes Next.js, d'adaptateur Supabase Auth ni de dépôt PostgreSQL réel.
 
 ## Principe de confiance
 
@@ -38,6 +38,20 @@ Les validateurs utilisent des listes blanches de propriétés. Tout champ suppl�
 
 La validation de la cohérence finale entre le patch, l'ensemble des disponibilités et l'objectif hebdomadaire reste également exécutée par le domaine métier `updateCandidatePreparation`. Le validateur HTTP n'est pas un remplacement de cette validation.
 
+## Handlers applicatifs présents
+
+Le module `candidate-api-handlers.ts` orchestre les opérations suivantes :
+- création/initialisation idempotente du profil candidat ;
+- renommage avec version optimiste ;
+- création d'une préparation avec identifiant et horodatage fournis côté serveur ;
+- modification des seuls paramètres autorisés ;
+- pause, reprise ou archivage avec contrôle de version ;
+- lecture de l'espace candidat et de ses synthèses.
+
+Les handlers authentifient avant de parser le corps, dérivent le candidat depuis l'authenticator injecté, puis appellent les services métier existants. Ils convertissent les erreurs de validation en 400, les sessions absentes en 401, les conflits de version en 409 et les erreurs internes en réponse générique sans détails de base de données.
+
+Les tests utilisent des dépôts en mémoire : ils vérifient l'ordre authentification/validation, l'absence de confiance dans les identifiants client, les modifications de version, la séparation du parcours et l'absence de fuite des erreurs internes. Ces tests ne remplacent pas des tests HTTP ou PostgreSQL.
+
 ## Intégration future obligatoire
 
 Chaque route devra :
@@ -50,4 +64,4 @@ Chaque route devra :
 7. traduire les erreurs de validation, conflit de version, absence de ressource et refus d'accès en réponses HTTP appropriées ;
 8. ne jamais renvoyer de clé privée, rôle interne, réponse correcte ou donnée d'un autre candidat.
 
-Ces validateurs ne constituent pas encore une API sécurisée : les routes, l'authentification, les limites de débit, les transactions réelles et les tests HTTP restent à implémenter.
+Ces validateurs et handlers ne constituent pas encore une API déployable : les routes Next.js, l'adaptateur Supabase Auth, les limites de débit, les transactions PostgreSQL réelles, les tests HTTP et les tests E2E restent à implémenter.
