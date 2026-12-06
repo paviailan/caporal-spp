@@ -76,6 +76,42 @@ describe("candidate question reports", () => {
     )).toThrow(/administrator/);
   });
 
+  it("allows an editor to review and correct a report but not suspend a question", () => {
+    const question = makeQuestion();
+    const report = submit(question);
+    const editor = { userId: "editor-1", role: "editor" as const };
+    expect(markQuestionReportInReview(report, editor).status).toBe("in-review");
+
+    const corrected = resolveQuestionReport(report, question, catalog, editor, {
+      decision: "corrected",
+      reviewedAt: "2026-12-04",
+      adminComment: "Correction validée par l'équipe éditoriale.",
+      correctedVersion: correctedVersion(question)
+    });
+    expect(corrected.question.currentVersion).toBe(2);
+    expect(corrected.report.reviewedBy).toBe("editor-1");
+
+    expect(() => resolveQuestionReport(report, question, catalog, editor, {
+      decision: "suspended",
+      reviewedAt: "2026-12-04",
+      adminComment: "Suspension."
+    })).toThrow(/administrator may suspend/);
+  });
+
+  it("does not allow an expert validator alone to resolve candidate reports", () => {
+    const report = submit();
+    expect(() => markQuestionReportInReview(report, {
+      userId: "expert-1", role: "expert_validator"
+    })).toThrow(/authorized editor or administrator/);
+    expect(() => resolveQuestionReport(report, makeQuestion(), catalog, {
+      userId: "expert-1", role: "expert_validator"
+    }, {
+      decision: "confirmed-no-change",
+      reviewedAt: "2026-12-04",
+      adminComment: "Revue experte."
+    })).toThrow(/administrator may suspend|authorized editor/);
+  });
+
   it("allows an administrator to mark a report in review without changing the answer", () => {
     const question = makeQuestion();
     const report = submit(question);
