@@ -1,0 +1,61 @@
+# Handlers applicatifs QCM — candidat
+
+Statut : couche applicative TypeScript testée avec dépôts en mémoire ; aucune route Next.js ni persistance PostgreSQL réelle n'est connectée.
+
+## Fonctions livrées
+
+Le module `src/planning/qcm-api-handlers.ts` expose quatre opérations :
+
+| Handler | Rôle |
+|---|---|
+| `handleStartPracticeSession` | Démarre une session sur le parcours classique ou SPV choisi |
+| `handleGetNextPracticeQuestion` | Sélectionne une question publiée du parcours, crée l'émission serveur et renvoie la projection candidat |
+| `handleSubmitPracticeAnswer` | Vérifie l'émission, corrige sur la version délivrée et enregistre la tentative |
+| `handleSubmitQuestionReport` | Crée un signalement associé à une émission réellement délivrée |
+
+Les validateurs de `qcm-api-contract.ts` appliquent des listes blanches de propriétés, valident les UUID et bornent les textes. Le navigateur ne peut pas fournir l'auteur, le rôle, la correction, l'horodatage de réponse, la version de question, le snapshot de l'énoncé ou l'état éditorial.
+
+## Garanties attendues du dépôt
+
+Le dépôt injecté doit implémenter chaque handler dans une vraie transaction SQL :
+
+- Toutes les lectures sont limitées à l'utilisateur authentifié fourni par l'authenticator.
+- La session et l'émission sont verrouillées lors de la lecture/mise à jour sensible.
+- La sélection ne renvoie que des questions publiées du parcours de la session et respecte la politique anti-répétition.
+- L'émission est enregistrée avec sa version exacte et un identifiant opaque distinct de sa clé primaire interne.
+- La réponse est corrigée à partir de la clé privée de la version émise.
+- L'insertion de la tentative et la consommation de l'émission sont atomiques et à usage unique.
+- Une clé d'idempotence rejouée avec le même payload renvoie le résultat initial ; réutilisée avec un autre payload, elle produit un conflit.
+- Un signalement est limité à une question délivrée à ce candidat ; la base fixe elle-même l'auteur, la version et le snapshot de l'énoncé.
+- Un seul signalement par émission est accepté, conformément à l'index SQL.
+
+Les handlers utilisent déjà les fonctions métier existantes `createCandidateQuestionDelivery`, `gradeIssuedCandidateAnswer` et `submitQuestionReport`. Ils ne font pas confiance au client pour le score ou l'émission.
+
+## Réponses API
+
+Les handlers renvoient des enveloppes `{ data }` ou `{ error: { code, message } }` avec les statuts suivants :
+- 200 : question délivrée ou réponse enregistrée/rejouée ;
+- 201 : session créée ou signalement créé ;
+- 400 : payload invalide ;
+- 401 : session Auth absente/invalide ;
+- 404 : session, émission ou question disponible introuvable ;
+- 409 : session inactive, émission déjà consommée, clé d'idempotence réutilisée différemment ou conflit d'état ;
+- 500 : erreur interne avec message générique, sans détails de base de données.
+
+## Tests
+
+Les tests couvrent l'authentification avant transaction, les champs falsifiés, la projection sans réponse ni explication, la séparation des parcours, la correction par version émise, les horodatages serveur, l'idempotence, l'usage unique, les catégories d'erreur, les signalements et l'absence de mutation de la banque par un candidat.
+
+Ces tests avec dépôts en mémoire ne prouvent pas encore le comportement sous concurrence PostgreSQL. Les tests SQL doivent couvrir deux soumissions concurrentes, la même clé d'idempotence, deux clés pour une émission, la consommation atomique et le signalement concurrent.
+
+## Ce qui reste à faire avant un vrai lancement
+
+1. Implémenter l'adaptateur PostgreSQL pour `CandidateQcmRepository`, en s'appuyant sur les 12 migrations SQL existantes et en traduisant les identifiants opaques vers les clés internes.
+2. Connecter un authenticator Supabase Auth côté serveur, uniquement dans un projet Caporal SPP dédié.
+3. Créer les routes Next.js avec limites de taille des payloads, limitation de débit et journalisation minimisée.
+4. Écrire des tests d'intégration PostgreSQL de concurrence/idempotence et des tests HTTP.
+5. Vérifier les bundles client, HTML initial et réponses réseau pour toute fuite de réponse correcte ou d'explication avant correction.
+6. Connecter l'interface QCM candidate et la file de signalements admin.
+7. Créer un projet Supabase Caporal SPP dédié seulement après accord explicite ; aucun projet distant existant ne doit être réutilisé.
+
+Les handlers sont une frontière applicative testée, pas encore une API déployable ni une preuve de sécurité de bout en bout.
