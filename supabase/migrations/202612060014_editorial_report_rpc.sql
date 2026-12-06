@@ -177,12 +177,20 @@ begin
     if question_row.status in ('suspended', 'archived') then
       raise exception 'Suspended or archived questions cannot be corrected through a candidate report';
     end if;
-    if pg_catalog.jsonb_typeof(p_corrected_version) <> 'object'
-      or pg_catalog.jsonb_typeof(p_corrected_version->'options') <> 'array'
-      or pg_catalog.jsonb_array_length(p_corrected_version->'options') <> 4
-      or pg_catalog.jsonb_typeof(p_corrected_version->'sources') <> 'array'
-      or pg_catalog.jsonb_array_length(p_corrected_version->'sources') < 1 then
-      raise exception 'Corrected version must include an object, exactly four options and at least one source';
+    if pg_catalog.jsonb_typeof(p_corrected_version) <> 'object' then
+      raise exception 'Corrected version must be a JSON object';
+    end if;
+    if pg_catalog.jsonb_typeof(p_corrected_version->'options') <> 'array' then
+      raise exception 'Corrected version options must be a JSON array';
+    end if;
+    if pg_catalog.jsonb_array_length(p_corrected_version->'options') <> 4 then
+      raise exception 'Corrected version must contain exactly four options';
+    end if;
+    if pg_catalog.jsonb_typeof(p_corrected_version->'sources') <> 'array' then
+      raise exception 'Corrected version sources must be a JSON array';
+    end if;
+    if pg_catalog.jsonb_array_length(p_corrected_version->'sources') < 1 then
+      raise exception 'Corrected version must contain at least one source';
     end if;
 
     prompt_text := btrim(p_corrected_version->>'prompt');
@@ -193,8 +201,9 @@ begin
 
     if prompt_text is null or prompt_text = ''
       or explanation_text is null or explanation_text = ''
-      or difficulty_value not between 1 and 4
-      or estimated_seconds_value not between 10 and 3600 then
+      or difficulty_value is null or difficulty_value not between 1 and 4
+      or estimated_seconds_value is null or estimated_seconds_value not between 10 and 3600
+      or correct_option_id is null then
       raise exception 'Corrected version prompt, explanation, difficulty or estimated time is invalid';
     end if;
 
