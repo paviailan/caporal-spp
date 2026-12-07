@@ -1,3 +1,4 @@
+import { createServerAuthContext, type ServerAuthProvider } from "./server-auth";
 import {
   parseDeliveryId,
   parsePracticeSessionId,
@@ -16,9 +17,8 @@ import {
   type SupabaseServerRpcClient
 } from "./candidate-qcm-rpc";
 
-export interface CandidateQcmRpcAuthenticator {
-  /** Must validate the real server-side Supabase Auth session. */
-  getAuthenticatedUserId(): Promise<string | null>;
+export interface CandidateQcmRpcAuthenticator extends ServerAuthProvider {
+  /** Must validate the real server-side Better Auth session. */
 }
 
 export interface CandidateQcmRpcHandlerDependencies {
@@ -68,13 +68,13 @@ async function executeAuthenticated(
   operation: (candidateId: string, client: SupabaseServerRpcClient) => Promise<{ status: 200 | 201; data: unknown }>
 ): Promise<CandidateQcmRpcHttpResponse> {
   try {
-    const candidateId = await dependencies.authenticator.getAuthenticatedUserId();
-    if (typeof candidateId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidateId)) {
+    const authContext = await createServerAuthContext(dependencies.authenticator);
+    if (!authContext) {
       return errorResponse(401, "unauthenticated", "Une session utilisateur valide est nécessaire.");
     }
     // Do not even construct/use the privileged RPC client until authentication succeeds.
     const client = dependencies.getRpcClient();
-    const result = await operation(candidateId, client);
+    const result = await operation(authContext.userId, client);
     return { status: result.status, body: { data: result.data } };
   } catch (error) {
     return mapRpcFailure(error);
