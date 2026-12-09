@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { authClient } from "@/auth/auth-client";
 
@@ -83,11 +83,11 @@ export function CandidateQcmWorkspace() {
         `/api/practice-sessions/${encodeURIComponent(id)}/questions/next`,
         { method: "POST", body: JSON.stringify({}) }
       );
-      if (!result || !("question" in result)) {
-        setIssued(result as IssuedQuestion);
-      } else {
+      if ("question" in result && result.question === null) {
         setIssued(null);
         setMessage(result.message || "Aucune question supplémentaire n'est disponible.");
+      } else {
+        setIssued(result as IssuedQuestion);
       }
       setSelected(""); setAnswer(null); setReportOpen(false); setReportSent(false);
       setReportDescription(""); setSuggestedAnswer("");
@@ -114,7 +114,7 @@ export function CandidateQcmWorkspace() {
     } finally { setLoading(false); }
   }
 
-  async function submitReport(event: React.FormEvent<HTMLFormElement>) {
+  async function submitReport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!sessionId || !issued || !reportDescription.trim() || loading) return;
     setLoading(true); setMessage("");
