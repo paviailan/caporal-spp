@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:auth-integration": "vitest run src/auth/better-auth.integration.test.ts"
+    "test:auth-integration": "vitest run src/auth/*.integration.test.ts"
   },
   "dependencies": {
     "better-auth": "1.7.30",
