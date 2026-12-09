@@ -11,6 +11,8 @@ import type { CandidateQcmServerAuthenticator } from "./candidate-qcm-service";
 import {
   listQuestionReports,
   moveQuestionReportIntoReview,
+  publishEditorialQuestion,
+  reviewEditorialQuestion,
   resolveEditorialQuestionReport,
   type EditorialReportRepository
 } from "./editorial-report-service";
@@ -195,10 +197,10 @@ function mapFailure(error: unknown): EditorialQcmServiceResponse {
     if (/not found|was not found/.test(detail)) {
       return errorResponse(404, "not_found", "Le signalement ou la question est introuvable.");
     }
-    if (/already been resolved|already resolved|no longer current|changed concurrently|only an open report/.test(detail)) {
+    if (/already been resolved|already resolved|already been reviewed|no longer current|changed concurrently|only an open report|already published/.test(detail)) {
       return errorResponse(409, "conflict", "Le signalement ou la version de la question a changé. Actualisez la file avant de réessayer.");
     }
-    if (/must |unsupported|contains unsupported|invalid|requires|is required|cannot |needs |missing /.test(detail)) {
+    if (/must |unsupported|contains unsupported|invalid|requires|is required|not required|awaiting|cannot |needs |missing /.test(detail)) {
       return errorResponse(400, "invalid_request", error.message);
     }
   }
@@ -304,6 +306,40 @@ export function createNeonEditorialQcmService(dependencies: NeonEditorialQcmServ
           repository: dependencies.repository,
           authenticatedUserId: actorId,
           filter: { ...(status ? { status: status as "open" | "in-review" | "resolved" } : {}), limit, offset }
+        });
+      });
+    },
+
+    reviewQuestion(input: { questionId: unknown; body: unknown }): Promise<EditorialQcmServiceResponse> {
+      return executeNeonEditorial(dependencies, async (actorId, now) => {
+        const questionId = uuid(input.questionId, "questionId");
+        const body = object(input.body, "body");
+        exactKeys(body, ["stage", "decision", "comment"], "body");
+        const stages = ["source", "pedagogical", "expert"] as const;
+        const decisions = ["approved", "rejected"] as const;
+        if (!stages.includes(body.stage as typeof stages[number])) fail("stage is unsupported");
+        if (!decisions.includes(body.decision as typeof decisions[number])) fail("decision is unsupported");
+        const comment = body.comment === undefined ? undefined : text(body.comment, "comment", 2000);
+        return reviewEditorialQuestion({
+          repository: dependencies.repository,
+          authenticatedUserId: actorId,
+          questionId,
+          stage: body.stage as typeof stages[number],
+          decision: body.decision as typeof decisions[number],
+          ...(comment ? { comment } : {}),
+          reviewedAt: now.toISOString()
+        });
+      });
+    },
+
+    publishQuestion(input: { questionId: unknown }): Promise<EditorialQcmServiceResponse> {
+      return executeNeonEditorial(dependencies, async (actorId, now) => {
+        const questionId = uuid(input.questionId, "questionId");
+        return publishEditorialQuestion({
+          repository: dependencies.repository,
+          authenticatedUserId: actorId,
+          questionId,
+          publishedAt: now.toISOString()
         });
       });
     },

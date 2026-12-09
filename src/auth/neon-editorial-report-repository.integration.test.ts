@@ -11,6 +11,7 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
   const databaseName = "caporal_neon_editorial_test";
   const editorId = "20000000-0000-4000-8000-000000000001";
   const candidateId = "20000000-0000-4000-8000-000000000002";
+  const adminId = "20000000-0000-4000-8000-000000000010";
   const questionId = "20000000-0000-4000-8000-000000000003";
   const reportId = "20000000-0000-4000-8000-000000000004";
   const optionIds = [
@@ -45,16 +46,20 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
     const pendingDeliveryMigration = await readFile(
       new URL("../../database/neon/migrations/0004_one_pending_candidate_delivery.sql", import.meta.url), "utf8"
     );
+    const editorialEventsMigration = await readFile(
+      new URL("../../database/neon/migrations/0005_question_editorial_events.sql", import.meta.url), "utf8"
+    );
     await pool.query(roleMigration);
     await pool.query(qcmMigration);
     await pool.query(candidatePracticeMigration);
     await pool.query(pendingDeliveryMigration);
+    await pool.query(editorialEventsMigration);
 
-    await pool.query('insert into auth."user" (id) values ($1), ($2)', [editorId, candidateId]);
+    await pool.query('insert into auth."user" (id) values ($1), ($2), ($3)', [editorId, candidateId, adminId]);
     await pool.query(
       `insert into app_private.user_roles (user_id, role)
-       values ($1, 'editor')`,
-      [editorId]
+       values ($1, 'editor'), ($2, 'admin')`,
+      [editorId, adminId]
     );
 
     const catalog = getTrackPedagogicalCatalog("external-classic");
@@ -142,6 +147,41 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
     expect(emptyQueue).toMatchObject({ status: 200, body: { data: { total: 0, items: [] } } });
     const candidateQueue = await serviceFor(candidateId).listReports({});
     expect(candidateQueue).toMatchObject({ status: 403 });
+  });
+
+  it("requires source and pedagogical approvals before admin publication and audits each step", async () => {
+    const editor = serviceFor(editorId);
+    const blocked = await serviceFor(adminId).publishQuestion({ questionId });
+    expect(blocked).toMatchObject({ status: 400, body: { error: { code: "invalid_request" } } });
+
+    const source = await editor.reviewQuestion({
+      questionId, body: { stage: "source", decision: "approved", comment: "Référence contrôlée." }
+    });
+    expect(source).toMatchObject({ status: 200, body: { data: { status: "pedagogical-review" } } });
+
+    const pedagogical = await editor.reviewQuestion({
+      questionId, body: { stage: "pedagogical", decision: "approved" }
+    });
+    expect(pedagogical).toMatchObject({ status: 200, body: { data: { status: "pedagogical-review" } } });
+
+    const candidatePublish = await serviceFor(candidateId).publishQuestion({ questionId });
+    expect(candidatePublish).toMatchObject({ status: 403 });
+    const published = await serviceFor(adminId).publishQuestion({ questionId });
+    expect(published).toMatchObject({ status: 200, body: { data: { status: "published" } } });
+
+    const reviews = await pool.query(
+      'select stage, decision from app_private.editorial_reviews where question_id = $1 and version = 1 order by stage',
+      [questionId]
+    );
+    expect(reviews.rows).toEqual([
+      { stage: "pedagogical", decision: "approved" },
+      { stage: "source", decision: "approved" }
+    ]);
+    const events = await pool.query(
+      'select event_type from app_private.question_editorial_events where question_id = $1 order by created_at, event_type',
+      [questionId]
+    );
+    expect(events.rows.map(row => row.event_type).sort()).toEqual(["published", "review_recorded", "review_recorded"]);
   });
 
   it("rejects unauthenticated and candidate access without changing the report", async () => {
