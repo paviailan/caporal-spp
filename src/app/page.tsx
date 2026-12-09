@@ -3,7 +3,7 @@ import Link from "next/link";
 export default function HomePage() {
   return (
     <main className="shell">
-      <nav className="topbar"><span className="brand">CAPORAL<span>SPP</span></span><span className="topNote">PRÉPARATION AU CONCOURS</span></nav>
+      <nav className="topbar"><span className="brand">CAPORAL<span>SPP</span></span><div className="heroActions"><span className="topNote">PRÉPARATION AU CONCOURS</span><Link className="secondaryLink" href="/connexion">Connexion candidat</Link></div></nav>
       <section className="hero">
         <p className="eyebrow">LE COACH INTELLIGENT DU CONCOURS</p>
         <h1>Prépare ton concours.<br /><span>Construis ta réussite.</span></h1>
@@ -13,7 +13,7 @@ export default function HomePage() {
         </p>
         <div className="heroActions">
           <Link className="primaryLink" href="/demo/candidat">Découvrir l’espace candidat <span>↗</span></Link>
-          <Link className="secondaryLink" href="/demo/admin">Explorer l’espace administration <span>↗</span></Link>
+          <Link className="secondaryLink" href="/demo/admin">Explorer l’espace administration <span>↗</span></Link>\n          <Link className="secondaryLink" href="/candidat/qcm">Accéder aux QCM <span>↗</span></Link>
         </div>
         <p className="demoNotice">Deux visites guidées en lecture seule · Données entièrement fictives</p>
       </section>
