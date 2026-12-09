@@ -7,7 +7,8 @@ import type {
   CandidatePracticeSession,
   CandidateIssuedQuestion,
   CandidatePracticeAnswer,
-  CandidateQuestionReport
+  CandidateQuestionReport,
+  CandidatePracticeSessionSummary
 } from "../auth/neon-candidate-practice-repository";
 
 const candidateId = "20000000-0000-4000-8000-000000000002";
@@ -66,6 +67,25 @@ function repositoryMock() {
         description: "La réponse est incorrecte.", status: "open",
         submittedAt: "2026-12-09T12:02:00.000Z"
       } satisfies CandidateQuestionReport;
+    },
+    async listSessions(...args) {
+      calls.push({ method: "listSessions", args });
+      return [{
+        id: sessionId, track: "external-classic", status: "completed",
+        startedAt: "2026-12-09T12:00:00.000Z", totalAttempts: 1,
+        correctAttempts: 1, accuracyPercent: 100
+      } satisfies CandidatePracticeSessionSummary];
+    },
+    async closeSession(...args) {
+      calls.push({ method: "closeSession", args });
+      return {
+        id: sessionId, track: "external-classic", status: args[2],
+        startedAt: "2026-12-09T12:00:00.000Z"
+      } satisfies CandidatePracticeSession;
+    },
+    async getProgress(...args) {
+      calls.push({ method: "getProgress", args });
+      return { totalAttempts: 0 } as unknown as import("./learning-progress").LearningProgress;
     }
   };
   return { repository, calls };
@@ -138,6 +158,39 @@ describe("Neon candidate QCM service", () => {
         selectedOptionId: optionId, idempotencyKey
       }]
     });
+  });
+
+  it("lists only the authenticated candidate's sessions", async () => {
+    const db = repositoryMock();
+    const service = createNeonCandidateQcmService({
+      repository: db.repository,
+      authenticator: { async getAuthenticatedUserId() { return candidateId; } }
+    });
+    const result = await service.listSessions({ track: "external-spv" });
+    expect(result).toMatchObject({ status: 200, body: { data: [{ id: sessionId }] } });
+    expect(db.calls[0]).toEqual({ method: "listSessions", args: [candidateId, "external-spv"] });
+  });
+
+  it("validates track before reading candidate mastery progress", async () => {
+    const db = repositoryMock();
+    const service = createNeonCandidateQcmService({
+      repository: db.repository,
+      authenticator: { async getAuthenticatedUserId() { return candidateId; } }
+    });
+    const result = await service.getProgress({ track: "internal" });
+    expect(result).toMatchObject({ status: 400 });
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it("closes a candidate-owned session through the server identity", async () => {
+    const db = repositoryMock();
+    const service = createNeonCandidateQcmService({
+      repository: db.repository,
+      authenticator: { async getAuthenticatedUserId() { return candidateId; } }
+    });
+    const result = await service.completeSession({ sessionId });
+    expect(result).toMatchObject({ status: 200, body: { data: { status: "completed" } } });
+    expect(db.calls[0]).toEqual({ method: "closeSession", args: [candidateId, sessionId, "completed"] });
   });
 
   it("creates a candidate report with normalized validated content", async () => {

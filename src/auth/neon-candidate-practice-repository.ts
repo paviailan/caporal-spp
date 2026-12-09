@@ -1,6 +1,9 @@
 import type { LearningErrorCategory } from "../planning/assessment";
 import type { QuestionReportCategory } from "../planning/question-reports";
 import type { ExamTrack } from "../planning/types";
+import { buildLearningProgress, type LearningProgress } from "../planning/learning-progress";
+import type { PracticeAttempt } from "../planning/practice-session";
+import { getTrackPedagogicalCatalog } from "../planning/catalog";
 
 type Row = Record<string, unknown>;
 
@@ -60,6 +63,14 @@ export interface CandidateQuestionReport {
   suggestedAnswer?: string;
   status: "open" | "in-review" | "resolved";
   submittedAt: string;
+}
+
+export interface CandidatePracticeSessionSummary extends CandidatePracticeSession {
+  completedAt?: string;
+  totalAttempts: number;
+  correctAttempts: number;
+  accuracyPercent: number;
+  lastActivityAt?: string;
 }
 
 export interface CandidateQuestionFilters {
@@ -197,6 +208,9 @@ export interface CandidatePracticeRepository {
     candidateId: string; sessionId: string; deliveryToken: string;
     category: QuestionReportCategory; description: string; suggestedAnswer?: string;
   }): Promise<CandidateQuestionReport>;
+  listSessions(candidateId: string, examTrack?: ExamTrack): Promise<CandidatePracticeSessionSummary[]>;
+  closeSession(candidateId: string, sessionId: string, status: "completed" | "abandoned"): Promise<CandidatePracticeSession>;
+  getProgress(candidateId: string, examTrack: ExamTrack, today: string): Promise<LearningProgress>;
 }
 
 async function withTransaction<T>(pool: NeonCandidatePool, operation: (client: NeonCandidateClient) => Promise<T>): Promise<T> {
@@ -394,6 +408,115 @@ export function createNeonCandidatePracticeRepository(pool: NeonCandidatePool): 
           explanation: version.explanation
         });
       });
+    },
+
+    async listSessions(candidateId: string, examTrack?: ExamTrack): Promise<CandidatePracticeSessionSummary[]> {
+      const result = await pool.connect();
+      try {
+        const rows = await result.query(
+          `select ps.id, ps.track_id, ps.status, ps.started_at, ps.completed_at,
+                  count(pa.id)::int as total_attempts,
+                  count(pa.id) filter (where pa.is_correct)::int as correct_attempts,
+                  max(pa.answered_at) as last_activity_at
+             from app_private.practice_sessions ps
+             left join app_private.practice_attempts pa
+               on pa.session_id = ps.id and pa.candidate_id = ps.candidate_id
+            where ps.candidate_id = $1::uuid
+              and ($2::text is null or ps.track_id = $2)
+            group by ps.id
+            order by ps.started_at desc
+            limit 50`,
+          [candidateId, examTrack ?? null]
+        );
+        return rows.rows.map(row => {
+          const session = mapSession(row);
+          const totalAttempts = requiredNumber(row, "total_attempts");
+          const correctAttempts = requiredNumber(row, "correct_attempts");
+          return {
+            ...session,
+            ...(row.completed_at ? { completedAt: iso(row.completed_at) } : {}),
+            totalAttempts,
+            correctAttempts,
+            accuracyPercent: totalAttempts ? Math.round(correctAttempts / totalAttempts * 100) : 0,
+            ...(row.last_activity_at ? { lastActivityAt: iso(row.last_activity_at) } : {})
+          };
+        });
+      } finally {
+        result.release();
+      }
+    },
+
+    async closeSession(
+      candidateId: string,
+      sessionId: string,
+      status: "completed" | "abandoned"
+    ): Promise<CandidatePracticeSession> {
+      return withTransaction(pool, async client => {
+        const updated = await client.query(
+          `update app_private.practice_sessions
+              set status = $1, completed_at = now()
+            where id = $2::uuid and candidate_id = $3::uuid and status = 'active'
+            returning id, track_id, status, started_at`,
+          [status, sessionId, candidateId]
+        );
+        if (updated.rows[0]) return mapSession(updated.rows[0]);
+        const existing = await client.query(
+          `select id, track_id, status, started_at from app_private.practice_sessions
+            where id = $1::uuid and candidate_id = $2::uuid for share`,
+          [sessionId, candidateId]
+        );
+        if (!existing.rows[0]) throw new CandidatePracticeNotFoundError("Candidate practice session was not found");
+        if (existing.rows[0].status === status) return mapSession(existing.rows[0]);
+        throw new CandidatePracticeConflictError("Candidate practice session is already closed");
+      });
+    },
+
+    async getProgress(candidateId: string, examTrack: ExamTrack, today: string): Promise<LearningProgress> {
+      const client = await pool.connect();
+      try {
+        const result = await client.query(
+          `select pa.id, pa.question_id, pa.question_version, q.track_id, q.chapter_id,
+                  qv.difficulty, pa.session_id, pa.selected_option_id, pa.is_correct,
+                  pa.answered_at, pa.error_category
+             from app_private.practice_attempts pa
+             join app_private.questions q on q.id = pa.question_id
+             join app_private.question_versions qv
+               on qv.question_id = pa.question_id and qv.version = pa.question_version
+             join app_private.practice_sessions ps
+               on ps.id = pa.session_id and ps.candidate_id = pa.candidate_id
+            where pa.candidate_id = $1::uuid and q.track_id = $2
+            order by pa.answered_at, pa.id`,
+          [candidateId, examTrack]
+        );
+        const attempts: PracticeAttempt[] = result.rows.map(row => {
+          const errorCategory = row.error_category;
+          const allowed: LearningErrorCategory[] = ["knowledge-gap","confusion","calculation","misreading","reasoning","rushed"];
+          if (errorCategory !== null && errorCategory !== undefined
+            && (typeof errorCategory !== "string" || !allowed.includes(errorCategory as LearningErrorCategory))) {
+            throw new Error("PostgreSQL returned an unsupported learning error category");
+          }
+          return {
+            id: requiredString(row, "id"),
+            questionId: requiredString(row, "question_id"),
+            questionVersion: requiredNumber(row, "question_version"),
+            track: track(requiredString(row, "track_id")),
+            chapterId: requiredString(row, "chapter_id"),
+            difficulty: requiredNumber(row, "difficulty") as 1 | 2 | 3 | 4,
+            sessionId: requiredString(row, "session_id"),
+            selectedOptionId: requiredString(row, "selected_option_id"),
+            correct: row.is_correct === true,
+            answeredAt: iso(row.answered_at),
+            ...(typeof errorCategory === "string" ? { errorCategory: errorCategory as LearningErrorCategory } : {})
+          };
+        });
+        const catalog = getTrackPedagogicalCatalog(examTrack);
+        const chapters = catalog.domains.flatMap(domain =>
+          domain.chapters.map(chapter => ({ chapterId: chapter.id, importance: chapter.importance }))
+        );
+        return buildLearningProgress(examTrack, attempts, chapters, today);
+      } finally {
+        client.release();
+      }
     },
 
     async submitReport(input: {

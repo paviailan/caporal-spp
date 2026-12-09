@@ -27,6 +27,13 @@ function failure(
   return { status, body: { error: { code, message } } };
 }
 
+function parseTrack(value: unknown): "external-classic" | "external-spv" {
+  if (value !== "external-classic" && value !== "external-spv") {
+    throw new QcmApiValidationError("track must be external-classic or external-spv");
+  }
+  return value;
+}
+
 function parseFilters(value: unknown): CandidateQuestionFilters {
   if (value === undefined) return {};
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
@@ -152,6 +159,39 @@ export function createNeonCandidateQcmService(dependencies: {
           ...(body.suggestedAnswer ? { suggestedAnswer: body.suggestedAnswer } : {})
         });
         return { status: 201, data: report };
+      });
+    },
+
+    listSessions(input: { track?: unknown } = {}): Promise<NeonCandidateQcmResponse> {
+      return execute(async candidateId => {
+        const examTrack = input.track === undefined ? undefined : parseTrack(input.track);
+        const sessions = await repository.listSessions(candidateId, examTrack);
+        return { status: 200, data: sessions };
+      });
+    },
+
+    getProgress(input: { track: unknown }): Promise<NeonCandidateQcmResponse> {
+      return execute(async candidateId => {
+        const examTrack = parseTrack(input.track);
+        const today = new Date().toISOString().slice(0, 10);
+        const progress = await repository.getProgress(candidateId, examTrack, today);
+        return { status: 200, data: progress };
+      });
+    },
+
+    completeSession(input: { sessionId: unknown }): Promise<NeonCandidateQcmResponse> {
+      return execute(async candidateId => {
+        const sessionId = parsePracticeSessionId(input.sessionId);
+        const session = await repository.closeSession(candidateId, sessionId, "completed");
+        return { status: 200, data: session };
+      });
+    },
+
+    abandonSession(input: { sessionId: unknown }): Promise<NeonCandidateQcmResponse> {
+      return execute(async candidateId => {
+        const sessionId = parsePracticeSessionId(input.sessionId);
+        const session = await repository.closeSession(candidateId, sessionId, "abandoned");
+        return { status: 200, data: session };
       });
     }
   };
