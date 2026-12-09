@@ -8,6 +8,7 @@ export type EditorialAction =
   | "question-reports.resolve-duplicate"
   | "question-reports.resolve-corrected"
   | "question-reports.resolve-suspended"
+  | "questions.read"
   | "questions.approve-source"
   | "questions.approve-pedagogical"
   | "questions.approve-expert"
@@ -38,6 +39,7 @@ const ROLES: readonly EditorialRole[] = [
 
 const EDITOR_ACTIONS = new Set<EditorialAction>([
   "question-reports.read",
+  "questions.read",
   "question-reports.mark-in-review",
   "question-reports.resolve-confirmed-no-change",
   "question-reports.resolve-rejected",
@@ -49,11 +51,13 @@ const EDITOR_ACTIONS = new Set<EditorialAction>([
 
 const EXPERT_ACTIONS = new Set<EditorialAction>([
   "question-reports.read",
+  "questions.read",
   "questions.approve-expert"
 ]);
 
 const ADMIN_ACTIONS = new Set<EditorialAction>([
   "question-reports.read",
+  "questions.read",
   "question-reports.mark-in-review",
   "question-reports.resolve-confirmed-no-change",
   "question-reports.resolve-rejected",
