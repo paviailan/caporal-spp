@@ -44,4 +44,4 @@ Les noms de rôles PostgreSQL sont propres à chaque projet Neon et ne sont donc
 - Le service QCM éditorial historique appelle toujours les RPC Supabase et n'est pas encore branché sur ce lecteur.
 - La migration QCM Supabase ne doit pas être exécutée telle quelle sur Neon.
 - L'attribution des rôles privilégiés nécessite un processus d'administration contrôlé et audité.
-- Les tests actuels du lecteur utilisent un client PostgreSQL simulé ; un test d'intégration de migration sur PostgreSQL jetable reste à ajouter avant validation finale.
+- Les tests unitaires du lecteur utilisent un client PostgreSQL simulé. La CI exécute aussi la migration sur PostgreSQL 16 jetable avec une table `auth."user"` minimale : elle vérifie le trigger, le backfill, les rôles actifs, la révocation historisée et les contraintes. Ce test ne remplace pas encore un test combinant le schéma Better Auth généré et cette migration dans le même scénario.
