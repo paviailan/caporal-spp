@@ -117,6 +117,14 @@ export function createNeonEditorialReportRepository(pool: NeonEditorialPool): Ed
               return { rows: result.rows as { role: string }[] };
             }
           }),
+          async appendQuestionEvent(event) {
+            await client.query(
+              `insert into app_private.question_editorial_events
+                (question_id, question_version, actor_id, event_type, event_payload, created_at)
+               values ($1::uuid, $2, $3::uuid, $4, $5::jsonb, $6::timestamptz)`,
+              [event.questionId, event.version, event.actorId, event.eventType, JSON.stringify(event.payload), event.createdAt]
+            );
+          },
           async listReports(filter) {
             const status = filter.status ? toDb(filter.status) : null;
             const [rows, count] = await Promise.all([
@@ -200,7 +208,14 @@ export function createNeonEditorialReportRepository(pool: NeonEditorialPool): Ed
                 order by stage`,
               [questionId, q.current_version]
             );
-            const reviews: EditorialReview[] = reviewResult.rows.map(row => ({
+            const allReviewResult = await client.query(
+              `select stage, decision, reviewer_id, reviewed_at, comment
+                 from app_private.editorial_reviews
+                where question_id = $1::uuid and version = $2
+                order by stage`,
+              [questionId, q.current_version]
+            );
+            const reviews: EditorialReview[] = allReviewResult.rows.map(row => ({
               stage: requiredString(row, "stage") as EditorialReview["stage"],
               decision: requiredString(row, "decision") as EditorialReview["decision"],
               reviewerId: requiredString(row, "reviewer_id"),
@@ -237,6 +252,14 @@ export function createNeonEditorialReportRepository(pool: NeonEditorialPool): Ed
               [status, decision, report.adminComment ?? null, report.reviewedBy ?? null, resolvedAt, report.id, toDb(expectedStatus)]
             );
             if (result.rowCount !== 1) throw new Error("Question report status changed concurrently");
+          },
+          async recordQuestionReview(questionId, version, review) {
+            await client.query(
+              `insert into app_private.editorial_reviews
+                (question_id, version, stage, decision, reviewer_id, comment, reviewed_at)
+               values ($1::uuid, $2, $3, $4, $5::uuid, $6, $7::date)`,
+              [questionId, version, review.stage, review.decision, review.reviewerId, review.comment ?? null, review.reviewedAt]
+            );
           },
           async updateQuestion(question, expectedCurrentVersion) {
             if (question.currentVersion > expectedCurrentVersion) {
