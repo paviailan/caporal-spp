@@ -85,7 +85,7 @@ export function CandidateQcmWorkspace() {
       );
       if ("question" in result && result.question === null) {
         setIssued(null);
-        setMessage(result.message || "Aucune question supplémentaire n'est disponible.");
+        setMessage((result as { question: null; message: string }).message || "Aucune question supplémentaire n'est disponible.");
       } else {
         setIssued(result as IssuedQuestion);
       }
