@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { createNeonEditorialQcmService } from "./editorial-qcm-service";
-import type { EditorialReportRepository } from "./editorial-report-service";
+import type { EditorialReportRepository, EditorialReportTransaction } from "./editorial-report-service";
 
 function repositoryWithRoles(roles: readonly string[]) {
-  const withEditorialTransaction = vi.fn(async (operation: Parameters<EditorialReportRepository["withEditorialTransaction"]>[0]) => {
+  const withEditorialTransaction = vi.fn(async <T>(
+    operation: (transaction: EditorialReportTransaction) => Promise<T>
+  ): Promise<T> => {
     return operation({
       async getRolesForUser() { return roles; },
       async getReport() { return null; },
