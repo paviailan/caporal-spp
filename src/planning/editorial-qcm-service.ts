@@ -1,4 +1,5 @@
 import { createServerAuthContext } from "./server-auth";
+import { authorizeEditorialAction } from "./editorial-authorization";
 import {
   CandidateQcmRpcError,
   moveCandidateQuestionReportIntoReviewRpc,
@@ -291,6 +292,18 @@ async function executeNeonEditorial(
  */
 export function createNeonEditorialQcmService(dependencies: NeonEditorialQcmServiceDependencies) {
   return {
+    getQuestion(input: { questionId: unknown }): Promise<EditorialQcmServiceResponse> {
+      return executeNeonEditorial(dependencies, async actorId => {
+        const questionId = uuid(input.questionId, "questionId");
+        return dependencies.repository.withEditorialTransaction(async transaction => {
+          await authorizeEditorialAction({ repository: transaction, authenticatedUserId: actorId, action: "questions.read" });
+          const question = await transaction.getQuestion(questionId);
+          if (!question) throw new Error("Question was not found");
+          return question;
+        });
+      });
+    },
+
     listReports(input: { status?: unknown; limit?: unknown; offset?: unknown }): Promise<EditorialQcmServiceResponse> {
       return executeNeonEditorial(dependencies, async actorId => {
         const statuses = ["open", "in-review", "resolved"] as const;
