@@ -159,13 +159,13 @@ describe("transactional editorial report service", () => {
   });
 
   it("allows only an administrator to publish after every required review", async () => {
-    const incomplete = fixture(["admin"], { question: { ...question(), reviews: [] } });
+    const incomplete = fixture(["admin"], { question: { ...question(), status: "draft", reviews: [] } });
     await expect(publishEditorialQuestion({
       repository: incomplete.repository, authenticatedUserId: userId,
       questionId: "Q-SERVICE-001", publishedAt: eventAt
     })).rejects.toThrow(/Missing source validation/);
 
-    const ready = fixture(["admin"]);
+    const ready = fixture(["admin"], { question: { ...question(), status: "pedagogical-review" } });
     const published = await publishEditorialQuestion({
       repository: ready.repository, authenticatedUserId: userId,
       questionId: "Q-SERVICE-001", publishedAt: eventAt
