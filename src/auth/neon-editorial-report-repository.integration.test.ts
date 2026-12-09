@@ -37,8 +37,12 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
     const qcmMigration = await readFile(
       new URL("../../database/neon/migrations/0002_qcm_editorial.sql", import.meta.url), "utf8"
     );
+    const candidatePracticeMigration = await readFile(
+      new URL("../../database/neon/migrations/0003_candidate_practice.sql", import.meta.url), "utf8"
+    );
     await pool.query(roleMigration);
     await pool.query(qcmMigration);
+    await pool.query(candidatePracticeMigration);
 
     await pool.query('insert into auth."user" (id) values ($1), ($2)', [editorId, candidateId]);
     await pool.query(
@@ -128,6 +132,57 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
     expect(candidate).toMatchObject({ status: 403 });
     const result = await pool.query('select status from app_private.question_reports where id = $1', [reportId]);
     expect(result.rows[0].status).toBe("open");
+  });
+
+  it("persists candidate sessions, exact issued versions and idempotent answer attempts", async () => {
+    await pool.query(
+      "update app_private.questions set status = 'published' where id = $1",
+      [questionId]
+    );
+    const session = await pool.query(
+      "insert into app_private.practice_sessions (candidate_id, track_id) values ($1, 'external-classic') returning id",
+      [candidateId]
+    );
+    const sessionId = session.rows[0].id as string;
+    const delivery = await pool.query(
+      `insert into app_private.issued_questions
+        (session_id, candidate_id, track_id, question_id, question_version)
+       values ($1, $2, 'external-classic', $3, 1)
+       returning id, delivery_token`,
+      [sessionId, candidateId, questionId]
+    );
+    const deliveryId = delivery.rows[0].id as string;
+    expect(delivery.rows[0].delivery_token).toBeTruthy();
+
+    await pool.query(
+      `insert into app_private.practice_attempts
+        (issued_question_id, session_id, candidate_id, question_id, question_version,
+         selected_option_id, is_correct, idempotency_key)
+       values ($1, $2, $3, $4, 1, $5, false, $6)`,
+      [deliveryId, sessionId, candidateId, questionId, optionIds[1],
+       "20000000-0000-4000-8000-000000000009"]
+    );
+    await expect(pool.query(
+      `insert into app_private.practice_attempts
+        (issued_question_id, session_id, candidate_id, question_id, question_version,
+         selected_option_id, is_correct, idempotency_key)
+       values ($1, $2, $3, $4, 1, $5, false, $6)`,
+      [deliveryId, sessionId, candidateId, questionId, optionIds[1],
+       "20000000-0000-4000-8000-000000000010"]
+    )).rejects.toMatchObject({ code: "23505" });
+
+    await expect(pool.query(
+      `insert into app_private.issued_questions
+        (session_id, candidate_id, track_id, question_id, question_version)
+       values ($1, $2, 'external-classic', $3, 1)`,
+      [sessionId, editorId, questionId]
+    )).rejects.toMatchObject({ code: "23503" });
+
+    const attempt = await pool.query(
+      "select is_correct, selected_option_id from app_private.practice_attempts where issued_question_id = $1",
+      [deliveryId]
+    );
+    expect(attempt.rows[0]).toMatchObject({ is_correct: false, selected_option_id: optionIds[1] });
   });
 
   it("reviews and resolves through the Neon application service, persisting a new version and audit history", async () => {
