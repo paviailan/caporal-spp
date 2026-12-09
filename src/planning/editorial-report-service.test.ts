@@ -139,7 +139,7 @@ describe("transactional editorial report service", () => {
   });
 
   it("enforces ordered source and pedagogical reviews and requires explicit publication", async () => {
-    const db = fixture(["editor"]);
+    const db = fixture(["editor"], { question: { ...question(), status: "draft", reviews: [] } });
     await expect(reviewEditorialQuestion({
       repository: db.repository, authenticatedUserId: userId, questionId: "Q-SERVICE-001",
       stage: "pedagogical", decision: "approved", reviewedAt: eventAt
