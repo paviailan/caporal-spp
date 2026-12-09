@@ -341,6 +341,10 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
     const sessions = await candidateRepository.listSessions(candidateId, "external-classic");
     expect(sessions.some(item => item.id === session.id && item.status === "active")).toBe(true);
     expect(sessions.reduce((total, item) => total + item.totalAttempts, 0)).toBe(2);
+    const editorSessions = await candidateRepository.listSessions(editorId, "external-classic");
+    expect(editorSessions.some(item => item.id === session.id)).toBe(false);
+    await expect(candidateRepository.closeSession(editorId, session.id, "completed"))
+      .rejects.toThrow("Candidate practice session was not found");
 
     const progress = await candidateRepository.getProgress(candidateId, "external-classic", "2026-12-09");
     expect(progress.totalAttempts).toBe(2);
