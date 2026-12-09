@@ -1,10 +1,9 @@
-import type { Pool, PoolClient, QueryResult } from "pg";
+import type { PoolClient } from "pg";
 import type { EditorialReportEvent, EditorialReportRepository, EditorialReportTransaction } from "../planning/editorial-report-service";
 import type { QuestionReport, QuestionReportDecision, QuestionReportStatus } from "../planning/question-reports";
 import type { BankQuestion, EditorialReview, QuestionSourceReference, QuestionVersion } from "../planning/question-bank";
 import { createPostgresEditorialAuthorizationRepository } from "./postgres-editorial-authorization";
 
-type Db = Pick<PoolClient, "query">;
 type Row = Record<string, unknown>;
 
 function dateOnly(value: unknown): string {
@@ -228,9 +227,9 @@ export function createNeonEditorialReportRepository(pool: NeonEditorialPool): Ed
               for (const source of version.sources) {
                 await client.query(
                   `insert into app_private.question_sources
-                    (id, question_id, version, source_type, title, issuer, reference, url, published_at, verified_at, license_note)
-                   values ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9::date, $10::date, $11)`,
-                  [source.id, question.id, version.version, toDb(source.type), source.title, source.issuer, source.reference, source.url ?? null, source.publishedAt ?? null, source.verifiedAt, source.licenseNote ?? null]
+                    (question_id, version, source_type, title, issuer, reference, url, published_at, verified_at, license_note)
+                   values ($1::uuid, $2, $3, $4, $5, $6, $7, $8::date, $9::date, $10)`,
+                  [question.id, version.version, toDb(source.type), source.title, source.issuer, source.reference, source.url ?? null, source.publishedAt ?? null, source.verifiedAt, source.licenseNote ?? null]
                 );
               }
             }
