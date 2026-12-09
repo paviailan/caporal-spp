@@ -1,14 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ start: vi.fn() }));
+const mocks = vi.hoisted(() => ({ start: vi.fn(), list: vi.fn() }));
 vi.mock("@/auth/neon-candidate-service", () => ({
-  neonCandidateQcmService: { startSession: mocks.start }
+  neonCandidateQcmService: { startSession: mocks.start, listSessions: mocks.list }
 }));
 
-import { POST } from "./route";
+import { GET, POST } from "./route";
 
-describe("POST practice sessions route", () => {
-  beforeEach(() => mocks.start.mockReset());
+describe("practice sessions routes", () => {
+  beforeEach(() => { mocks.start.mockReset(); mocks.list.mockReset(); });
+
+  it("lists only the track requested by the caller, with ownership enforced by the service", async () => {
+    mocks.list.mockResolvedValue({ status: 200, body: { data: [] } });
+    const response = await GET(new Request("https://example.test/api/practice-sessions?track=external-spv"));
+    expect(response.status).toBe(200);
+    expect(mocks.list).toHaveBeenCalledWith({ track: "external-spv" });
+  });
 
   it("rejects malformed JSON before calling the service", async () => {
     const response = await POST(new Request("https://example.test/api/practice-sessions", {
