@@ -52,6 +52,7 @@ export interface QuestionEditorialEvent {
 
 export interface EditorialReportTransaction extends EditorialAuthorizationRepository {
   appendQuestionEvent(event: QuestionEditorialEvent): Promise<void>;
+  recordQuestionReview(questionId: string, version: number, review: EditorialReview): Promise<void>;
   listReports(filter: EditorialReportQueueFilter): Promise<EditorialReportQueuePage>;
   getReport(reportId: string): Promise<QuestionReport | null>;
   getQuestion(questionId: string): Promise<BankQuestion | null>;
@@ -282,6 +283,7 @@ export async function reviewEditorialQuestion(input: {
       status: nextStatus,
       reviews: [...question.reviews, review]
     };
+    await transaction.recordQuestionReview(question.id, question.currentVersion, review);
     await transaction.updateQuestion(updated, question.currentVersion);
     await transaction.appendQuestionEvent({
       questionId: question.id,
