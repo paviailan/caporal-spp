@@ -197,10 +197,10 @@ function mapFailure(error: unknown): EditorialQcmServiceResponse {
     if (/not found|was not found/.test(detail)) {
       return errorResponse(404, "not_found", "Le signalement ou la question est introuvable.");
     }
-    if (/already been resolved|already resolved|no longer current|changed concurrently|only an open report/.test(detail)) {
+    if (/already been resolved|already resolved|already been reviewed|no longer current|changed concurrently|only an open report|already published/.test(detail)) {
       return errorResponse(409, "conflict", "Le signalement ou la version de la question a changé. Actualisez la file avant de réessayer.");
     }
-    if (/must |unsupported|contains unsupported|invalid|requires|is required|cannot |needs |missing /.test(detail)) {
+    if (/must |unsupported|contains unsupported|invalid|requires|is required|not required|awaiting|cannot |needs |missing /.test(detail)) {
       return errorResponse(400, "invalid_request", error.message);
     }
   }
