@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, 'audit/**', 'migration/**']
   pull_request:
-    branches: [main, 'audit/**']
+    branches: [main, 'audit/**', 'migration/**']
 
 jobs:
   quality:
