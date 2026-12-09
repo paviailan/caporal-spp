@@ -266,6 +266,43 @@ export function createNeonCandidatePracticeRepository(pool: NeonCandidatePool): 
         if (!session) throw new CandidatePracticeNotFoundError("Candidate practice session was not found");
         if (session.status !== "active") throw new CandidatePracticeConflictError("Candidate practice session is not active");
 
+        await client.query(
+          `update app_private.issued_questions iq
+              set consumed_at = now()
+             from app_private.questions q
+            where iq.question_id = q.id
+              and iq.session_id = $1::uuid and iq.candidate_id = $2::uuid
+              and iq.consumed_at is null and q.status in ('suspended','archived')`,
+          [sessionId, candidateId]
+        );
+        const pending = await client.query(
+          `select iq.delivery_token, iq.issued_at, iq.question_id, iq.question_version,
+                  q.track_id, q.domain_id, q.chapter_id, q.learning_objective_id,
+                  qv.prompt, qv.difficulty, qv.estimated_seconds
+             from app_private.issued_questions iq
+             join app_private.questions q on q.id = iq.question_id
+             join app_private.question_versions qv
+               on qv.question_id = iq.question_id and qv.version = iq.question_version
+            where iq.session_id = $1::uuid and iq.candidate_id = $2::uuid
+              and iq.consumed_at is null
+            order by iq.issued_at desc
+            limit 1
+            for update of iq`,
+          [sessionId, candidateId]
+        );
+        if (pending.rows[0]) {
+          const pendingQuestion = pending.rows[0];
+          const options = await client.query(
+            `select id, option_text from app_private.question_options
+              where question_id = $1::uuid and version = $2 order by position`,
+            [pendingQuestion.question_id, pendingQuestion.question_version]
+          );
+          return mapIssued({
+            ...pendingQuestion,
+            delivery_token: pendingQuestion.delivery_token
+          }, options.rows);
+        }
+
         const selected = await client.query(
           `select q.id as question_id, q.track_id, q.domain_id, q.chapter_id,
                   q.learning_objective_id, qv.version as question_version, qv.prompt,
