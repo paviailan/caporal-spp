@@ -1,8 +1,11 @@
 export interface AuthEnvironment {
   readonly databaseUrl: string;
-  readonly directUrl: string;
   readonly betterAuthSecret: string;
   readonly betterAuthUrl: string;
+}
+
+export interface MigrationEnvironment {
+  readonly directUrl: string;
 }
 
 export type RuntimeEnvironment = Record<string, string | undefined>;
@@ -38,21 +41,16 @@ function parsePostgresUrl(value: string | undefined, name: string): URL {
 }
 
 /**
- * Validates server-only environment variables. Never log the input values:
- * database URLs and BETTER_AUTH_SECRET contain credentials.
+ * Runtime-only configuration. The direct migration credential is deliberately
+ * not required or returned to the application runtime.
  */
 export function parseAuthEnvironment(
   env: RuntimeEnvironment,
   nodeEnv: string | undefined = env.NODE_ENV
 ): AuthEnvironment {
   const pooled = parsePostgresUrl(env.DATABASE_URL, "DATABASE_URL");
-  const direct = parsePostgresUrl(env.DIRECT_URL, "DIRECT_URL");
-
   if (!pooled.hostname.includes("-pooler.")) {
     throw new AuthEnvironmentError("DATABASE_URL must use Neon's pooled endpoint for application traffic");
-  }
-  if (direct.hostname.includes("-pooler.")) {
-    throw new AuthEnvironmentError("DIRECT_URL must use Neon's direct endpoint for schema operations");
   }
 
   const secret = env.BETTER_AUTH_SECRET;
@@ -85,8 +83,16 @@ export function parseAuthEnvironment(
 
   return Object.freeze({
     databaseUrl: pooled.toString(),
-    directUrl: direct.toString(),
     betterAuthSecret: secret,
     betterAuthUrl: authUrl.toString().replace(/\/$/, "")
   });
+}
+
+/** Direct connection reserved for schema/migration tooling, never app requests. */
+export function parseMigrationEnvironment(env: RuntimeEnvironment): MigrationEnvironment {
+  const direct = parsePostgresUrl(env.DIRECT_URL, "DIRECT_URL");
+  if (direct.hostname.includes("-pooler.")) {
+    throw new AuthEnvironmentError("DIRECT_URL must use Neon's direct endpoint for schema operations");
+  }
+  return Object.freeze({ directUrl: direct.toString() });
 }
