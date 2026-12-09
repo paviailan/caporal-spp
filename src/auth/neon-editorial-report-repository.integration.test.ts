@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { getTrackPedagogicalCatalog } from "../planning/catalog";
 import { createNeonEditorialQcmService } from "../planning/editorial-qcm-service";
 import { createNeonEditorialReportRepository } from "./neon-editorial-report-repository";
+import { createNeonCandidatePracticeRepository } from "./neon-candidate-practice-repository";
 
 const adminUrl = process.env.AUTH_TEST_DATABASE_URL;
 const integration = describe.skipIf(!adminUrl)("Neon editorial report repository", () => {
@@ -21,6 +22,7 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
   const adminPool = new Pool({ connectionString: adminUrl });
   let pool: Pool;
   let repository: ReturnType<typeof createNeonEditorialReportRepository>;
+  let candidateRepository: ReturnType<typeof createNeonCandidatePracticeRepository>;
 
   beforeAll(async () => {
     await adminPool.query(`drop database if exists ${databaseName} with (force)`);
@@ -109,6 +111,7 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
       seedClient.release();
     }
     repository = createNeonEditorialReportRepository(pool);
+    candidateRepository = createNeonCandidatePracticeRepository(pool);
   });
 
   afterAll(async () => {
@@ -247,6 +250,93 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
       [deliveryId]
     );
     expect(attempt.rows[0]).toMatchObject({ is_correct: false, selected_option_id: optionIds[1] });
+  });
+
+  it("runs the candidate QCM flow transactionally without leaking answer keys before submission", async () => {
+    await pool.query(
+      "update app_private.questions set status = 'published' where id = $1",
+      [questionId]
+    );
+    const session = await candidateRepository.startSession(candidateId, "external-classic");
+    expect(session).toMatchObject({ track: "external-classic", status: "active" });
+
+    const issued = await candidateRepository.issueNextQuestion(candidateId, session.id);
+    expect(issued).not.toBeNull();
+    expect(JSON.stringify(issued)).not.toContain("correctOptionId");
+    expect(JSON.stringify(issued)).not.toContain("explanation");
+    expect(issued?.question.options).toHaveLength(4);
+    if (!issued) throw new Error("Expected a published question to be issued");
+
+    const wrongOption = optionIds[1];
+    const idempotencyKey = "20000000-0000-4000-8000-000000000030";
+    const answer = await candidateRepository.submitAnswer({
+      candidateId,
+      sessionId: session.id,
+      deliveryToken: issued.deliveryToken,
+      selectedOptionId: wrongOption,
+      idempotencyKey,
+      errorCategory: "knowledge-gap"
+    });
+    expect(answer).toMatchObject({
+      correct: false,
+      selectedOptionId: wrongOption,
+      correction: {
+        correctOptionId: optionIds[0],
+        explanation: "Trois plus un font quatre."
+      }
+    });
+
+    const retry = await candidateRepository.submitAnswer({
+      candidateId,
+      sessionId: session.id,
+      deliveryToken: issued.deliveryToken,
+      selectedOptionId: wrongOption,
+      idempotencyKey,
+      errorCategory: "knowledge-gap"
+    });
+    expect(retry.attemptId).toBe(answer.attemptId);
+
+    await expect(candidateRepository.submitAnswer({
+      candidateId,
+      sessionId: session.id,
+      deliveryToken: issued.deliveryToken,
+      selectedOptionId: optionIds[0],
+      idempotencyKey,
+      errorCategory: undefined
+    })).rejects.toThrow("Idempotency key was already used with a different answer");
+
+    await expect(candidateRepository.submitAnswer({
+      candidateId,
+      sessionId: session.id,
+      deliveryToken: issued.deliveryToken,
+      selectedOptionId: wrongOption,
+      idempotencyKey: "20000000-0000-4000-8000-000000000031"
+    })).rejects.toThrow("Question delivery has already been consumed");
+
+    await expect(candidateRepository.issueNextQuestion(editorId, session.id))
+      .rejects.toThrow("Candidate practice session was not found");
+
+    const report = await candidateRepository.submitReport({
+      candidateId,
+      sessionId: session.id,
+      deliveryToken: issued.deliveryToken,
+      category: "incorrect-answer",
+      description: "La correction semble erronée.",
+      suggestedAnswer: "Vérifier la formulation."
+    });
+    expect(report).toMatchObject({
+      questionId,
+      questionVersion: 2,
+      category: "incorrect-answer",
+      status: "open"
+    });
+    await expect(candidateRepository.submitReport({
+      candidateId,
+      sessionId: session.id,
+      deliveryToken: issued.deliveryToken,
+      category: "incorrect-answer",
+      description: "Deuxième signalement."
+    })).rejects.toThrow("A report already exists for this question delivery");
   });
 
 
