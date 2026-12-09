@@ -186,6 +186,19 @@ function mapReport(row: Row): CandidateQuestionReport {
   };
 }
 
+export interface CandidatePracticeRepository {
+  startSession(candidateId: string, examTrack: ExamTrack): Promise<CandidatePracticeSession>;
+  issueNextQuestion(candidateId: string, sessionId: string, filters?: CandidateQuestionFilters): Promise<CandidateIssuedQuestion | null>;
+  submitAnswer(input: {
+    candidateId: string; sessionId: string; deliveryToken: string;
+    selectedOptionId: string; idempotencyKey: string; errorCategory?: LearningErrorCategory;
+  }): Promise<CandidatePracticeAnswer>;
+  submitReport(input: {
+    candidateId: string; sessionId: string; deliveryToken: string;
+    category: QuestionReportCategory; description: string; suggestedAnswer?: string;
+  }): Promise<CandidateQuestionReport>;
+}
+
 async function withTransaction<T>(pool: NeonCandidatePool, operation: (client: NeonCandidateClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
   let active = false;
@@ -206,7 +219,7 @@ async function withTransaction<T>(pool: NeonCandidatePool, operation: (client: N
   }
 }
 
-export function createNeonCandidatePracticeRepository(pool: NeonCandidatePool) {
+export function createNeonCandidatePracticeRepository(pool: NeonCandidatePool): CandidatePracticeRepository {
   return {
     async startSession(candidateId: string, examTrack: ExamTrack): Promise<CandidatePracticeSession> {
       return withTransaction(pool, async client => {
