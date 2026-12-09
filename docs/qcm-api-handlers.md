@@ -1,6 +1,6 @@
 # Handlers applicatifs QCM — candidat
 
-Statut : handlers métier et adaptateur RPC typé testés unitairement ; RPC SQL exécutées sur PostgreSQL 16 jetable. Aucune route Next.js, authentification Supabase Auth réelle ni projet Supabase distant n'est connecté.
+Statut : handlers candidat et adaptateur RPC historique restent en place ; le flux éditorial de signalements dispose désormais de routes Next.js dédiées Better Auth + Neon. Aucun projet Supabase distant ni base Neon réelle n'est connecté.
 
 ## Fonctions livrées
 
@@ -194,3 +194,14 @@ La validation reste limitée aux factories de transport injectables. Aucun endpo
 La liste d'origines de confiance est maintenant copiée et figée à la création des handlers : une modification ultérieure du tableau de configuration appelant ne peut pas ajouter un domaine autorisé. Les options de transport utilisées par les handlers sont capturées au démarrage.
 
 CI push n°440 : 387 tests réussis sur 32 fichiers, TypeScript, build de production, audit npm sans vulnérabilité et tests PostgreSQL/RLS/RPC réussis. [Détails CI](https://github.com/paviailan/caporal-spp/actions/runs/47673343295).
+
+
+## Routes éditoriales Better Auth + Neon
+
+Les opérations de revue et de résolution des signalements sont désormais exposées par :
+- `POST /api/admin/question-reports/:reportId/review`
+- `POST /api/admin/question-reports/:reportId/resolve`
+
+Ces routes chargent à la demande le service Neon côté serveur, authentifient avec Better Auth, puis utilisent le dépôt PostgreSQL transactionnel décrit dans `docs/neon-editorial-report-repository.md`. Les rôles proviennent exclusivement de `app_private.user_roles`. Le corps JSON ne peut pas fournir l'identité ni les rôles.
+
+La file de signalements (`GET`), la validation des sources/compétences, la publication et les routes du parcours candidat ne sont pas encore raccordées à Neon. Les anciennes RPC Supabase restent uniquement pour compatibilité avec les handlers existants.
