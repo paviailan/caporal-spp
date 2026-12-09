@@ -117,6 +117,33 @@ export function createNeonEditorialReportRepository(pool: NeonEditorialPool): Ed
               return { rows: result.rows as { role: string }[] };
             }
           }),
+          async listReports(filter) {
+            const status = filter.status ? toDb(filter.status) : null;
+            const [rows, count] = await Promise.all([
+              client.query(
+                `select id, reporter_id, question_id, question_version, prompt_snapshot,
+                        category, description, suggested_answer, status, decision,
+                        admin_comment, reviewed_at, resolved_by, resolved_at, created_at
+                   from app_private.question_reports
+                  where ($1::text is null or status = $1)
+                  order by created_at desc, id desc
+                  limit $2 offset $3`,
+                [status, filter.limit, filter.offset]
+              ),
+              client.query(
+                `select count(*)::int as total
+                   from app_private.question_reports
+                  where ($1::text is null or status = $1)`,
+                [status]
+              )
+            ]);
+            return {
+              items: rows.rows.map(mapReport),
+              total: requiredNumber(count.rows[0] ?? {}, "total"),
+              limit: filter.limit,
+              offset: filter.offset
+            };
+          },
           async getReport(reportId) {
             const result = await client.query(
               `select id, reporter_id, question_id, question_version, prompt_snapshot,

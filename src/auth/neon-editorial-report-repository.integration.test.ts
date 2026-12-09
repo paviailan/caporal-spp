@@ -132,6 +132,18 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
     });
   }
 
+  it("lists reports with status filtering and pagination only for authorized editorial users", async () => {
+    const editorQueue = await serviceFor(editorId).listReports({ status: "open", limit: 1, offset: 0 });
+    expect(editorQueue).toMatchObject({
+      status: 200,
+      body: { data: { total: 1, limit: 1, offset: 0, items: [{ id: reportId, status: "open" }] } }
+    });
+    const emptyQueue = await serviceFor(editorId).listReports({ status: "resolved", limit: 10, offset: 0 });
+    expect(emptyQueue).toMatchObject({ status: 200, body: { data: { total: 0, items: [] } } });
+    const candidateQueue = await serviceFor(candidateId).listReports({});
+    expect(candidateQueue).toMatchObject({ status: 403 });
+  });
+
   it("rejects unauthenticated and candidate access without changing the report", async () => {
     const unauthenticated = await serviceFor(null).moveReportIntoReview({ reportId });
     expect(unauthenticated).toMatchObject({ status: 401 });

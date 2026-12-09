@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getTrackPedagogicalCatalog } from "./catalog";
 import {
+  listQuestionReports,
   moveQuestionReportIntoReview,
   resolveEditorialQuestionReport,
   type EditorialReportRepository,
@@ -78,6 +79,9 @@ function fixture(roles: readonly string[], options: {
       expect(id).toBe(userId);
       return roles;
     },
+    async listReports(filter) {
+      return { items: [], total: 0, limit: filter.limit, offset: filter.offset };
+    },
     async getReport(id) {
       calls.reportReads++;
       return id === reportId ? storedReport : null;
@@ -106,6 +110,27 @@ function fixture(roles: readonly string[], options: {
 }
 
 describe("transactional editorial report service", () => {
+  it("allows editor and expert roles to read the queue while denying candidates", async () => {
+    const editorDb = fixture(["editor"]);
+    const editorPage = await listQuestionReports({
+      repository: editorDb.repository, authenticatedUserId: userId,
+      filter: { status: "open", limit: 20, offset: 0 }
+    });
+    expect(editorPage).toMatchObject({ items: [], total: 0, limit: 20, offset: 0 });
+
+    const expertDb = fixture(["expert_validator"]);
+    await expect(listQuestionReports({
+      repository: expertDb.repository, authenticatedUserId: userId,
+      filter: { limit: 10, offset: 0 }
+    })).resolves.toMatchObject({ total: 0 });
+
+    const candidateDb = fixture(["candidate"]);
+    await expect(listQuestionReports({
+      repository: candidateDb.repository, authenticatedUserId: userId,
+      filter: { limit: 10, offset: 0 }
+    })).rejects.toThrow(/insufficient editorial permissions/);
+  });
+
   it("allows an editor to move an open report into review and records an audit event", async () => {
     const db = fixture(["editor"]);
     const result = await moveQuestionReportIntoReview({
