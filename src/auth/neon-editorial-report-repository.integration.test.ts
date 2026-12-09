@@ -64,38 +64,46 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
       [catalog.track, domain.id, chapter.id, objectiveId, chapter.learningObjectives[0]]
     );
 
-    await pool.query("begin");
-    await pool.query(
+    const seedClient = await pool.connect();
+    try {
+      await seedClient.query("begin");
+      await seedClient.query(
       `insert into app_private.questions
         (id,stable_key,track_id,domain_id,chapter_id,learning_objective_id,status,current_version)
        values ($1,'integration-question',$2,$3,$4,$5,'draft',1)`,
       [questionId, catalog.track, domain.id, chapter.id, objectiveId]
     );
-    await pool.query(
+    await seedClient.query(
       `insert into app_private.question_versions
         (question_id,version,prompt,explanation,difficulty,estimated_seconds,correct_option_id)
        values ($1,1,'Combien font 2 + 2 ?','La somme vaut quatre.',1,30,$2)`,
       [questionId, "20000000-0000-4000-8000-000000000005"]
     );
     for (let index = 0; index < optionIds.length; index++) {
-      await pool.query(
+      await seedClient.query(
         'insert into app_private.question_options (id,question_id,version,option_text,position) values ($1,$2,1,$3,$4)',
         [optionIds[index], questionId, ["4","3","5","6"][index], index + 1]
       );
     }
-    await pool.query(
+    await seedClient.query(
       `insert into app_private.question_sources
         (question_id,version,source_type,title,issuer,reference,verified_at,license_note)
        values ($1,1,'original_content','Contenu original','Équipe pédagogique','TEST-001','2026-12-09','Création originale')`,
       [questionId]
     );
-    await pool.query(
+    await seedClient.query(
       `insert into app_private.question_reports
         (id,reporter_id,question_id,question_version,prompt_snapshot,category,description)
        values ($1,$2,$3,1,'Combien font 2 + 2 ?','incorrect_answer','La correction semble erronée.')`,
       [reportId, candidateId, questionId]
     );
-    await pool.query("commit");
+      await seedClient.query("commit");
+    } catch (error) {
+      await seedClient.query("rollback");
+      throw error;
+    } finally {
+      seedClient.release();
+    }
     repository = createNeonEditorialReportRepository(pool);
   });
 
