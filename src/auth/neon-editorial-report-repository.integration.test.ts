@@ -25,7 +25,7 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
   let candidateRepository: ReturnType<typeof createNeonCandidatePracticeRepository>;
 
   beforeAll(async () => {
-    await adminPool.query(`drop database if exists ${databaseName} with (force)`);
+    await adminPool.query(`drop database if exists ${databaseName}`);
     await adminPool.query(`create database ${databaseName}`);
     const url = new URL(adminUrl!);
     url.pathname = `/${databaseName}`;
@@ -116,7 +116,7 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
 
   afterAll(async () => {
     if (pool) await pool.end();
-    await adminPool.query(`drop database if exists ${databaseName} with (force)`);
+    await adminPool.query(`drop database if exists ${databaseName}`);
     await adminPool.end();
   });
 
