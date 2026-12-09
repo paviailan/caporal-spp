@@ -376,7 +376,7 @@ export function createNeonCandidatePracticeRepository(pool: NeonCandidatePool): 
             (issued_question_id, session_id, candidate_id, question_id, question_version,
              selected_option_id, is_correct, idempotency_key, error_category)
            values ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6::uuid, $7, $8::uuid, $9)
-           returning id, question_id, question_version, session_id, selected_option_id,
+           returning id as attempt_id, question_id, question_version, session_id, selected_option_id,
                      is_correct, answered_at, error_category`,
           [delivery.id, input.sessionId, input.candidateId, delivery.question_id,
            delivery.question_version, input.selectedOptionId, correct, input.idempotencyKey,
