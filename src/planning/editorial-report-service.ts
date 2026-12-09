@@ -6,7 +6,14 @@ import {
   type QuestionReportDecision,
   type ResolveQuestionReportInput
 } from "./question-reports";
-import type { BankQuestion } from "./question-bank";
+import {
+  getQuestionPublicationBlockers,
+  publishBankQuestion,
+  type BankQuestion,
+  type EditorialReview,
+  type EditorialReviewStage,
+  type EditorialReviewDecision
+} from "./question-bank";
 import {
   authorizeEditorialAction,
   type EditorialAction,
@@ -34,7 +41,17 @@ export interface EditorialReportQueuePage {
   offset: number;
 }
 
+export interface QuestionEditorialEvent {
+  questionId: string;
+  version: number;
+  actorId: string;
+  eventType: "review_recorded" | "published";
+  createdAt: string;
+  payload: { stage?: EditorialReviewStage; decision?: EditorialReviewDecision };
+}
+
 export interface EditorialReportTransaction extends EditorialAuthorizationRepository {
+  appendQuestionEvent(event: QuestionEditorialEvent): Promise<void>;
   listReports(filter: EditorialReportQueueFilter): Promise<EditorialReportQueuePage>;
   getReport(reportId: string): Promise<QuestionReport | null>;
   getQuestion(questionId: string): Promise<BankQuestion | null>;
@@ -196,5 +213,119 @@ export async function listQuestionReports(input: {
       action: "question-reports.read"
     });
     return transaction.listReports(input.filter);
+  });
+}
+
+
+function reviewAction(stage: EditorialReviewStage): EditorialAction {
+  if (stage === "source") return "questions.approve-source";
+  if (stage === "pedagogical") return "questions.approve-pedagogical";
+  return "questions.approve-expert";
+}
+
+/** Records one review for the current version and advances its editorial gate. */
+export async function reviewEditorialQuestion(input: {
+  repository: EditorialReportRepository;
+  authenticatedUserId: string;
+  questionId: string;
+  stage: EditorialReviewStage;
+  decision: EditorialReviewDecision;
+  comment?: string;
+  reviewedAt: string;
+}): Promise<BankQuestion> {
+  assertActorId(input.authenticatedUserId);
+  assertReportId(input.questionId);
+  assertEventTimestamp(input.reviewedAt);
+  return input.repository.withEditorialTransaction(async transaction => {
+    const authorization = await authorizeEditorialAction({
+      repository: transaction,
+      authenticatedUserId: input.authenticatedUserId,
+      action: reviewAction(input.stage)
+    });
+    const question = await transaction.getQuestion(input.questionId);
+    if (!question) throw new Error("Question was not found");
+    const catalog = getTrackPedagogicalCatalog(question.track);
+    const domain = catalog.domains.find(item => item.id === question.domainId);
+    if (!domain) throw new Error("Question domain was not found");
+    if (input.stage === "expert" && !domain.requiresExpertValidation) {
+      throw new Error("Expert validation is not required for this question domain");
+    }
+    const current = new Map(question.reviews.map(review => [review.stage, review]));
+    if (current.has(input.stage)) throw new Error("This editorial stage has already been reviewed for the current version");
+    if (input.stage === "source" && !["draft", "source-check"].includes(question.status)) {
+      throw new Error("Question is not awaiting source validation");
+    }
+    if (input.stage === "pedagogical" && current.get("source")?.decision !== "approved") {
+      throw new Error("Source validation must be approved before pedagogical review");
+    }
+    if (input.stage === "expert") {
+      if (current.get("source")?.decision !== "approved" || current.get("pedagogical")?.decision !== "approved") {
+        throw new Error("Source and pedagogical validations must be approved before expert validation");
+      }
+    }
+    const review: EditorialReview = {
+      stage: input.stage,
+      decision: input.decision,
+      reviewerId: authorization.userId,
+      reviewedAt: input.reviewedAt.slice(0, 10),
+      ...(input.comment ? { comment: input.comment } : {})
+    };
+    const nextStatus = input.decision === "rejected"
+      ? "update-needed"
+      : input.stage === "source"
+        ? "pedagogical-review"
+        : input.stage === "expert"
+          ? "expert-validation"
+          : question.status;
+    const updated: BankQuestion = {
+      ...question,
+      status: nextStatus,
+      reviews: [...question.reviews, review]
+    };
+    await transaction.updateQuestion(updated, question.currentVersion);
+    await transaction.appendQuestionEvent({
+      questionId: question.id,
+      version: question.currentVersion,
+      actorId: authorization.userId,
+      eventType: "review_recorded",
+      createdAt: input.reviewedAt,
+      payload: { stage: input.stage, decision: input.decision }
+    });
+    return updated;
+  });
+}
+
+/** Publishing is an explicit admin-only action and rechecks every gate transactionally. */
+export async function publishEditorialQuestion(input: {
+  repository: EditorialReportRepository;
+  authenticatedUserId: string;
+  questionId: string;
+  publishedAt: string;
+}): Promise<BankQuestion> {
+  assertActorId(input.authenticatedUserId);
+  assertReportId(input.questionId);
+  assertEventTimestamp(input.publishedAt);
+  return input.repository.withEditorialTransaction(async transaction => {
+    const authorization = await authorizeEditorialAction({
+      repository: transaction,
+      authenticatedUserId: input.authenticatedUserId,
+      action: "questions.publish"
+    });
+    const question = await transaction.getQuestion(input.questionId);
+    if (!question) throw new Error("Question was not found");
+    const catalog = getTrackPedagogicalCatalog(question.track);
+    const blockers = getQuestionPublicationBlockers(question, catalog);
+    if (blockers.length) throw new Error(`Question cannot be published: ${blockers.join("; ")}`);
+    const published = publishBankQuestion(question, catalog);
+    await transaction.updateQuestion(published, question.currentVersion);
+    await transaction.appendQuestionEvent({
+      questionId: question.id,
+      version: question.currentVersion,
+      actorId: authorization.userId,
+      eventType: "published",
+      createdAt: input.publishedAt,
+      payload: {}
+    });
+    return published;
   });
 }
