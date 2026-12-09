@@ -138,6 +138,7 @@ export function CandidateQcmWorkspace() {
       setSessionId(result.id);
       setIssued(null); setSelected(""); setAnswer(null);
       await loadNextQuestion(result.id);
+      await refreshOverview();
     } catch (caught) {
       setMessage(caught instanceof Error ? caught.message : "Impossible de démarrer la séance.");
     } finally { setLoading(false); }
