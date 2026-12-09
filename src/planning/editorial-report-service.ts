@@ -316,6 +316,7 @@ export async function publishEditorialQuestion(input: {
     const question = await transaction.getQuestion(input.questionId);
     if (!question) throw new Error("Question was not found");
     const catalog = getTrackPedagogicalCatalog(question.track);
+    if (question.status === "published") throw new Error("Question is already published");
     const blockers = getQuestionPublicationBlockers(question, catalog);
     if (blockers.length) throw new Error(`Question cannot be published: ${blockers.join("; ")}`);
     const published = publishBankQuestion(question, catalog);
