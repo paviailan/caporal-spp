@@ -11,6 +11,8 @@ import type { CandidateQcmServerAuthenticator } from "./candidate-qcm-service";
 import {
   listQuestionReports,
   moveQuestionReportIntoReview,
+  publishEditorialQuestion,
+  reviewEditorialQuestion,
   resolveEditorialQuestionReport,
   type EditorialReportRepository
 } from "./editorial-report-service";
@@ -304,6 +306,40 @@ export function createNeonEditorialQcmService(dependencies: NeonEditorialQcmServ
           repository: dependencies.repository,
           authenticatedUserId: actorId,
           filter: { ...(status ? { status: status as "open" | "in-review" | "resolved" } : {}), limit, offset }
+        });
+      });
+    },
+
+    reviewQuestion(input: { questionId: unknown; body: unknown }): Promise<EditorialQcmServiceResponse> {
+      return executeNeonEditorial(dependencies, async (actorId, now) => {
+        const questionId = uuid(input.questionId, "questionId");
+        const body = object(input.body, "body");
+        exactKeys(body, ["stage", "decision", "comment"], "body");
+        const stages = ["source", "pedagogical", "expert"] as const;
+        const decisions = ["approved", "rejected"] as const;
+        if (!stages.includes(body.stage as typeof stages[number])) fail("stage is unsupported");
+        if (!decisions.includes(body.decision as typeof decisions[number])) fail("decision is unsupported");
+        const comment = body.comment === undefined ? undefined : text(body.comment, "comment", 2000);
+        return reviewEditorialQuestion({
+          repository: dependencies.repository,
+          authenticatedUserId: actorId,
+          questionId,
+          stage: body.stage as typeof stages[number],
+          decision: body.decision as typeof decisions[number],
+          ...(comment ? { comment } : {}),
+          reviewedAt: now.toISOString()
+        });
+      });
+    },
+
+    publishQuestion(input: { questionId: unknown }): Promise<EditorialQcmServiceResponse> {
+      return executeNeonEditorial(dependencies, async (actorId, now) => {
+        const questionId = uuid(input.questionId, "questionId");
+        return publishEditorialQuestion({
+          repository: dependencies.repository,
+          authenticatedUserId: actorId,
+          questionId,
+          publishedAt: now.toISOString()
         });
       });
     },
