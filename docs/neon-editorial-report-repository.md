@@ -49,9 +49,19 @@ La CI lance une base PostgreSQL dédiée temporaire, exécute les deux migration
 - Le service historique basé sur RPC Supabase est conservé pour compatibilité ; il ne doit pas être utilisé dans les nouvelles routes Neon.
 - La route `GET /api/admin/question-reports` accepte `status`, `limit` (1–50) et `offset` (0–10000). Elle est réservée aux rôles `editor`, `expert_validator` et `admin` via le contrôle de rôle serveur.
 - Les routes `POST /api/admin/question-reports/:reportId/review` et `POST /api/admin/question-reports/:reportId/resolve` chargent le service Neon à la demande et délèguent l'authentification Better Auth ainsi que les opérations transactionnelles.
-- La validation source/pédagogique/expert et la publication ne sont pas encore migrées.
+- Les validations de version sont désormais transactionnelles : source puis pédagogique, puis expert si le domaine SPV l'exige. La publication reste une action distincte réservée à l'administrateur.
+- Les événements de validation et de publication sont conservés dans `question_editorial_events`, avec la version, l'acteur, la date et le type d'événement.
 - Les handlers QCM candidat (sessions, émission, réponses, signalements) utilisent encore les RPC Supabase.
 - Les permissions runtime PostgreSQL et la configuration de la connexion Neon dédiée doivent être finalisées avant toute connexion réelle.
 - Les migrations Supabase ne doivent jamais être exécutées directement sur Neon.
 
 Cette étape est une première tranche du backend PostgreSQL, pas encore un backend QCM complet ni une mise en production.
+
+
+### Validation et publication des questions
+
+- `POST /api/admin/questions/:questionId/reviews` accepte uniquement `stage` (`source`, `pedagogical`, `expert`), `decision` (`approved`, `rejected`) et un commentaire facultatif.
+- La validation source doit précéder la validation pédagogique. La validation experte est refusée pour les domaines qui ne la requièrent pas et obligatoire avant publication pour les domaines qui l'exigent.
+- Les éditeurs peuvent valider les sources et la pédagogie ; les experts-validateurs ne peuvent valider que l'étape experte ; les administrateurs peuvent effectuer toutes les étapes.
+- `POST /api/admin/questions/:questionId/publish` est réservé aux administrateurs et recontrôle tous les prérequis dans la transaction.
+- Chaque validation et publication ajoute un événement dans `app_private.question_editorial_events`. Une nouvelle version doit suivre son propre cycle de validation.
