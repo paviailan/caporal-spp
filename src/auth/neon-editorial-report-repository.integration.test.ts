@@ -42,9 +42,13 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
     const candidatePracticeMigration = await readFile(
       new URL("../../database/neon/migrations/0003_candidate_practice.sql", import.meta.url), "utf8"
     );
+    const pendingDeliveryMigration = await readFile(
+      new URL("../../database/neon/migrations/0004_one_pending_candidate_delivery.sql", import.meta.url), "utf8"
+    );
     await pool.query(roleMigration);
     await pool.query(qcmMigration);
     await pool.query(candidatePracticeMigration);
+    await pool.query(pendingDeliveryMigration);
 
     await pool.query('insert into auth."user" (id) values ($1), ($2)', [editorId, candidateId]);
     await pool.query(
