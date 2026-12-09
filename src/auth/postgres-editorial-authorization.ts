@@ -7,7 +7,7 @@ export interface EditorialRoleQueryResult {
 export interface EditorialRoleQueryable {
   query(
     sql: string,
-    parameters: readonly unknown[]
+    parameters: unknown[]
   ): Promise<EditorialRoleQueryResult>;
 }
 
