@@ -30,6 +30,10 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build
+        env:
+          DATABASE_URL: postgresql://ci:ci@ep-ci-pooler.eu-west-1.aws.neon.tech/ci?sslmode=require
+          BETTER_AUTH_SECRET: ci-only-not-a-real-secret-value-32chars-min
+          BETTER_AUTH_URL: https://caporal-ci.example.com
 
   database:
     runs-on: ubuntu-latest
