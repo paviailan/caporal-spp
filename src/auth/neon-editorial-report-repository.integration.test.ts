@@ -272,8 +272,7 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
     expect(resumedDelivery?.question.id).toBe(issued.question.id);
     expect(JSON.stringify(issued)).not.toContain("correctOptionId");
     expect(JSON.stringify(issued)).not.toContain("explanation");
-    expect(issued?.question.options).toHaveLength(4);
-    if (!issued) throw new Error("Expected a published question to be issued");
+    expect(issued.question.options).toHaveLength(4);
 
     const wrongOption = optionIds[1];
     const idempotencyKey = "20000000-0000-4000-8000-000000000030";
