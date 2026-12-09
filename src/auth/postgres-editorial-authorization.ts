@@ -35,7 +35,8 @@ export function createPostgresEditorialAuthorizationRepository(
            from app_private.user_roles
           where user_id = $1::uuid
             and revoked_at is null
-          order by role asc`,
+          order by role asc
+          for share`,
         [authenticatedUserId.toLowerCase()]
       );
 
