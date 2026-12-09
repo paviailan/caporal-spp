@@ -21,6 +21,9 @@ if (process.env.NODE_ENV !== "production") {
   globalForAuth.caporalSppAuthPool = pool;
 }
 
+/** Shared server-only PostgreSQL pool for Better Auth and application repositories. */
+export const authPool = pool;
+
 /**
  * Server-only Better Auth instance.
  * The application pool uses Neon's pooled endpoint. Schema changes must use
