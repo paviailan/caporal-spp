@@ -111,7 +111,12 @@ export function createNeonEditorialReportRepository(pool: NeonEditorialPool): Ed
         await client.query("begin");
         inTransaction = true;
         const transaction: EditorialReportTransaction = {
-          ...createPostgresEditorialAuthorizationRepository(client),
+          ...createPostgresEditorialAuthorizationRepository({
+            async query(sql, parameters) {
+              const result = await client.query(sql, parameters);
+              return { rows: result.rows as { role: string }[] };
+            }
+          }),
           async getReport(reportId) {
             const result = await client.query(
               `select id, reporter_id, question_id, question_version, prompt_snapshot,
