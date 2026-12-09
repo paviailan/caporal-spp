@@ -266,6 +266,10 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
 
     const issued = await candidateRepository.issueNextQuestion(candidateId, session.id);
     expect(issued).not.toBeNull();
+    if (!issued) throw new Error("Expected a published question to be issued");
+    const resumedDelivery = await candidateRepository.issueNextQuestion(candidateId, session.id);
+    expect(resumedDelivery?.deliveryToken).toBe(issued.deliveryToken);
+    expect(resumedDelivery?.question.id).toBe(issued.question.id);
     expect(JSON.stringify(issued)).not.toContain("correctOptionId");
     expect(JSON.stringify(issued)).not.toContain("explanation");
     expect(issued?.question.options).toHaveLength(4);
