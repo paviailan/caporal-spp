@@ -7,7 +7,7 @@ import {
 const userId = "10000000-0000-4000-8000-000000000001";
 
 function database(rows: readonly { role: string }[] = []) {
-  const query = vi.fn(async (_sql: string, _parameters: readonly unknown[]) => ({ rows }));
+  const query = vi.fn(async (_sql: string, _parameters: unknown[]) => ({ rows }));
   const client: EditorialRoleQueryable = { query };
   return { client, query };
 }
