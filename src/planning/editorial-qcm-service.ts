@@ -6,7 +6,8 @@ import {
   resolveCandidateQuestionReportRpc,
   type SupabaseServerRpcClient
 } from "./candidate-qcm-rpc";
-import type { QuestionVersion, QuestionSourceType } from "./question-bank";
+import { getQuestionPublicationBlockers, type QuestionVersion, type QuestionSourceType } from "./question-bank";
+import { getTrackPedagogicalCatalog } from "./catalog";
 import type { QuestionReportDecision } from "./question-reports";
 import type { CandidateQcmServerAuthenticator } from "./candidate-qcm-service";
 import {
@@ -299,7 +300,13 @@ export function createNeonEditorialQcmService(dependencies: NeonEditorialQcmServ
           await authorizeEditorialAction({ repository: transaction, authenticatedUserId: actorId, action: "questions.read" });
           const question = await transaction.getQuestion(questionId);
           if (!question) throw new Error("Question was not found");
-          return question;
+          const catalog = getTrackPedagogicalCatalog(question.track);
+          const domain = catalog.domains.find(item => item.id === question.domainId);
+          return {
+            question,
+            requiresExpertValidation: domain?.requiresExpertValidation ?? false,
+            publicationBlockers: getQuestionPublicationBlockers(question, catalog)
+          };
         });
       });
     },
