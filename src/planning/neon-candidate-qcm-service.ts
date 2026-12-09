@@ -160,8 +160,8 @@ export function createNeonCandidateQcmService(dependencies: {
         });
         return { status: 201, data: report };
       });
-    ,
-    
+    },
+
     listSessions(input: { track?: unknown } = {}): Promise<NeonCandidateQcmResponse> {
       return execute(async candidateId => {
         const examTrack = input.track === undefined ? undefined : parseTrack(input.track);
