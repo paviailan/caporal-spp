@@ -1,6 +1,6 @@
 # Dépôt transactionnel des signalements éditoriaux — Neon
 
-Statut : dépôt PostgreSQL standard, service applicatif Better Auth et routes POST éditoriales implémentés ; tests d'intégration sur PostgreSQL jetable. Aucun accès à une base Neon réelle et aucun déploiement.
+Statut : première implémentation PostgreSQL standard et tests d'intégration sur une base PostgreSQL jetable. Aucun accès à une base Neon réelle, aucune route HTTP et aucun déploiement.
 
 ## Périmètre de cette étape
 
@@ -44,9 +44,8 @@ La CI lance une base PostgreSQL dédiée temporaire, exécute les deux migration
 
 ## Ce qui reste volontairement non raccordé
 
-- Les deux routes POST de revue/résolution sont branchées ; la liste GET des signalements et les opérations de validation/publication restent à développer.
+- Le service applicatif Neon est implémenté et testé, mais aucune route Next.js n'appelle encore ce service.
 - Le service historique basé sur RPC Supabase est conservé pour compatibilité ; il ne doit pas être utilisé dans les nouvelles routes Neon.
-- Les routes `POST /api/admin/question-reports/:reportId/review` et `POST /api/admin/question-reports/:reportId/resolve` chargent le service Neon à la demande et délèguent l'authentification Better Auth ainsi que les opérations transactionnelles.
 - La lecture de la file éditoriale, la validation source/pédagogique/expert et la publication ne sont pas encore migrées.
 - Les handlers QCM candidat (sessions, émission, réponses, signalements) utilisent encore les RPC Supabase.
 - Les permissions runtime PostgreSQL et la configuration de la connexion Neon dédiée doivent être finalisées avant toute connexion réelle.
