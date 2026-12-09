@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import { readFile } from "node:fs/promises";
 import { getTrackPedagogicalCatalog } from "../planning/catalog";
-import { moveQuestionReportIntoReview, resolveEditorialQuestionReport } from "../planning/editorial-report-service";
+import { createNeonEditorialQcmService } from "../planning/editorial-qcm-service";
 import { createNeonEditorialReportRepository } from "./neon-editorial-report-repository";
 
 const adminUrl = process.env.AUTH_TEST_DATABASE_URL;
@@ -113,28 +113,32 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
     await adminPool.end();
   });
 
-  it("denies a candidate and leaves the report unchanged", async () => {
-    await expect(moveQuestionReportIntoReview({
-      repository, authenticatedUserId: candidateId, reportId, eventAt: "2026-12-09T12:00:00.000Z"
-    })).rejects.toThrow(/Forbidden/);
+  function serviceFor(userId: string | null) {
+    return createNeonEditorialQcmService({
+      repository,
+      authenticator: { async getAuthenticatedUserId() { return userId; } },
+      clock: () => new Date("2026-12-09T12:01:00.000Z")
+    });
+  }
+
+  it("rejects unauthenticated and candidate access without changing the report", async () => {
+    const unauthenticated = await serviceFor(null).moveReportIntoReview({ reportId });
+    expect(unauthenticated).toMatchObject({ status: 401 });
+    const candidate = await serviceFor(candidateId).moveReportIntoReview({ reportId });
+    expect(candidate).toMatchObject({ status: 403 });
     const result = await pool.query('select status from app_private.question_reports where id = $1', [reportId]);
     expect(result.rows[0].status).toBe("open");
   });
 
-  it("reviews and resolves a report atomically, persists a new question version and audit history", async () => {
-    const reviewed = await moveQuestionReportIntoReview({
-      repository, authenticatedUserId: editorId, reportId, eventAt: "2026-12-09T12:01:00.000Z"
-    });
-    expect(reviewed.status).toBe("in-review");
+  it("reviews and resolves through the Neon application service, persisting a new version and audit history", async () => {
+    const service = serviceFor(editorId);
+    const reviewResponse = await service.moveReportIntoReview({ reportId });
+    expect(reviewResponse).toMatchObject({ status: 200, body: { data: { status: "in-review" } } });
 
-    const corrected = await resolveEditorialQuestionReport({
-      repository,
-      authenticatedUserId: editorId,
+    const correctedResponse = await service.resolveReport({
       reportId,
-      eventAt: "2026-12-09T12:02:00.000Z",
-      resolution: {
+      body: {
         decision: "corrected",
-        reviewedAt: "2026-12-09",
         adminComment: "Correction vérifiée.",
         correctedVersion: {
           version: 2,
@@ -161,6 +165,8 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
         }
       }
     });
+    expect(correctedResponse).toMatchObject({ status: 200 });
+    const corrected = (correctedResponse as { status: 200; body: { data: { report: { status: string; decision: string }; question: { currentVersion: number; status: string; versions: unknown[] } } } }).body.data;
     expect(corrected.report.status).toBe("resolved");
     expect(corrected.report.decision).toBe("corrected");
     expect(corrected.question.currentVersion).toBe(2);
