@@ -201,13 +201,6 @@ export function createNeonEditorialReportRepository(pool: NeonEditorialPool): Ed
               ]);
               versions.push(mapVersion(version, options.rows, sources.rows));
             }
-            const reviewResult = await client.query(
-              `select stage, decision, reviewer_id, reviewed_at, comment
-                 from app_private.editorial_reviews
-                where question_id = $1::uuid and version = $2
-                order by stage`,
-              [questionId, q.current_version]
-            );
             const allReviewResult = await client.query(
               `select stage, decision, reviewer_id, reviewed_at, comment
                  from app_private.editorial_reviews
