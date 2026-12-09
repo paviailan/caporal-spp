@@ -11,9 +11,8 @@ import {
   CandidatePracticeConflictError,
   CandidatePracticeNotFoundError,
   CandidatePracticeValidationError,
-  createNeonCandidatePracticeRepository,
-  type CandidateQuestionFilters,
-  type NeonCandidatePool
+  type CandidatePracticeRepository,
+  type CandidateQuestionFilters
 } from "../auth/neon-candidate-practice-repository";
 
 export type NeonCandidateQcmResponse =
@@ -75,9 +74,9 @@ function mapFailure(error: unknown): NeonCandidateQcmResponse {
  */
 export function createNeonCandidateQcmService(dependencies: {
   authenticator: ServerAuthProvider;
-  pool: NeonCandidatePool;
+  repository: CandidatePracticeRepository;
 }) {
-  const repository = createNeonCandidatePracticeRepository(dependencies.pool);
+  const repository = dependencies.repository;
 
   async function execute(
     operation: (candidateId: string) => Promise<{ status: 200 | 201; data: unknown }>
