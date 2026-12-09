@@ -165,8 +165,13 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
         }
       }
     });
-    expect(correctedResponse).toMatchObject({ status: 200 });
-    const corrected = (correctedResponse as { status: 200; body: { data: { report: { status: string; decision: string }; question: { currentVersion: number; status: string; versions: unknown[] } } } }).body.data;
+    if (correctedResponse.status !== 200) {
+      throw new Error("Neon editorial correction request did not succeed");
+    }
+    const corrected = correctedResponse.body.data as {
+      report: { status: string; decision: string };
+      question: { currentVersion: number; status: string; versions: unknown[] };
+    };
     expect(corrected.report.status).toBe("resolved");
     expect(corrected.report.decision).toBe("corrected");
     expect(corrected.question.currentVersion).toBe(2);
