@@ -129,6 +129,14 @@ export function CandidateQcmWorkspace() {
     } finally { setLoading(false); }
   }
 
+  async function resumeSession(item: SessionSummary) {
+    if (item.status !== "active" || loading) return;
+    setTrack(item.track);
+    setSessionId(item.id);
+    setIssued(null); setSelected(""); setAnswer(null); setMessage("");
+    await loadNextQuestion(item.id);
+  }
+
   async function startSession() {
     setLoading(true); setMessage("");
     try {
@@ -319,6 +327,9 @@ export function CandidateQcmWorkspace() {
                   <div className="qcmSessionRow" key={item.id}>
                     <div><strong>{new Date(item.startedAt).toLocaleDateString("fr-FR")}</strong><span>{item.status === "active" ? "En cours" : item.status === "completed" ? "Terminée" : "Abandonnée"} · {item.totalAttempts} réponse(s)</span></div>
                     <b>{item.accuracyPercent}%</b>
+                    {item.status === "active" && !sessionId && (
+                      <button className="qcmResumeButton" type="button" onClick={() => void resumeSession(item)} disabled={loading}>Reprendre</button>
+                    )}
                   </div>
                 ))}
               </div>
