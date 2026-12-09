@@ -60,6 +60,6 @@ describe("Neon editorial QCM application service", () => {
     });
     expect(malformedId).toMatchObject({ status: 400 });
     expect(forgedRole).toMatchObject({ status: 400 });
-    expect(db.withEditorialTransaction).not.toHaveBeenCalled();
+    expect(db.getTransactionCalls()).toBe(0);
   });
 });
