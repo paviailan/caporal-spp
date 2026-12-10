@@ -70,6 +70,13 @@ export function EditorialAdminWorkspace() {
   const [comment,setComment] = useState("");
   const [reportDecision,setReportDecision] = useState("confirmed-no-change");
   const [reportComment,setReportComment] = useState("");
+  const [correctionReportId,setCorrectionReportId] = useState("");
+  const [correctedPrompt,setCorrectedPrompt] = useState("");
+  const [correctedOptions,setCorrectedOptions] = useState<string[]>([]);
+  const [correctedAnswerId,setCorrectedAnswerId] = useState("");
+  const [correctedExplanation,setCorrectedExplanation] = useState("");
+  const [correctedDifficulty,setCorrectedDifficulty] = useState("1");
+  const [correctedSeconds,setCorrectedSeconds] = useState("30");
 
   const canRead = roles.some(role => role !== "candidate");
   const isAdmin = roles.includes("admin");
@@ -169,14 +176,29 @@ export function EditorialAdminWorkspace() {
     finally { setBusy(false); }
   }
 
-  async function resolveReport(reportId:string) {
+  async function prepareCorrection(report:Report) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const payload = await readJson<{data:QuestionDetail}>(await fetch("/api/admin/questions/"+encodeURIComponent(report.questionId),{cache:"no-store"}));
+      const version = payload.data.question.versions.find(item=>item.version===payload.data.question.currentVersion);
+      if (!version) throw new Error("La version courante est introuvable.");
+      setSelectedId(report.questionId); setDetail(payload.data); setCorrectionReportId(report.id);
+      setCorrectedPrompt(version.prompt); setCorrectedOptions(version.options.map(option=>option.text));
+      setCorrectedAnswerId(version.correctOptionId); setCorrectedExplanation(version.explanation);
+      setCorrectedDifficulty(String(version.difficulty)); setCorrectedSeconds(String(version.estimatedSeconds));
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "Impossible de préparer la correction."); }
+    finally { setBusy(false); }
+  }
+
+  async function resolveReport(reportId:string, correctedVersion?: unknown) {
     setBusy(true); setError(""); setNotice("");
     try {
       await readJson(await fetch("/api/admin/question-reports/"+encodeURIComponent(reportId)+"/resolve",{
         method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({decision:reportDecision,adminComment:reportComment.trim()})
+        body:JSON.stringify({decision:correctedVersion ? "corrected" : reportDecision,adminComment:reportComment.trim(),...(correctedVersion ? {correctedVersion} : {})})
       }));
       setReportComment("");
+      setCorrectionReportId("");
       setNotice("Le signalement a été traité.");
       await loadQueues();
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Impossible de traiter le signalement."); }
@@ -278,7 +300,17 @@ export function EditorialAdminWorkspace() {
         <p style={{fontSize:10,color:"#77766d",margin:"4px 0"}}>{report.category} · {report.submittedAt}{report.suggestedAnswer?" · Proposition : "+report.suggestedAnswer:""}</p>
         {report.status!=="resolved"&&<div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",marginTop:9}}>
           {(canEdit||isAdmin)&&report.status==="open"&&<button disabled={busy} style={buttonStyle} onClick={()=>markReport(report.id)}>Prendre en charge</button>}
-          {isAdmin&&report.status==="in-review"&&<><select value={reportDecision} onChange={event=>setReportDecision(event.target.value)} style={{padding:8,borderRadius:8,border:"1px solid #ded9cc",fontSize:11}}><option value="confirmed-no-change">Aucune correction nécessaire</option><option value="suspended">Suspendre la question</option><option value="rejected">Signalement rejeté</option><option value="duplicate">Doublon</option></select><input aria-label="Commentaire administrateur" value={reportComment} onChange={event=>setReportComment(event.target.value)} placeholder="Commentaire obligatoire" style={{minWidth:180,padding:8,borderRadius:8,border:"1px solid #ded9cc",fontSize:11}}/><button disabled={busy||!reportComment.trim()} style={buttonStyle} onClick={()=>resolveReport(report.id)}>Traiter</button></>}
+          {isAdmin&&report.status==="in-review"&&<><select value={reportDecision} onChange={event=>setReportDecision(event.target.value)} style={{padding:8,borderRadius:8,border:"1px solid #ded9cc",fontSize:11}}><option value="confirmed-no-change">Aucune correction nécessaire</option><option value="suspended">Suspendre la question</option><option value="rejected">Signalement rejeté</option><option value="duplicate">Doublon</option></select><input aria-label="Commentaire administrateur" value={reportComment} onChange={event=>setReportComment(event.target.value)} placeholder="Commentaire obligatoire" style={{minWidth:180,padding:8,borderRadius:8,border:"1px solid #ded9cc",fontSize:11}}/><button disabled={busy||!reportComment.trim()} style={buttonStyle} onClick={()=>resolveReport(report.id)}>Traiter</button><button disabled={busy} style={buttonStyle} onClick={()=>prepareCorrection(report)}>Préparer une correction</button></>}
+        </div>}
+        {correctionReportId===report.id&&detail&&<div style={{marginTop:14,padding:14,borderRadius:12,background:"#fff8ef",border:"1px solid #f0d7b8"}}>
+          <strong style={{fontSize:12}}>Nouvelle version · V{detail.question.currentVersion+1}</strong>
+          <p style={{fontSize:10,color:"#77766d"}}>La version actuelle est préremplie. Les sources existantes seront conservées ; elles devront être revérifiées dans le nouveau cycle éditorial.</p>
+          <label style={{display:"grid",gap:5,fontSize:11,fontWeight:800}}>Énoncé<textarea rows={3} value={correctedPrompt} onChange={event=>setCorrectedPrompt(event.target.value)} style={{width:"100%",padding:9,border:"1px solid #ded9cc",borderRadius:8,font:"inherit"}} /></label>
+          <div style={{display:"grid",gap:8,marginTop:10}}>{correctedOptions.map((option,index)=><label key={index} style={{display:"grid",gridTemplateColumns:"22px 1fr",gap:8,alignItems:"center",fontSize:11}}><input type="radio" name={"correct-"+report.id} checked={detail.question.versions.find(version=>version.version===detail.question.currentVersion)?.options[index]?.id===correctedAnswerId} onChange={()=>{const current=detail.question.versions.find(version=>version.version===detail.question.currentVersion);if(current)setCorrectedAnswerId(current.options[index].id);}}/><input aria-label={"Proposition "+(index+1)} value={option} onChange={event=>setCorrectedOptions(current=>current.map((item,i)=>i===index?event.target.value:item))} style={{padding:9,border:"1px solid #ded9cc",borderRadius:8}} /></label>)}</div>
+          <label style={{display:"grid",gap:5,fontSize:11,fontWeight:800,marginTop:10}}>Explication<textarea rows={3} value={correctedExplanation} onChange={event=>setCorrectedExplanation(event.target.value)} style={{width:"100%",padding:9,border:"1px solid #ded9cc",borderRadius:8,font:"inherit"}} /></label>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}><label style={{fontSize:11}}>Difficulté <select value={correctedDifficulty} onChange={event=>setCorrectedDifficulty(event.target.value)} style={{padding:8,borderRadius:8}}>{[1,2,3,4].map(value=><option key={value} value={value}>{value}/4</option>)}</select></label><label style={{fontSize:11}}>Temps estimé (s) <input type="number" min="10" max="3600" value={correctedSeconds} onChange={event=>setCorrectedSeconds(event.target.value)} style={{width:90,padding:8,borderRadius:8,border:"1px solid #ded9cc"}}/></label></div>
+          <p style={{fontSize:10,color:"#77766d"}}>{detail.question.versions.find(version=>version.version===detail.question.currentVersion)?.sources.length??0} source(s) reprises de la version précédente.</p>
+          <div style={{display:"flex",gap:8,marginTop:10,flexWrap:"wrap"}}><button disabled={busy||!reportComment.trim()||!correctedPrompt.trim()||correctedOptions.some(value=>!value.trim())||!correctedExplanation.trim()||!correctedAnswerId||!Number.isInteger(Number(correctedSeconds))||Number(correctedSeconds)<10||Number(correctedSeconds)>3600} style={{...buttonStyle,background:"#f04b21",color:"#fff",borderColor:"#f04b21"}} onClick={()=>{const current=detail.question.versions.find(version=>version.version===detail.question.currentVersion);if(!current)return;const correctedVersion={version:detail.question.currentVersion+1,prompt:correctedPrompt.trim(),options:current.options.map((option,index)=>({id:option.id,text:correctedOptions[index].trim()})),correctOptionId:correctedAnswerId,explanation:correctedExplanation.trim(),difficulty:Number(correctedDifficulty),estimatedSeconds:Number(correctedSeconds),sources:current.sources};void resolveReport(report.id,correctedVersion);}}>Enregistrer la nouvelle version</button><button style={buttonStyle} onClick={()=>setCorrectionReportId("")}>Annuler</button></div>
         </div>}
       </article>)}
       {reports.length===0&&<p style={{fontSize:12,color:"#77766d"}}>Aucun signalement enregistré.</p>}
