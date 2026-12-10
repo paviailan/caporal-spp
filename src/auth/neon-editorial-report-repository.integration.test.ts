@@ -405,7 +405,7 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
     await expect(candidateRepository.closeSession(editorId, session.id, "completed"))
       .rejects.toThrow("Candidate practice session was not found");
 
-    const progress = await candidateRepository.getProgress(candidateId, "external-classic", "2026-12-09");
+    const progress = await candidateRepository.getProgress(candidateId, "external-classic", new Date().toISOString().slice(0, 10));
     expect(progress.totalAttempts).toBe(2);
     expect(progress.correctAttempts).toBe(0);
     expect(progress.chapterAssessments.length).toBeGreaterThan(0);
