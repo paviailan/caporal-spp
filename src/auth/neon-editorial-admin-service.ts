@@ -11,10 +11,12 @@ const ROLES: readonly EditorialRole[] = ["candidate", "editor", "expert_validato
 const STATUSES = ["draft", "source-check", "pedagogical-review", "expert-validation", "published", "update-needed", "suspended", "archived"] as const;
 const TRACKS = ["external-classic", "external-spv"] as const;
 
-function response(status: EditorialQcmServiceResponse["status"], code: string, message: string, data?: unknown): EditorialQcmServiceResponse {
-  return data === undefined
-    ? { status, body: { error: { code, message } } }
-    : { status, body: { data } };
+type EditorialErrorStatus = 400 | 401 | 403 | 404 | 409 | 500;
+function response(status: 200, code: string, message: string, data: unknown): EditorialQcmServiceResponse;
+function response(status: EditorialErrorStatus, code: string, message: string): EditorialQcmServiceResponse;
+function response(status: 200 | EditorialErrorStatus, code: string, message: string, data?: unknown): EditorialQcmServiceResponse {
+  if (status === 200) return { status: 200, body: { data } };
+  return { status, body: { error: { code, message } } };
 }
 
 async function withActor<T>(operation: (userId: string) => Promise<T>): Promise<EditorialQcmServiceResponse> {
@@ -47,8 +49,8 @@ export const neonEditorialAdminService = {
 
   listQuestions(input: { status?: unknown; track?: unknown; limit?: unknown; offset?: unknown }): Promise<EditorialQcmServiceResponse> {
     return withActor(async userId => {
-      const status = input.status === undefined || input.status === "" ? undefined : input.status;
-      const track = input.track === undefined || input.track === "" ? undefined : input.track;
+      const status = input.status === undefined || input.status === "" ? undefined : String(input.status);
+      const track = input.track === undefined || input.track === "" ? undefined : String(input.track);
       if (status !== undefined && !STATUSES.includes(status as typeof STATUSES[number])) throw new Error("status is unsupported");
       if (track !== undefined && !TRACKS.includes(track as typeof TRACKS[number])) throw new Error("track is unsupported");
       const limit = input.limit === undefined ? 20 : Number(input.limit);
@@ -131,7 +133,7 @@ export const neonEditorialAdminService = {
         const domain = catalog.domains.find(item => item.id === question.domainId);
         const chapter = domain?.chapters.find(item => item.id === question.chapterId);
         if (!domain || !chapter) throw new Error("Question catalogue reference was not found");
-        return { question, domainLabel: domain.label, chapterLabel: chapter.label, requiresExpertValidation: domain.requiresExpertValidation };
+        return { question, domainLabel: domain.officialLabel, chapterLabel: chapter.title, requiresExpertValidation: domain.requiresExpertValidation };
       });
     });
   }
