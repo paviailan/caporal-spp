@@ -59,6 +59,10 @@ export function EditorialAdminWorkspace() {
   const [accessError,setAccessError] = useState("");
   const [questions,setQuestions] = useState<QuestionRow[]>([]);
   const [reports,setReports] = useState<Report[]>([]);
+  const [questionTotal,setQuestionTotal] = useState(0);
+  const [reportTotal,setReportTotal] = useState(0);
+  const [questionOffset,setQuestionOffset] = useState(0);
+  const [reportOffset,setReportOffset] = useState(0);
   const [status,setStatus] = useState("all");
   const [track,setTrack] = useState("all");
   const [selectedId,setSelectedId] = useState("");
@@ -88,14 +92,17 @@ export function EditorialAdminWorkspace() {
     if (status !== "all") params.set("status",status);
     if (track !== "all") params.set("track",track);
     params.set("limit","50");
+    params.set("offset",String(questionOffset));
     const [questionPayload,reportPayload] = await Promise.all([
-      readJson<{data:{items:QuestionRow[]}}>(await fetch("/api/admin/questions?"+params.toString(),{cache:"no-store"})),
-      readJson<{data:{items:Report[]}}>(await fetch("/api/admin/question-reports?limit=50&offset=0",{cache:"no-store"}))
+      readJson<{data:{items:QuestionRow[];total:number}}>(await fetch("/api/admin/questions?"+params.toString(),{cache:"no-store"})),
+      readJson<{data:{items:Report[];total:number}}>(await fetch("/api/admin/question-reports?limit=50&offset="+reportOffset,{cache:"no-store"}))
     ]);
     setQuestions(questionPayload.data.items);
+    setQuestionTotal(questionPayload.data.total);
     setReports(reportPayload.data.items);
+    setReportTotal(reportPayload.data.total);
     if (selectedId && !questionPayload.data.items.some(item=>item.id===selectedId)) setSelectedId("");
-  },[status,track,selectedId]);
+  },[status,track,selectedId,questionOffset,reportOffset]);
 
   useEffect(() => {
     let active = true;
@@ -233,10 +240,10 @@ export function EditorialAdminWorkspace() {
     {(error||notice)&&<div role="status" style={{...panelStyle,marginBottom:16,borderColor:error?"#e6b5ad":"#d6e5cf",background:error?"#fff4f1":"#f2f7ef",color:error?"#8e3028":"#3f6236"}}>{error||notice}</div>}
     <section style={{...panelStyle,marginBottom:18}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
-        <div><h2 style={{fontSize:19,margin:"0 0 5px"}}>Banque de questions</h2><p style={{fontSize:11,color:"#77766d",margin:0}}>{questions.length} question(s) affichée(s)</p></div>
+        <div><h2 style={{fontSize:19,margin:"0 0 5px"}}>Banque de questions</h2><p style={{fontSize:11,color:"#77766d",margin:0}}>{questionTotal===0?"Aucune question":`Questions ${questionOffset+1} à ${questionOffset+questions.length} sur ${questionTotal}`}</p></div>
         <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-          <label style={{fontSize:11,fontWeight:700}}>Statut <select value={status} onChange={event=>setStatus(event.target.value)} style={{marginLeft:5,padding:8,borderRadius:8,border:"1px solid #ded9cc"}}><option value="all">Tous</option>{Object.entries(statusLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
-          <label style={{fontSize:11,fontWeight:700}}>Parcours <select value={track} onChange={event=>setTrack(event.target.value)} style={{marginLeft:5,padding:8,borderRadius:8,border:"1px solid #ded9cc"}}><option value="all">Tous</option><option value="external-classic">Classique</option><option value="external-spv">SPV</option></select></label>
+          <label style={{fontSize:11,fontWeight:700}}>Statut <select value={status} onChange={event=>{setStatus(event.target.value);setQuestionOffset(0);}} style={{marginLeft:5,padding:8,borderRadius:8,border:"1px solid #ded9cc"}}><option value="all">Tous</option>{Object.entries(statusLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+          <label style={{fontSize:11,fontWeight:700}}>Parcours <select value={track} onChange={event=>{setTrack(event.target.value);setQuestionOffset(0);}} style={{marginLeft:5,padding:8,borderRadius:8,border:"1px solid #ded9cc"}}><option value="all">Tous</option><option value="external-classic">Classique</option><option value="external-spv">SPV</option></select></label>
           <button style={buttonStyle} onClick={()=>loadQueues().catch(caught=>setError(String(caught)))}>Actualiser</button>
         </div>
       </div>
@@ -247,6 +254,13 @@ export function EditorialAdminWorkspace() {
           <span style={{display:"block",fontSize:11,marginTop:5}}>{statusLabels[question.status]??question.status}</span>
         </button>)}
         {questions.length===0&&<p style={{fontSize:12,color:"#77766d"}}>Aucune question ne correspond à ces filtres.</p>}
+      </div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,marginTop:16,flexWrap:"wrap"}}>
+        <span style={{fontSize:10,color:"#77766d"}}>Page {Math.floor(questionOffset/50)+1} / {Math.max(1,Math.ceil(questionTotal/50))}</span>
+        <div style={{display:"flex",gap:8}}>
+          <button type="button" disabled={questionOffset===0} style={{...buttonStyle,opacity:questionOffset===0?0.45:1,cursor:questionOffset===0?"not-allowed":"pointer"}} onClick={()=>setQuestionOffset(value=>Math.max(0,value-50))}>Précédent</button>
+          <button type="button" disabled={questionOffset+50>=questionTotal} style={{...buttonStyle,opacity:questionOffset+50>=questionTotal?0.45:1,cursor:questionOffset+50>=questionTotal?"not-allowed":"pointer"}} onClick={()=>setQuestionOffset(value=>value+50)}>Suivant</button>
+        </div>
       </div>
     </section>
     {loading&&<p>Chargement de la question…</p>}
@@ -290,7 +304,7 @@ export function EditorialAdminWorkspace() {
     </section>}
     <section style={panelStyle}>
       <h2 style={{fontSize:19,margin:"0 0 6px"}}>Signalements des candidats</h2>
-      <p style={{fontSize:11,color:"#77766d",margin:"0 0 14px"}}>{reports.length} signalement(s) récents · les propositions des candidats ne modifient jamais directement les corrigés.</p>
+      <p style={{fontSize:11,color:"#77766d",margin:"0 0 14px"}}>{reportTotal===0?"Aucun signalement":`Signalements ${reportOffset+1} à ${reportOffset+reports.length} sur ${reportTotal}`} · les propositions des candidats ne modifient jamais directement les corrigés.</p>
       {reports.map(report=><article key={report.id} style={{borderTop:"1px solid #eee9df",padding:"14px 0"}}>
         <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}>
           <strong style={{fontSize:12}}>Question {report.questionId.slice(0,8).toUpperCase()} · version {report.questionVersion}</strong>
@@ -313,7 +327,14 @@ export function EditorialAdminWorkspace() {
           <div style={{display:"flex",gap:8,marginTop:10,flexWrap:"wrap"}}><button disabled={busy||!reportComment.trim()||!correctedPrompt.trim()||correctedOptions.some(value=>!value.trim())||!correctedExplanation.trim()||!correctedAnswerId||!Number.isInteger(Number(correctedSeconds))||Number(correctedSeconds)<10||Number(correctedSeconds)>3600} style={{...buttonStyle,background:"#f04b21",color:"#fff",borderColor:"#f04b21"}} onClick={()=>{const current=detail.question.versions.find(version=>version.version===detail.question.currentVersion);if(!current)return;const correctedVersion={version:detail.question.currentVersion+1,prompt:correctedPrompt.trim(),options:current.options.map((option,index)=>({id:option.id,text:correctedOptions[index].trim()})),correctOptionId:correctedAnswerId,explanation:correctedExplanation.trim(),difficulty:Number(correctedDifficulty),estimatedSeconds:Number(correctedSeconds),sources:current.sources};void resolveReport(report.id,correctedVersion);}}>Enregistrer la nouvelle version</button><button style={buttonStyle} onClick={()=>setCorrectionReportId("")}>Annuler</button></div>
         </div>}
       </article>)}
-      {reports.length===0&&<p style={{fontSize:12,color:"#77766d"}}>Aucun signalement enregistré.</p>}
+      {reports.length===0&&<p style={{fontSize:12,color:"#77766d"}}>Aucun signalement enregistré sur cette page.</p>}
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,marginTop:12,flexWrap:"wrap"}}>
+        <span style={{fontSize:10,color:"#77766d"}}>Page {Math.floor(reportOffset/50)+1} / {Math.max(1,Math.ceil(reportTotal/50))}</span>
+        <div style={{display:"flex",gap:8}}>
+          <button type="button" disabled={reportOffset===0} style={{...buttonStyle,opacity:reportOffset===0?0.45:1,cursor:reportOffset===0?"not-allowed":"pointer"}} onClick={()=>setReportOffset(value=>Math.max(0,value-50))}>Précédent</button>
+          <button type="button" disabled={reportOffset+50>=reportTotal} style={{...buttonStyle,opacity:reportOffset+50>=reportTotal?0.45:1,cursor:reportOffset+50>=reportTotal?"not-allowed":"pointer"}} onClick={()=>setReportOffset(value=>value+50)}>Suivant</button>
+        </div>
+      </div>
     </section>
     <footer style={{marginTop:24,fontSize:10,color:"#77766d",lineHeight:1.6}}>Espace réservé aux rôles éditoriaux. La démonstration publique reste séparée et ne donne aucun droit réel. Les migrations Neon ne sont pas exécutées automatiquement.</footer>
   </main>;
