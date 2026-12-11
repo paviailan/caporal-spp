@@ -22,8 +22,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Add pinned OpenNext runtime dependency
-        run: npm install --save-dev --save-exact @opennextjs/cloudflare@1.20.20
+      - name: Pin OpenNext and patched Terser dependency
+        run: |
+          npm pkg set 'overrides.terser=5.51.3'
+          npm install --save-dev --save-exact @opennextjs/cloudflare@1.20.20
+      - name: Security audit
+        run: npm audit --audit-level=moderate
       - name: Validate lockfile installation
         run: npm ci
       - name: TypeScript
@@ -41,5 +45,5 @@ jobs:
             echo "No dependency changes to commit."
             exit 0
           fi
-          git commit -m "build(cloudflare): pin OpenNext runtime dependency"
+          git commit -m "build(cloudflare): patch OpenNext transitive dependency"
           git push origin HEAD:poc/opennext-runtime-dependency
