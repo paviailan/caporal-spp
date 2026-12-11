@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, 'audit/**', 'migration/**']
+    branches: [main, 'audit/**', 'migration/**', 'poc/**']
   pull_request:
     branches: [main, 'audit/**', 'migration/**']
 
@@ -24,6 +24,8 @@ jobs:
           node -e "const r=require('/tmp/npm-audit.json'); console.log(JSON.stringify({metadata:r.metadata?.vulnerabilities, vulnerabilities:Object.entries(r.vulnerabilities ?? {}).map(([name,v])=>({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,via:v.via.map(x=>typeof x==='string'?x:{name:x.name,title:x.title,url:x.url,range:x.range})}))}, null, 2))"
       - name: Security gate
         run: npm audit --audit-level=moderate
+      - name: Install OpenNext tooling for hosting proof-of-concept checks
+        run: npm install --no-save --package-lock=false @opennextjs/cloudflare@1.20.20 wrangler@latest
       - name: TypeScript
         run: npm run typecheck
       - name: Unit tests
