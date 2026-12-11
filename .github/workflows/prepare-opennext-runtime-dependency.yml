@@ -1,0 +1,49 @@
+name: Prepare OpenNext runtime dependency
+
+on:
+  push:
+    branches: [poc/opennext-runtime-dependency]
+    paths:
+      - ".github/workflows/prepare-opennext-runtime-dependency.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  resolve-lockfile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: poc/opennext-runtime-dependency
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Pin OpenNext and patched Terser dependency
+        run: |
+          npm pkg set 'overrides.terser=5.51.3'
+          npm install --save-dev --save-exact @opennextjs/cloudflare@1.20.20
+      - name: Security audit
+        run: npm audit --audit-level=moderate
+      - name: Validate lockfile installation
+        run: npm ci
+      - name: TypeScript
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Production build
+        run: npm run build
+      - name: Commit generated npm manifest and lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if git diff --cached --quiet; then
+            echo "No dependency changes to commit."
+            exit 0
+          fi
+          git commit -m "build(cloudflare): patch OpenNext transitive dependency"
+          git push origin HEAD:poc/opennext-runtime-dependency
