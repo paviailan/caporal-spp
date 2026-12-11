@@ -1,0 +1,32 @@
+name: Cloudflare OpenNext proof of concept
+
+on:
+  push:
+    branches: ["poc/opennext-cloudflare-build"]
+  pull_request:
+    branches: ["architecture/cloudflare-capacity-500-candidates"]
+
+permissions:
+  contents: read
+
+jobs:
+  open-next-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install application dependencies
+        run: npm ci
+      - name: Install OpenNext tooling without changing repository manifests
+        run: npm install --no-save --package-lock=false @opennextjs/cloudflare@1.20.20 wrangler@latest
+      - name: Build Next.js application for Cloudflare Workers
+        run: npx opennextjs-cloudflare build
+      - name: Check generated Worker entrypoint
+        run: test -s .open-next/worker.js
+      - name: Validate Worker bundle without deploying
+        run: npx wrangler deploy --dry-run
