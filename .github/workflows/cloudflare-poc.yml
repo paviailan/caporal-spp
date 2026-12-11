@@ -28,3 +28,5 @@ jobs:
         run: npx opennextjs-cloudflare build
       - name: Check generated Worker entrypoint
         run: test -s .open-next/worker.js
+      - name: Validate Worker bundle without deploying
+        run: npx wrangler deploy --dry-run
