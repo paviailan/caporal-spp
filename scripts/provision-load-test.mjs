@@ -26,6 +26,11 @@ if (!Number.isInteger(count) || count < 1 || count > 500) throw new Error("CANDI
 if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 5) throw new Error("AUTH_CONCURRENCY must be an integer from 1 to 5");
 if (password.length < 16) throw new Error("LOAD_TEST_PASSWORD must contain at least 16 characters");
 
+const workerUrl = new URL(baseUrl);
+if (workerUrl.protocol !== "https:" || workerUrl.username || workerUrl.password || workerUrl.search || workerUrl.hash) {
+  throw new Error("STAGING_BASE_URL must be an HTTPS origin without credentials, query parameters or fragments");
+}
+
 const db = new URL(databaseUrl);
 if (!["postgres:", "postgresql:"].includes(db.protocol) || !db.hostname.endsWith(".neon.tech")) {
   throw new Error("STAGING_DATABASE_URL must be a Neon PostgreSQL URL");
