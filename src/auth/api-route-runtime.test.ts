@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const API_ROUTES = [
-  ["../app/api/auth/[...all]/route.ts", "auth"],
+  ["auth/[...all]/route.ts", "auth"],
   ["admin/access/route.ts", "admin"],
   ["admin/question-reports/route.ts", "editorial"],
   ["admin/question-reports/[reportId]/resolve/route.ts", "editorial"],
