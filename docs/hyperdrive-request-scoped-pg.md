@@ -45,7 +45,7 @@ Once a dedicated non-production PostgreSQL database and Cloudflare account are r
 
 1. Authenticate with Wrangler: `npx wrangler login`.
 2. Create a dedicated least-privilege database user for the staging application. Do not reuse a production owner/superuser credential.
-3. Create a Hyperdrive resource from the staging database connection string: `npx wrangler hyperdrive create caporal-spp-staging --connection-string=\"<STAGING_DATABASE_URL>\" --binding=HYPERDRIVE\`.
+3. Create a Hyperdrive resource from the staging database connection string: `npx wrangler hyperdrive create caporal-spp-staging --connection-string="<STAGING_DATABASE_URL>" --binding=HYPERDRIVE`.
 4. Copy the returned resource ID into the `hyperdrive` array in `wrangler.jsonc`:
 
    ```jsonc
