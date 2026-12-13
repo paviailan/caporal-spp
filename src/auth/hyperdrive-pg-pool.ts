@@ -43,15 +43,19 @@ export function createHyperdrivePgPool(
     }
 
     const nextClient = createClient(connectionString);
+    client = nextClient;
     nextClient.on("error", (error: Error) => {
-      clientFailure = error;
+      if (client === nextClient) clientFailure = error;
     });
 
     try {
       await nextClient.connect();
-      client = nextClient;
       return nextClient;
     } catch (error) {
+      if (client === nextClient) {
+        client = undefined;
+        clientFailure = undefined;
+      }
       try {
         await nextClient.end();
       } catch {
