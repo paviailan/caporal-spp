@@ -36,6 +36,7 @@ jobs:
         run: |
           node --input-type=module --check < tests/load/candidate-journey.k6.js
           node --check scripts/provision-load-test.mjs
+          node --check scripts/cleanup-load-test.mjs
       - name: Production build
         run: npm run build
 
