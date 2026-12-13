@@ -2,7 +2,7 @@ name: Cloudflare OpenNext proof of concept
 
 on:
   push:
-    branches: ["poc/opennext-cloudflare-build"]
+    branches: ["poc/**"]
   pull_request:
     branches: ["architecture/cloudflare-capacity-500-candidates"]
 
