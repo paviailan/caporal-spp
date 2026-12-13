@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
-  const { editorialAdminService: neonEditorialAdminService } = await getRequestServices(request);
+  const { editorialAdminService: neonEditorialAdminService } = await getRequestServices(request, "admin");
   const result: EditorialQcmServiceResponse = await neonEditorialAdminService.listQuestions({
     status: url.searchParams.get("status") ?? undefined,
     track: url.searchParams.get("track") ?? undefined,
