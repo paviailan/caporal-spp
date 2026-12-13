@@ -13,6 +13,40 @@ Preparation only. This script has **not** been run against Cloudflare or Neon. N
 
 The script refuses to start if there are fewer unique cookie lines than `TARGET_VUS`. Each virtual user uses its own candidate cookie.
 
+## Provisioning the synthetic staging dataset
+
+The repository includes scripts/provision-load-test.mjs. It creates or reuses up to 500 Better Auth candidate accounts through the staging HTTP API, verifies each session, writes one private cookie per account, and inserts 100 clearly-labelled synthetic questions into the Neon staging database.
+
+The script has hard safety gates:
+- ALLOW_STAGING_SEED=YES is mandatory.
+- The database must be a Neon direct, non-pooled endpoint using TLS, and its database name must be caporal-staging, caporal-loadtest, or caporal-test.
+- The Worker URL must not be localhost.
+- Candidate count is capped at 500 and signup concurrency at 5.
+- Cookie output is written with owner-only permissions; .secrets/ and candidate cookie files are gitignored.
+- Synthetic questions are explicitly marked as load-test fixtures, not learning content.
+
+Run only after the staging Worker and its dedicated non-production Neon database are ready. Use a unique run ID for each independent dataset. A repeated run ID reuses the same candidate accounts and checks existing question fixtures instead of overwriting them.
+
+```bash
+npm ci
+read -s -p 'Synthetic candidate password (16+ characters): ' LOAD_TEST_PASSWORD
+echo
+export LOAD_TEST_PASSWORD
+export ALLOW_STAGING_SEED=YES
+export STAGING_BASE_URL='https://<staging-worker-domain>'
+export STAGING_DATABASE_URL='<direct Neon staging URL for caporal-staging, with sslmode=require>'
+export LOAD_TEST_RUN_ID='dec-2026-smoke'
+export CANDIDATE_COUNT=5
+export AUTH_CONCURRENCY=2
+export CANDIDATE_COOKIES_FILE="$PWD/.secrets/caporal-staging-cookies.txt"
+node scripts/provision-load-test.mjs
+unset LOAD_TEST_PASSWORD
+```
+
+For the 500-account preparation, change CANDIDATE_COUNT=500 and use a new LOAD_TEST_RUN_ID. Keep the password in a secret manager or a secure local environment; never put it in Git, chat, shell history, or CI output. The script provisions accounts before seeding questions, so a database-seeding failure can leave disposable accounts behind; rerunning the same run ID is safe and will reuse them. Delete the synthetic accounts and fixtures when the staging test campaign is complete.
+
+The provisioner has not been run: no staging Worker, Neon staging URL, or credentials are configured in this repository.
+
 ## Short smoke run
 
 Use five synthetic accounts and short stages to validate the journey without running the full capacity profile:
