@@ -9,7 +9,7 @@ export async function POST(
   context: { params: Promise<{ sessionId: string }> }
 ): Promise<Response> {
   const { sessionId } = await context.params;
-  const { candidateQcmService: neonCandidateQcmService } = await getRequestServices(request);
+  const { candidateQcmService: neonCandidateQcmService } = await getRequestServices(request, "candidate");
   const result: NeonCandidateQcmResponse = await neonCandidateQcmService.abandonSession({ sessionId });
   return Response.json(result.body, { status: result.status });
 }
