@@ -22,6 +22,6 @@ export async function POST(
       { status: 400 }
     );
   }
-  const { editorialQcmService: neonEditorialQcmService } = await getRequestServices(request);
+  const { editorialQcmService: neonEditorialQcmService } = await getRequestServices(request, "editorial");
   return toResponse(await neonEditorialQcmService.reviewQuestion({ questionId, body }));
 }
