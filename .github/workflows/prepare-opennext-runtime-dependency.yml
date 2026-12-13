@@ -22,10 +22,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Pin OpenNext and patched Terser dependency
+      - name: Pin OpenNext, Wrangler and patched Terser dependencies
         run: |
           npm pkg set 'overrides.terser=5.51.3'
-          npm install --save-dev --save-exact @opennextjs/cloudflare@1.20.20
+          npm install --save-dev --save-exact @opennextjs/cloudflare@1.20.20 wrangler@4.173.1
       - name: Security audit
         run: npm audit --audit-level=moderate
       - name: Validate lockfile installation
@@ -45,5 +45,5 @@ jobs:
             echo "No dependency changes to commit."
             exit 0
           fi
-          git commit -m "build(cloudflare): patch OpenNext transitive dependency"
+          git commit -m "build(cloudflare): pin OpenNext and Wrangler toolchain"
           git push origin HEAD:poc/opennext-runtime-dependency
