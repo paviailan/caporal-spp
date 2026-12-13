@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const API_ROUTES = [
+  ["../app/api/auth/[...all]/route.ts", "auth"],
   ["admin/access/route.ts", "admin"],
   ["admin/question-reports/route.ts", "editorial"],
   ["admin/question-reports/[reportId]/resolve/route.ts", "editorial"],
@@ -28,10 +29,10 @@ describe("Cloudflare API route runtime wiring", () => {
     expect(source).toContain('export const runtime = "nodejs";');
     expect(source).toContain('export const dynamic = "force-dynamic";');
 
-    const handlers = source.match(/export async function (?:GET|POST|PUT|PATCH|DELETE)\\(request: Request/g) ?? [];
-    const resolutions = source.match(new RegExp('getRequestServices\\\\(request, "' + scope + '"\\\\)', "g")) ?? [];
+    const handlers = source.match(/export async function /g) ?? [];
+    const resolutions = source.split('getRequestServices(request, "' + scope + '")').length - 1;
 
     expect(handlers.length).toBeGreaterThan(0);
-    expect(resolutions).toHaveLength(handlers.length);
+    expect(resolutions).toBe(handlers.length);
   });
 });
