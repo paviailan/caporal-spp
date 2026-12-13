@@ -27,7 +27,7 @@ if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 5) throw 
 if (password.length < 16) throw new Error("LOAD_TEST_PASSWORD must contain at least 16 characters");
 
 const workerUrl = new URL(baseUrl);
-if (workerUrl.protocol !== "https:" || workerUrl.username || workerUrl.password || workerUrl.search || workerUrl.hash) {
+if (workerUrl.protocol !== "https:" || workerUrl.pathname !== "/" || workerUrl.username || workerUrl.password || workerUrl.search || workerUrl.hash) {
   throw new Error("STAGING_BASE_URL must be an HTTPS origin without credentials, query parameters or fragments");
 }
 if (!/(staging|test|preview)/i.test(workerUrl.hostname)) {
@@ -60,7 +60,7 @@ function cookieHeader(response) {
 async function authRequest(path, body) {
   return fetch(baseUrl + "/api/auth/" + path, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", origin: baseUrl, referer: baseUrl + "/" },
     body: JSON.stringify(body),
     redirect: "manual"
   });
