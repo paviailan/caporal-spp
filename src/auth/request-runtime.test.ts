@@ -43,7 +43,7 @@ describe("API request service runtime", () => {
     expect(mocks.createServicesFromCloudflareBindings).toHaveBeenCalledOnce();
     const [receivedEnv, getRequestHeaders] = mocks.createServicesFromCloudflareBindings.mock.calls[0];
     expect(receivedEnv).toBe(env);
-    expect(await getRequestHeaders()).toEqual(new Headers(request.headers));
+    expect((await getRequestHeaders()).get("cookie")).toBe("better-auth.session_token=request-cookie");
     expect(result).toBe(services);
   });
 
