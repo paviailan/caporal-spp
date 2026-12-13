@@ -13,7 +13,7 @@ type ScopedServices = {
 
 function isMissingLocalOpenNextContext(error: unknown): boolean {
   return error instanceof Error
-    && error.message.includes("getCloudflareContext has been called without having called")
+    && error.message.includes("without having called")
     && error.message.includes("initOpenNextCloudflareForDev");
 }
 
