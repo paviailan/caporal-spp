@@ -23,6 +23,7 @@ describe("Cloudflare request service composition", () => {
     expect(first.authenticator).not.toBe(second.authenticator);
     expect(first.candidateQcmService).not.toBe(second.candidateQcmService);
     expect(first.editorialQcmService).not.toBe(second.editorialQcmService);
+    expect(first.editorialAdminService).not.toBe(second.editorialAdminService);
   });
 
   it("rejects a missing Hyperdrive connection string", () => {
