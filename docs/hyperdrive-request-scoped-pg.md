@@ -6,7 +6,7 @@
 
 ## Why this adapter exists
 
-The current Node.js path uses a process-level `pg.Pool`. Cloudflare Workers has a different connection lifecycle: a database client must be created inside the current request/invocation, not kept in module-global state. Hyperdrive maintains the reusable pool of origin connections, so a new edge client per acquisition is the intended model.
+The current Node.js path uses a process-level `pg.Pool`. Cloudflare Workers has a different connection lifecycle: a database client must be created inside the current request/invocation, not kept in module-global state. Hyperdrive maintains the reusable pool of origin connections, so one edge client per incoming request is the intended model.
 
 ## Adapter behavior
 
