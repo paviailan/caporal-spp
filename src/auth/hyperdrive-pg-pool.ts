@@ -77,11 +77,17 @@ export function createHyperdrivePgPool(
       try {
         const connectedClient = await getConnectedClient();
         let released = false;
-        return Object.assign(connectedClient, {
-          release(): void {
-            if (released) return;
-            released = true;
-            releaseLease();
+        return new Proxy(connectedClient, {
+          get(target, property) {
+            if (property === "release") {
+              return () => {
+                if (released) return;
+                released = true;
+                releaseLease();
+              };
+            }
+            const value = Reflect.get(target, property, target);
+            return typeof value === "function" ? value.bind(target) : value;
           }
         }) as unknown as PoolClient;
       } catch (error) {
