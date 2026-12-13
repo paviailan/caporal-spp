@@ -23,6 +23,6 @@ export async function POST(
     );
   }
 
-  const { editorialQcmService: neonEditorialQcmService } = await getRequestServices(request);
+  const { editorialQcmService: neonEditorialQcmService } = await getRequestServices(request, "editorial");
   return toResponse(await neonEditorialQcmService.resolveReport({ reportId, body }));
 }
