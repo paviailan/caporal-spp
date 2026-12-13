@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 const provisionScript = resolve(process.cwd(), "scripts/provision-load-test.mjs");
 const cleanupScript = resolve(process.cwd(), "scripts/cleanup-load-test.mjs");
 
-const baseEnvironment = {
+const baseEnvironment: NodeJS.ProcessEnv = {
   ...process.env,
   STAGING_BASE_URL: "https://caporal-staging.workers.dev",
   STAGING_DATABASE_URL: "postgresql://load_user:load_password@ep-caporal-test.neon.tech/caporal-staging?sslmode=require",
