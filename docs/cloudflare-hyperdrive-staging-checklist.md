@@ -16,17 +16,20 @@ In the Cloudflare dashboard:
 1. Open **Workers & Pages → Hyperdrive**.
 2. Create a configuration named `caporal-spp-staging`.
 3. Select PostgreSQL and enter the connection details for the dedicated staging database.
-4. Save the configuration and copy its generated ID.
+4. Disable query caching on this configuration. The application reads sessions, roles, permissions and candidate progress; stale cached reads are not acceptable.
+5. Save the configuration and copy its generated ID.
 
 Cloudflare verifies the origin connection when creating the configuration. If this fails, resolve the database network/credential issue before proceeding.
 
 Alternatively, Cloudflare documents the Wrangler command:
 
 ```bash
-npx wrangler hyperdrive create caporal-spp-staging --connection-string="<STAGING_DATABASE_URL>"
+npx wrangler hyperdrive create caporal-spp-staging --connection-string="<STAGING_DATABASE_URL>" --binding=HYPERDRIVE --caching-disabled
 ```
 
 Prefer the dashboard if you do not have a safe local secret-input workflow; never commit the connection string or put it in a checked-in shell script.
+
+Hyperdrive caches eligible reads by default (60 seconds plus up to 15 seconds of stale-while-revalidate) and does not invalidate them after writes. Keep this application binding cache-disabled. See https://developers.cloudflare.com/hyperdrive/concepts/query-caching/.
 
 ## 2. Add the binding only after the real ID exists
 
