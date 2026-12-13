@@ -45,12 +45,10 @@ async function main() {
     const questionIds = questions.rows.map(row => row.id);
     console.log("Matched " + candidateIds.length + " synthetic accounts and " + questionIds.length + " load-test questions in " + databaseName + ".");
 
-    if (questionIds.length) {
-      await client.query(
-        "delete from app_private.question_report_events where report_id in (select id from app_private.question_reports where question_id = any($1::uuid[]) or reporter_id = any($2::uuid[]))",
-        [questionIds, candidateIds]
-      );
-    }
+    await client.query(
+      "delete from app_private.question_report_events where report_id in (select id from app_private.question_reports where question_id = any($1::uuid[]) or reporter_id = any($2::uuid[]))",
+      [questionIds, candidateIds]
+    );
     await client.query(
       "delete from app_private.question_reports where reporter_id = any($1::uuid[]) or question_id = any($2::uuid[])",
       [candidateIds, questionIds]
