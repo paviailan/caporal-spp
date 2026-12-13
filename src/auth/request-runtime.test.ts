@@ -1,0 +1,87 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  getCloudflareContext: vi.fn(),
+  createServicesFromCloudflareBindings: vi.fn(),
+  getAccess: vi.fn()
+}));
+
+vi.mock("@opennextjs/cloudflare", () => ({
+  getCloudflareContext: mocks.getCloudflareContext
+}));
+
+vi.mock("./cloudflare-request-services", () => ({
+  createServicesFromCloudflareBindings: mocks.createServicesFromCloudflareBindings
+}));
+
+vi.mock("./neon-editorial-admin-service", () => ({
+  neonEditorialAdminService: { getAccess: mocks.getAccess }
+}));
+
+import { getRequestServices } from "./request-runtime";
+
+describe("API request service runtime", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("uses the current Cloudflare bindings and forwards only the incoming request headers", async () => {
+    const env = {
+      HYPERDRIVE: { connectionString: "postgresql://worker:secret@hyperdrive.example/db" },
+      BETTER_AUTH_SECRET: "test-secret-with-at-least-thirty-two-characters",
+      BETTER_AUTH_URL: "https://caporal.example.test"
+    };
+    const services = { candidateQcmService: { marker: "cloudflare-candidate" } };
+    mocks.getCloudflareContext.mockReturnValue({ env });
+    mocks.createServicesFromCloudflareBindings.mockReturnValue(services);
+
+    const request = new Request("https://caporal.example.test/api/candidate/progress", {
+      headers: { cookie: "better-auth.session_token=request-cookie" }
+    });
+    const result = await getRequestServices(request, "candidate");
+
+    expect(mocks.createServicesFromCloudflareBindings).toHaveBeenCalledOnce();
+    const [receivedEnv, getRequestHeaders] = mocks.createServicesFromCloudflareBindings.mock.calls[0];
+    expect(receivedEnv).toBe(env);
+    expect(await getRequestHeaders()).toEqual(new Headers(request.headers));
+    expect(result).toBe(services);
+  });
+
+  it("falls back to the existing Node service only for the explicit missing local OpenNext context", async () => {
+    const nodeService = { editorialAdminService: { getAccess: mocks.getAccess } };
+    mocks.getCloudflareContext.mockImplementation(() => {
+      throw new Error("getCloudflareContext has been called without having called initOpenNextCloudflareForDev");
+    });
+
+    const result = await getRequestServices(
+      new Request("https://caporal.example.test/api/admin/access"),
+      "admin"
+    );
+
+    expect(result).toEqual(nodeService);
+    expect(mocks.createServicesFromCloudflareBindings).not.toHaveBeenCalled();
+  });
+
+  it("does not hide Cloudflare binding/configuration failures behind the Node fallback", async () => {
+    const failure = new Error("HYPERDRIVE binding is missing");
+    mocks.getCloudflareContext.mockReturnValue({ env: {} });
+    mocks.createServicesFromCloudflareBindings.mockImplementation(() => { throw failure; });
+
+    await expect(getRequestServices(
+      new Request("https://caporal.example.test/api/admin/access"),
+      "admin"
+    )).rejects.toBe(failure);
+    expect(mocks.createServicesFromCloudflareBindings).toHaveBeenCalledOnce();
+  });
+
+  it("propagates unrelated OpenNext errors instead of silently switching runtimes", async () => {
+    const failure = new Error("Unexpected Cloudflare runtime failure");
+    mocks.getCloudflareContext.mockImplementation(() => { throw failure; });
+
+    await expect(getRequestServices(
+      new Request("https://caporal.example.test/api/admin/access"),
+      "admin"
+    )).rejects.toBe(failure);
+    expect(mocks.createServicesFromCloudflareBindings).not.toHaveBeenCalled();
+  });
+});
