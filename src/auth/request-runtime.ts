@@ -37,6 +37,7 @@ async function getNodeRequestServices<S extends ServiceScope>(scope: S): Promise
       return { candidateQcmService: module.neonCandidateQcmService } as ScopedServices[S];
     }
   }
+  throw new Error(`Unsupported request service scope: ${scope}`);
 }
 
 export function getRequestServices(request: Request | undefined, scope: "auth"): Promise<ScopedServices["auth"]>;
