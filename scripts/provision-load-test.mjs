@@ -15,7 +15,7 @@ const databaseUrl = required("STAGING_DATABASE_URL");
 const password = required("LOAD_TEST_PASSWORD");
 const runId = required("LOAD_TEST_RUN_ID").toLowerCase();
 const count = Number(process.env.CANDIDATE_COUNT || "500");
-const concurrency = Number(process.env.AUTH_CONCURRENCY || "3");
+const concurrency = Number(process.env.AUTH_CONCURRENCY || "1");
 const outputFile = resolve(process.env.CANDIDATE_COOKIES_FILE || "./.secrets/caporal-staging-cookies.txt");
 
 if (process.env.ALLOW_STAGING_SEED !== "YES") {
@@ -29,6 +29,9 @@ if (password.length < 16) throw new Error("LOAD_TEST_PASSWORD must contain at le
 const workerUrl = new URL(baseUrl);
 if (workerUrl.protocol !== "https:" || workerUrl.username || workerUrl.password || workerUrl.search || workerUrl.hash) {
   throw new Error("STAGING_BASE_URL must be an HTTPS origin without credentials, query parameters or fragments");
+}
+if (!/(staging|test|preview)/i.test(workerUrl.hostname)) {
+  throw new Error("STAGING_BASE_URL hostname must visibly identify a staging, test or preview environment");
 }
 
 const db = new URL(databaseUrl);
@@ -97,7 +100,7 @@ async function provisionAccounts() {
       if ((candidate.index + 1) % 25 === 0 || candidate.index + 1 === count) {
         process.stdout.write("Authenticated " + (candidate.index + 1) + "/" + count + " synthetic candidates\n");
       }
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await new Promise(resolve => setTimeout(resolve, 500));
     }
   });
   await Promise.all(workers);
