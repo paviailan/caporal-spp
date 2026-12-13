@@ -1,6 +1,6 @@
 # Request-scoped PostgreSQL adapter for Cloudflare Hyperdrive
 
-- Status: application request-path integration implemented; proof of concept pending final CI validation
+- Status: application request-path integration implemented; CI and OpenNext build passed on code commit `4b4dbe8`
 - Runtime: Cloudflare Workers via OpenNext
 - Driver: node-postgres (`pg`)
 
@@ -43,12 +43,11 @@ Keep transactions short. Never perform network calls, expensive computation, or 
 
 - No Cloudflare Hyperdrive binding is declared yet; no Hyperdrive ID or secret has been added.
 - No Neon connection, staging database, Cloudflare account resource, migration, or deployment was used.
-- OpenNext build and Wrangler dry-run passed on the service-factory commit before the API-route migration. The latest route-wiring commit still needs the full CI and Cloudflare workflows to pass.
+- Full CI and Cloudflare OpenNext build/Wrangler dry-run passed on code commit `4b4dbe8`.
 - A successful build/dry-run does not prove a live Worker can connect to Hyperdrive or complete Better Auth sessions; that requires a configured non-production binding and runtime smoke test.
 
 ## Remaining steps
 
-1. Complete CI, PostgreSQL integration, OpenNext build, and Wrangler dry-run on the latest route-wiring commit.
-2. Configure a non-production Hyperdrive binding and Better Auth secrets in Cloudflare without exposing credentials in the repository.
-3. Run Worker-level smoke tests for auth session creation/validation, candidate QCM transactions, editorial authorization, and error handling.
-4. Only after those checks pass, prepare a separate production rollout plan. No merge or deployment is implied by this proof of concept.
+1. Configure a non-production Hyperdrive binding and Better Auth secrets in Cloudflare without exposing credentials in the repository.
+2. Run Worker-level smoke tests for auth session creation/validation, candidate QCM transactions, editorial authorization, and error handling.
+3. Only after those checks pass, prepare a separate production rollout plan. No merge or deployment is implied by this proof of concept.
