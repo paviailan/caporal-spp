@@ -47,6 +47,20 @@ For the 500-account preparation, change CANDIDATE_COUNT=500 and use a new LOAD_T
 
 The provisioner has not been run: no staging Worker, Neon staging URL, or credentials are configured in this repository.
 
+## Cleanup after the test campaign
+
+A separate cleanup script removes only accounts and QCM fixtures carrying the exact run ID. It uses the same dedicated database-name/TLS safeguards and requires an explicit confirmation string. Review the run ID carefully before executing it.
+
+```bash
+export ALLOW_STAGING_SEED=YES
+export STAGING_DATABASE_URL='<direct Neon staging URL for caporal-staging, with sslmode=require>'
+export LOAD_TEST_RUN_ID='dec-2026-smoke'
+export CONFIRM_LOAD_TEST_CLEANUP='DELETE-dec-2026-smoke'
+node scripts/cleanup-load-test.mjs
+```
+
+The cleanup is transactional and removes candidate reports/events, answers, deliveries, sessions, synthetic question editorial/source/version/option rows, questions, and the synthetic Better Auth user records. It does not drop the database or modify non-matching user accounts. Keep the cookie file private and delete it separately after the test.
+
 ## Short smoke run
 
 Use five synthetic accounts and short stages to validate the journey without running the full capacity profile:
