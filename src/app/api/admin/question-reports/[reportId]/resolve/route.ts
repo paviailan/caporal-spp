@@ -1,3 +1,4 @@
+import { getRequestServices } from "@/auth/request-runtime";
 import type { EditorialQcmServiceResponse } from "@/planning/editorial-qcm-service";
 
 export const runtime = "nodejs";
@@ -22,6 +23,6 @@ export async function POST(
     );
   }
 
-  const { neonEditorialQcmService } = await import("@/auth/neon-editorial-service");
+  const { editorialQcmService: neonEditorialQcmService } = await getRequestServices(request);
   return toResponse(await neonEditorialQcmService.resolveReport({ reportId, body }));
 }
