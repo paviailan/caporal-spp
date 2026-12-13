@@ -18,7 +18,7 @@ The current Node.js path uses a process-level `pg.Pool`. Cloudflare Workers has 
 4. If the initial connection fails, the adapter attempts to close that failed client and rethrows the original error. If a connected client later emits an error, the next acquisition replaces it.
 5. The adapter does not log or parse the connection string. The facade is created inside the request runtime and is never retained globally.
 
-The facade is intentionally not a general-purpose Pool implementation. It only supplies the `connect()` operation used by the current Kysely dialect and repositories. It serializes database leases within one request, so avoid launching independent concurrent transactions from the same route. Do not call `end()` on it or store it globally.
+The facade is intentionally not a general-purpose Pool implementation. It supplies the `connect()`, `end()` and `options` members required by Kysely's PostgreSQL dialect; `end()` is intentionally a no-op because the Worker invocation owns socket cleanup. It serializes database leases within one request, so avoid launching independent concurrent transactions from the same route. Do not call `end()` on it or store it globally.
 
 ## Request-scoped service composition
 
