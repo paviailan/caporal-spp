@@ -13,6 +13,6 @@ export async function POST(
   context: { params: Promise<{ questionId: string }> }
 ): Promise<Response> {
   const { questionId } = await context.params;
-  const { editorialQcmService: neonEditorialQcmService } = await getRequestServices(request);
+  const { editorialQcmService: neonEditorialQcmService } = await getRequestServices(request, "editorial");
   return toResponse(await neonEditorialQcmService.publishQuestion({ questionId }));
 }
