@@ -1,4 +1,3 @@
-import { headers } from "next/headers";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { createServicesFromCloudflareBindings, type CaporalCloudflareBindings } from "./cloudflare-request-services";
 
@@ -40,7 +39,7 @@ async function getNodeRequestServices<S extends ServiceScope>(scope: S): Promise
   throw new Error(`Unsupported request service scope: ${scope}`);
 }
 
-export function getRequestServices(request: Request | undefined, scope: "auth"): Promise<ScopedServices["auth"]>;
+export function getRequestServices(request: Request, scope: "auth"): Promise<ScopedServices["auth"]>;
 export function getRequestServices(request: Request | undefined, scope: "admin"): Promise<ScopedServices["admin"]>;
 export function getRequestServices(request: Request | undefined, scope: "editorial"): Promise<ScopedServices["editorial"]>;
 export function getRequestServices(request: Request | undefined, scope: "candidate"): Promise<ScopedServices["candidate"]>;
@@ -63,6 +62,6 @@ export async function getRequestServices(
   }
   return createServicesFromCloudflareBindings(
     env as CaporalCloudflareBindings,
-    async () => request ? new Headers(request.headers) : await headers()
+    async () => new Headers(request.headers)
   );
 }
