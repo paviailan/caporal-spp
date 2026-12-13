@@ -1,6 +1,6 @@
 # Request-scoped PostgreSQL adapter for Cloudflare Hyperdrive
 
-- Status: application request-path integration implemented; CI and OpenNext build passed on code commit `4b4dbe8` (13 Dec 2026)
+- Status: request-scoped integration and tests implemented; latest full CI/Cloudflare validation is tracked in PR #32
 - Runtime: Cloudflare Workers via OpenNext
 - Driver: node-postgres (`pg`)
 
@@ -39,13 +39,27 @@ The candidate repository uses explicit short transactions and transaction-scoped
 
 Keep transactions short. Never perform network calls, expensive computation, or user interaction while a transaction is open.
 
+## Hyperdrive query caching policy
+
+The application's single `HYPERDRIVE` binding must have query caching **disabled**. Hyperdrive enables caching by default (60-second `max_age` plus a 15-second stale-while-revalidate window), and it does not invalidate cached reads after writes. That is not acceptable for Better Auth sessions, editorial permissions, role revocation, candidate progress, or read-after-write workflows.
+
+Create or update the staging binding with caching disabled:
+
+```bash
+npx wrangler hyperdrive create caporal-spp-staging --connection-string="<STAGING_DATABASE_URL>" --binding=HYPERDRIVE --caching-disabled
+```
+
+If it already exists, disable caching on that Hyperdrive resource before binding it to the Worker. Keep caching disabled for the eventual production application binding as well. If a future public catalogue or other explicitly stale-tolerant read path needs caching, introduce a separate cache-enabled binding and a separate request-scoped client/repository for that data only; never route auth/session/permission reads through it.
+
+Official reference: https://developers.cloudflare.com/hyperdrive/concepts/query-caching/
+
 ## Non-production Cloudflare setup (not yet executed)
 
 Once a dedicated non-production PostgreSQL database and Cloudflare account are ready:
 
 1. Authenticate with Wrangler: `npx wrangler login`.
 2. Create a dedicated least-privilege database user for the staging application. Do not reuse a production owner/superuser credential.
-3. Create a Hyperdrive resource from the staging database connection string: `npx wrangler hyperdrive create caporal-spp-staging --connection-string="<STAGING_DATABASE_URL>" --binding=HYPERDRIVE`.
+3. Create a Hyperdrive resource from the staging database connection string: `npx wrangler hyperdrive create caporal-spp-staging --connection-string="<STAGING_DATABASE_URL>" --binding=HYPERDRIVE --caching-disabled`.
 4. Copy the returned resource ID into the `hyperdrive` array in `wrangler.jsonc`:
 
    ```jsonc
