@@ -4,7 +4,7 @@ import type { EditorialQcmServiceResponse } from "@/planning/editorial-qcm-servi
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(request?: Request): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
   const { editorialAdminService: neonEditorialAdminService } = await getRequestServices(request, "admin");
   const result: EditorialQcmServiceResponse = await neonEditorialAdminService.getAccess();
   return Response.json(result.body, { status: result.status });
