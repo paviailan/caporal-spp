@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const track = url.searchParams.get("track") ?? undefined;
-  const { candidateQcmService: neonCandidateQcmService } = await getRequestServices(request);
+  const { candidateQcmService: neonCandidateQcmService } = await getRequestServices(request, "candidate");
   const result: NeonCandidateQcmResponse = await neonCandidateQcmService.listSessions({ track });
   return Response.json(result.body, { status: result.status });
 }
@@ -22,7 +22,7 @@ export async function POST(request: Request): Promise<Response> {
       { status: 400 }
     );
   }
-  const { candidateQcmService: neonCandidateQcmService } = await getRequestServices(request);
+  const { candidateQcmService: neonCandidateQcmService } = await getRequestServices(request, "candidate");
   const result: NeonCandidateQcmResponse = await neonCandidateQcmService.startSession({ body });
   return Response.json(result.body, { status: result.status });
 }
