@@ -1,12 +1,13 @@
+import { Pool } from "pg";
 import { authPool } from "./auth";
 import { betterAuthServerAuthProvider } from "./server-auth-provider";
+import type { ServerAuthProvider } from "../planning/server-auth";
 import { createServerAuthContext } from "../planning/server-auth";
 import { authorizeEditorialAction, type EditorialRole } from "../planning/editorial-authorization";
 import { getTrackPedagogicalCatalog } from "../planning/catalog";
 import { createNeonEditorialReportRepository } from "./neon-editorial-report-repository";
 import type { EditorialQcmServiceResponse } from "../planning/editorial-qcm-service";
 
-const repository = createNeonEditorialReportRepository(authPool);
 const ROLES: readonly EditorialRole[] = ["candidate", "editor", "expert_validator", "admin"];
 const STATUSES = ["draft", "source-check", "pedagogical-review", "expert-validation", "published", "update-needed", "suspended", "archived"] as const;
 const TRACKS = ["external-classic", "external-spv"] as const;
@@ -19,9 +20,9 @@ function response(status: 200 | EditorialErrorStatus, code: string, message: str
   return { status, body: { error: { code, message } } };
 }
 
-async function withActor<T>(operation: (userId: string) => Promise<T>): Promise<EditorialQcmServiceResponse> {
+async function withActor<T>(authProvider: ServerAuthProvider, operation: (userId: string) => Promise<T>): Promise<EditorialQcmServiceResponse> {
   try {
-    const context = await createServerAuthContext(betterAuthServerAuthProvider);
+    const context = await createServerAuthContext(authProvider);
     if (!context) return response(401, "unauthenticated", "Connectez-vous avec un compte autorisé.");
     return response(200, "", "", await operation(context.userId));
   } catch (error) {
@@ -39,16 +40,18 @@ function normalizeRoles(values: readonly string[]): EditorialRole[] {
   return values.filter((value): value is EditorialRole => ROLES.includes(value as EditorialRole));
 }
 
-export const neonEditorialAdminService = {
+export function createNeonEditorialAdminService(pool: Pool, authProvider: ServerAuthProvider) {
+  const repository = createNeonEditorialReportRepository(pool);
+  return {
   getAccess(): Promise<EditorialQcmServiceResponse> {
-    return withActor(userId => repository.withEditorialTransaction(async transaction => {
+    return withActor(authProvider, userId => repository.withEditorialTransaction(async transaction => {
       const roles = normalizeRoles(await transaction.getRolesForUser(userId));
       return { roles, canRead: roles.some(role => role !== "candidate") };
     }));
   },
 
   listQuestions(input: { status?: unknown; track?: unknown; limit?: unknown; offset?: unknown }): Promise<EditorialQcmServiceResponse> {
-    return withActor(async userId => {
+    return withActor(authProvider, async userId => {
       const status = input.status === undefined || input.status === "" ? undefined : String(input.status);
       const track = input.track === undefined || input.track === "" ? undefined : String(input.track);
       if (status !== undefined && !STATUSES.includes(status as typeof STATUSES[number])) throw new Error("status is unsupported");
@@ -58,7 +61,7 @@ export const neonEditorialAdminService = {
       if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error("limit must be between 1 and 50");
       if (!Number.isInteger(offset) || offset < 0 || offset > 10000) throw new Error("offset must be between 0 and 10000");
 
-      const client = await authPool.connect();
+      const client = await pool.connect();
       try {
         await client.query("begin");
         await authorizeEditorialAction({
@@ -137,4 +140,8 @@ export const neonEditorialAdminService = {
       });
     });
   }
-};
+  };
+}
+
+/** Existing Node.js singleton retained for the local runtime. */
+export const neonEditorialAdminService = createNeonEditorialAdminService(authPool, betterAuthServerAuthProvider);
