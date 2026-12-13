@@ -27,7 +27,7 @@ jobs:
       - name: Install application dependencies
         run: npm ci
       - name: Install OpenNext tooling without changing repository manifests
-        run: npm install --no-save --package-lock=false @opennextjs/cloudflare@1.20.20 wrangler@latest
+        run: npm install --no-save --package-lock=false @opennextjs/cloudflare@1.20.20 wrangler@4.173.1
       - name: Build Next.js application for Cloudflare Workers
         run: npx opennextjs-cloudflare build
       - name: Check generated Worker entrypoint
