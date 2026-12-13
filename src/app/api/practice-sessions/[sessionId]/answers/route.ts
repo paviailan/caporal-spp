@@ -18,7 +18,7 @@ export async function POST(
       { status: 400 }
     );
   }
-  const { candidateQcmService: neonCandidateQcmService } = await getRequestServices(request);
+  const { candidateQcmService: neonCandidateQcmService } = await getRequestServices(request, "candidate");
   const result: NeonCandidateQcmResponse = await neonCandidateQcmService.submitAnswer({ sessionId, body });
   return Response.json(result.body, { status: result.status });
 }
