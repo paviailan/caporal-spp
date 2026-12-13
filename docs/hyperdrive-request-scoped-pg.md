@@ -55,7 +55,7 @@ Official reference: https://developers.cloudflare.com/hyperdrive/concepts/query-
 
 ## Non-production Cloudflare setup (not yet executed)
 
-Once a dedicated non-production PostgreSQL database and Cloudflare account are ready:
+Once a dedicated non-production PostgreSQL database and Cloudflare account are ready, use Neon's **direct** connection URL (disable the connection-pooling option in Neon Connection Details). Hyperdrive supplies the pooling layer, so do not give it a Neon pooled URL. Use the native `pg` driver rather than Neon's serverless driver for this Worker path.
 
 1. Authenticate with Wrangler: `npx wrangler login`.
 2. Create a dedicated least-privilege database user for the staging application. Do not reuse a production owner/superuser credential.
