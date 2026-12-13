@@ -73,6 +73,51 @@ const integration = describe.skipIf(!databaseUrl)("Neon editorial roles migratio
       [userId]
     )).rejects.toMatchObject({ code: "23514" });
   });
+  it("holds the active role row lock until the protected transaction commits", async () => {
+    await pool.query(
+      `INSERT INTO app_private.user_roles (user_id, role, granted_by)
+       VALUES ($1, 'editor', $1)`,
+      [userId]
+    );
+
+    const protectedClient = await pool.connect();
+    const revocationClient = await pool.connect();
+    try {
+      await protectedClient.query("BEGIN");
+      const repository = createPostgresEditorialAuthorizationRepository(protectedClient);
+      await expect(repository.getRolesForUser(userId))
+        .resolves.toContain("editor");
+
+      await revocationClient.query("BEGIN");
+      await revocationClient.query("SET LOCAL lock_timeout = '100ms'");
+      await expect(revocationClient.query(
+        `UPDATE app_private.user_roles
+            SET revoked_at = now(), revoked_by = $1
+          WHERE user_id = $1 AND role = 'editor' AND revoked_at IS NULL`,
+        [userId]
+      )).rejects.toMatchObject({ code: "55P03" });
+      await revocationClient.query("ROLLBACK");
+
+      await protectedClient.query("COMMIT");
+      await revocationClient.query("BEGIN");
+      await revocationClient.query(
+        `UPDATE app_private.user_roles
+            SET revoked_at = now(), revoked_by = $1
+          WHERE user_id = $1 AND role = 'editor' AND revoked_at IS NULL`,
+        [userId]
+      );
+      await revocationClient.query("COMMIT");
+
+      await expect(repository.getRolesForUser(userId))
+        .resolves.not.toContain("editor");
+    } finally {
+      try { await protectedClient.query("ROLLBACK"); } catch { /* transaction may already be committed */ }
+      try { await revocationClient.query("ROLLBACK"); } catch { /* transaction may already be committed */ }
+      protectedClient.release();
+      revocationClient.release();
+    }
+  });
+
 });
 
 void integration;
