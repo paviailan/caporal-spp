@@ -10,7 +10,7 @@ function toResponse(result: EditorialQcmServiceResponse): Response {
 
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
-  const { editorialQcmService: neonEditorialQcmService } = await getRequestServices(request);
+  const { editorialQcmService: neonEditorialQcmService } = await getRequestServices(request, "editorial");
   return toResponse(await neonEditorialQcmService.listReports({
     status: url.searchParams.get("status") ?? undefined,
     limit: url.searchParams.get("limit") ?? undefined,
