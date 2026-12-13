@@ -20,7 +20,7 @@ The repository includes scripts/provision-load-test.mjs. It creates or reuses up
 The script has hard safety gates:
 - ALLOW_STAGING_SEED=YES is mandatory.
 - The database must be a Neon direct, non-pooled endpoint using TLS, and its database name must be caporal-staging, caporal-loadtest, or caporal-test.
-- The Worker URL must not be localhost.
+- The Worker URL must be HTTPS and its hostname must visibly contain staging, test or preview; localhost and production-looking hosts are rejected.
 - Candidate count is capped at 500 and signup concurrency at 5.
 - Cookie output is written with owner-only permissions; .secrets/ and candidate cookie files are gitignored.
 - Synthetic questions are explicitly marked as load-test fixtures, not learning content.
@@ -37,7 +37,7 @@ export STAGING_BASE_URL='https://<staging-worker-domain>'
 export STAGING_DATABASE_URL='<direct Neon staging URL for caporal-staging, with sslmode=require>'
 export LOAD_TEST_RUN_ID='dec-2026-smoke'
 export CANDIDATE_COUNT=5
-export AUTH_CONCURRENCY=2
+export AUTH_CONCURRENCY=1
 export CANDIDATE_COOKIES_FILE="$PWD/.secrets/caporal-staging-cookies.txt"
 node scripts/provision-load-test.mjs
 unset LOAD_TEST_PASSWORD
