@@ -5,6 +5,7 @@ This guide is the next operational step after PR #32. It deliberately does not c
 ## Preconditions
 
 - Use a dedicated **non-production Neon database** and a dedicated database role for the staging Worker.
+- In Neon Connection Details, select the `psql` connection format and turn **connection pooling off** before copying the URL. Hyperdrive must connect to Neon's direct endpoint; do not give Hyperdrive Neon's pooled endpoint because Hyperdrive supplies the pooling layer.
 - Do not point the staging Hyperdrive configuration at production data.
 - Restrict the role to the schemas and operations required by the Caporal SPP application.
 - Keep the Neon connection string, Hyperdrive ID, and Better Auth secret out of source control and chat.
@@ -20,6 +21,8 @@ In the Cloudflare dashboard:
 5. Save the configuration and copy its generated ID.
 
 Cloudflare verifies the origin connection when creating the configuration. If this fails, resolve the database network/credential issue before proceeding.
+
+Use the native `pg` driver through Hyperdrive. Do not use Neon's serverless driver for this Worker path; Cloudflare recommends `pg` or Postgres.js with Hyperdrive.
 
 Alternatively, Cloudflare documents the Wrangler command:
 
