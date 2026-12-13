@@ -1,4 +1,4 @@
-import { Pool } from "pg";
+import type { Pool } from "pg";
 import type { ServerAuthProvider } from "../planning/server-auth";
 import { createServerAuthContext } from "../planning/server-auth";
 import { authorizeEditorialAction, type EditorialRole } from "../planning/editorial-authorization";
