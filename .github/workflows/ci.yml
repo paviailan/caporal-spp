@@ -32,6 +32,8 @@ jobs:
         run: npm run typecheck
       - name: Unit tests
         run: npm test
+      - name: Load test script syntax
+        run: node --input-type=module --check < tests/load/candidate-journey.k6.js
       - name: Production build
         run: npm run build
 
