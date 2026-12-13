@@ -31,6 +31,7 @@ if (!["postgres:", "postgresql:"].includes(db.protocol) || !db.hostname.endsWith
   throw new Error("STAGING_DATABASE_URL must be a Neon PostgreSQL URL");
 }
 if (db.hostname.includes("-pooler.")) throw new Error("Use Neon's direct, non-pooled staging URL");
+if (db.searchParams.get("sslmode") !== "require") throw new Error("STAGING_DATABASE_URL must require TLS with sslmode=require");
 const databaseName = decodeURIComponent(db.pathname.replace(/^\//, ""));
 if (!/^(caporal[-_]staging|caporal[-_]loadtest|caporal[-_]test)$/.test(databaseName)) {
   throw new Error("Database name must be caporal-staging, caporal-loadtest or caporal-test; refusing any other database");
