@@ -29,7 +29,7 @@ jobs:
       - name: Security gate
         run: npm audit --audit-level=moderate
       - name: Install OpenNext tooling for hosting proof-of-concept checks
-        run: npm install --no-save --package-lock=false @opennextjs/cloudflare@1.20.20 wrangler@latest
+        run: npm install --no-save --package-lock=false @opennextjs/cloudflare@1.20.20 wrangler@4.173.1
       - name: TypeScript
         run: npm run typecheck
       - name: Unit tests
