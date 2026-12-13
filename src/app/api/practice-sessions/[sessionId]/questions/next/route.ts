@@ -1,3 +1,4 @@
+import { getRequestServices } from "@/auth/request-runtime";
 import type { NeonCandidateQcmResponse } from "@/planning/neon-candidate-qcm-service";
 
 export const runtime = "nodejs";
@@ -17,7 +18,7 @@ export async function POST(
       { status: 400 }
     );
   }
-  const { neonCandidateQcmService } = await import("@/auth/neon-candidate-service");
+  const { candidateQcmService: neonCandidateQcmService } = await getRequestServices(request);
   const result: NeonCandidateQcmResponse = await neonCandidateQcmService.nextQuestion({ sessionId, filters });
   return Response.json(result.body, { status: result.status });
 }
