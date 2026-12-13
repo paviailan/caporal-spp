@@ -70,6 +70,29 @@ describe("request-scoped Hyperdrive PostgreSQL adapter", () => {
     expect(client.end).toHaveBeenCalledOnce();
   });
 
+  it("replaces a client after its socket emits an error", async () => {
+    const firstClient = fakeClient();
+    const replacementClient = fakeClient();
+    const factory = vi.fn<HyperdrivePgClientFactory>()
+      .mockReturnValueOnce(firstClient)
+      .mockReturnValueOnce(replacementClient);
+    const pool = createHyperdrivePgPool(CONNECTION_STRING, factory);
+
+    const firstLease = await pool.connect();
+    firstLease.release();
+
+    const onMock = firstClient.on as unknown as ReturnType<typeof vi.fn>;
+    const errorHandler = onMock.mock.calls.find(([event]) => event === "error")?.[1] as ((error: Error) => void) | undefined;
+    expect(errorHandler).toBeTypeOf("function");
+    errorHandler?.(new Error("socket dropped"));
+
+    const replacementLease = await pool.connect();
+    expect(replacementLease).toBe(replacementClient);
+    expect(firstClient.end).toHaveBeenCalledOnce();
+    expect(factory).toHaveBeenCalledTimes(2);
+    replacementLease.release();
+  });
+
   it("rejects an empty Hyperdrive connection string", () => {
     expect(() => createHyperdrivePgPool(" ")).toThrow("Hyperdrive connection string is required");
   });
