@@ -40,9 +40,9 @@ async function getNodeRequestServices<S extends ServiceScope>(scope: S): Promise
 }
 
 export function getRequestServices(request: Request, scope: "auth"): Promise<ScopedServices["auth"]>;
-export function getRequestServices(request: Request | undefined, scope: "admin"): Promise<ScopedServices["admin"]>;
-export function getRequestServices(request: Request | undefined, scope: "editorial"): Promise<ScopedServices["editorial"]>;
-export function getRequestServices(request: Request | undefined, scope: "candidate"): Promise<ScopedServices["candidate"]>;
+export function getRequestServices(request: Request, scope: "admin"): Promise<ScopedServices["admin"]>;
+export function getRequestServices(request: Request, scope: "editorial"): Promise<ScopedServices["editorial"]>;
+export function getRequestServices(request: Request, scope: "candidate"): Promise<ScopedServices["candidate"]>;
 
 /**
  * Resolves services for exactly one incoming API request.
@@ -51,7 +51,7 @@ export function getRequestServices(request: Request | undefined, scope: "candida
  * Binding/configuration errors in a real Worker are intentionally propagated.
  */
 export async function getRequestServices(
-  request: Request | undefined,
+  request: Request,
   scope: ServiceScope
 ): Promise<RuntimeServices | ScopedServices[ServiceScope]> {
   let env: unknown;
