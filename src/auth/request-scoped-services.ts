@@ -5,7 +5,7 @@ import { createNeonCandidatePracticeRepository } from "./neon-candidate-practice
 import { createNeonEditorialReportRepository } from "./neon-editorial-report-repository";
 import { createNeonCandidateQcmService } from "../planning/neon-candidate-qcm-service";
 import { createNeonEditorialQcmService } from "../planning/editorial-qcm-service";
-import { createNeonEditorialAdminService } from "./neon-editorial-admin-service";
+import { createNeonEditorialAdminService } from "./neon-editorial-admin-service-factory";
 
 /**
  * All mutable runtime objects are created for one incoming request.
