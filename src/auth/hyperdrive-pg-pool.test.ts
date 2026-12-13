@@ -26,7 +26,7 @@ describe("request-scoped Hyperdrive PostgreSQL adapter", () => {
 
     expect(factory).toHaveBeenCalledOnce();
     expect(factory).toHaveBeenCalledWith(CONNECTION_STRING);
-    expect(first).toBe(second);
+    expect(first).not.toBe(second);
     expect(client.connect).toHaveBeenCalledOnce();
     second.release();
   });
@@ -47,8 +47,21 @@ describe("request-scoped Hyperdrive PostgreSQL adapter", () => {
 
     first.release();
     const second = await secondPromise;
-    expect(second).toBe(first);
+    expect(second).not.toBe(first);
+
+    // A stale release handle from the first lease must not unlock the second.
+    first.release();
+    let thirdResolved = false;
+    const thirdPromise = pool.connect().then(connection => {
+      thirdResolved = true;
+      return connection;
+    });
+    await Promise.resolve();
+    expect(thirdResolved).toBe(false);
+
     second.release();
+    const third = await thirdPromise;
+    third.release();
   });
 
   it("does not close the Worker client when a repository releases it", async () => {
@@ -87,7 +100,8 @@ describe("request-scoped Hyperdrive PostgreSQL adapter", () => {
     errorHandler?.(new Error("socket dropped"));
 
     const replacementLease = await pool.connect();
-    expect(replacementLease).toBe(replacementClient);
+    await replacementLease.query("select 1");
+    expect(replacementClient.query).toHaveBeenCalledOnce();
     expect(firstClient.end).toHaveBeenCalledOnce();
     expect(factory).toHaveBeenCalledTimes(2);
     replacementLease.release();
