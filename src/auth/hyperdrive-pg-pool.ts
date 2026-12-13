@@ -66,6 +66,11 @@ export function createHyperdrivePgPool(
   }
 
   return {
+    options: {},
+    async end(): Promise<void> {
+      // The Worker invocation owns the socket lifecycle; Kysely may call
+      // pool.end() during destroy, but it must not close a live request client.
+    },
     async connect(): Promise<PoolClient> {
       let releaseLease!: () => void;
       const previousLease = leaseTail;
