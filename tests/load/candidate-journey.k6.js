@@ -19,6 +19,9 @@ const candidateCookies = open(cookieFile)
 if (candidateCookies.length < targetVus) {
   throw new Error(`Need ${targetVus} unique staging cookies; found ${candidateCookies.length}`);
 }
+if (new Set(candidateCookies).size !== candidateCookies.length) {
+  throw new Error("Cookie file contains duplicate sessions; use one distinct candidate account per VU");
+}
 
 function uuid() {
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, character => {
