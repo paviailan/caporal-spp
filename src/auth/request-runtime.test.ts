@@ -58,15 +58,14 @@ describe("API request service runtime", () => {
       BETTER_AUTH_SECRET: "another-test-secret-with-at-least-thirty-two-characters",
       BETTER_AUTH_URL: "https://b.caporal.example.test"
     };
+    const servicesA = { candidateQcmService: { marker: "request-A" } } as never;
+    const servicesB = { candidateQcmService: { marker: "request-B" } } as never;
     mocks.getCloudflareContext
       .mockReturnValueOnce({ env: envA })
       .mockReturnValueOnce({ env: envB });
-    mocks.createServicesFromCloudflareBindings.mockImplementation((env, getRequestHeaders) => ({
-      candidateQcmService: {
-        binding: env.HYPERDRIVE.connectionString,
-        getRequestHeaders
-      }
-    }));
+    mocks.createServicesFromCloudflareBindings
+      .mockReturnValueOnce(servicesA)
+      .mockReturnValueOnce(servicesB);
 
     const [first, second] = await Promise.all([
       getRequestServices(new Request("https://a.caporal.example.test/api/candidate/progress", {
@@ -77,11 +76,14 @@ describe("API request service runtime", () => {
       }), "candidate")
     ]);
 
-    expect(first.candidateQcmService).not.toBe(second.candidateQcmService);
-    expect(first.candidateQcmService.binding).toBe(envA.HYPERDRIVE.connectionString);
-    expect(second.candidateQcmService.binding).toBe(envB.HYPERDRIVE.connectionString);
-    expect(await first.candidateQcmService.getRequestHeaders().then((value: Headers) => value.get("cookie"))).toBe("session=A");
-    expect(await second.candidateQcmService.getRequestHeaders().then((value: Headers) => value.get("cookie"))).toBe("session=B");
+    expect(first.candidateQcmService).toBe(servicesA.candidateQcmService);
+    expect(second.candidateQcmService).toBe(servicesB.candidateQcmService);
+    const getHeadersA = mocks.createServicesFromCloudflareBindings.mock.calls[0][1] as () => Promise<Headers>;
+    const getHeadersB = mocks.createServicesFromCloudflareBindings.mock.calls[1][1] as () => Promise<Headers>;
+    expect(mocks.createServicesFromCloudflareBindings.mock.calls[0][0]).toBe(envA);
+    expect(mocks.createServicesFromCloudflareBindings.mock.calls[1][0]).toBe(envB);
+    expect((await getHeadersA()).get("cookie")).toBe("session=A");
+    expect((await getHeadersB()).get("cookie")).toBe("session=B");
   });
 
   it("falls back to the existing Node service only for the explicit missing local OpenNext context", async () => {
