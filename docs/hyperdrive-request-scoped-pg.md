@@ -1,6 +1,6 @@
 # Request-scoped PostgreSQL adapter for Cloudflare Hyperdrive
 
-- Status: application request-path integration implemented; CI and OpenNext build passed on code commit `4b4dbe8`
+- Status: application request-path integration implemented; CI and OpenNext build passed on code commit `4b4dbe8` (13 Dec 2026)
 - Runtime: Cloudflare Workers via OpenNext
 - Driver: node-postgres (`pg`)
 
@@ -39,6 +39,28 @@ The candidate repository uses explicit short transactions and transaction-scoped
 
 Keep transactions short. Never perform network calls, expensive computation, or user interaction while a transaction is open.
 
+## Non-production Cloudflare setup (not yet executed)
+
+Once a dedicated non-production PostgreSQL database and Cloudflare account are ready:
+
+1. Authenticate with Wrangler: `npx wrangler login`.
+2. Create a dedicated least-privilege database user for the staging application. Do not reuse a production owner/superuser credential.
+3. Create a Hyperdrive resource from the staging database connection string: `npx wrangler hyperdrive create caporal-spp-staging --connection-string=\"<STAGING_DATABASE_URL>\" --binding=HYPERDRIVE\`.
+4. Copy the returned resource ID into the `hyperdrive` array in `wrangler.jsonc`:
+
+   ```jsonc
+   "hyperdrive": [
+     { "binding": "HYPERDRIVE", "id": "<RETURNED_HYPERDRIVE_ID>" }
+   ]
+   ```
+
+5. Set the Better Auth secret outside source control: `npx wrangler secret put BETTER_AUTH_SECRET`. Use a unique random value of at least 32 characters.
+6. Configure `BETTER_AUTH_URL` as a non-secret Worker variable for the staging origin (or a secret if operational policy requires it). It must be an absolute HTTPS URL.
+7. For local `wrangler dev`, use a dedicated local/staging database connection through `localConnectionString` or `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`; never point local tests at production.
+8. Run the Worker locally or in a dedicated staging environment and execute the smoke tests below before considering any production binding.
+
+Do not commit database URLs, Hyperdrive connection strings, Better Auth secrets, or `.dev.vars` files. Do not place a made-up Hyperdrive ID in the repository; the ID must come from the created Cloudflare resource.
+
 ## Current limitations
 
 - No Cloudflare Hyperdrive binding is declared yet; no Hyperdrive ID or secret has been added.
@@ -51,3 +73,5 @@ Keep transactions short. Never perform network calls, expensive computation, or 
 1. Configure a non-production Hyperdrive binding and Better Auth secrets in Cloudflare without exposing credentials in the repository.
 2. Run Worker-level smoke tests for auth session creation/validation, candidate QCM transactions, editorial authorization, and error handling.
 3. Only after those checks pass, prepare a separate production rollout plan. No merge or deployment is implied by this proof of concept.
+
+Cloudflare's current guidance recommends creating one `pg.Client` per Worker invocation and relying on Hyperdrive to pool origin connections. The adapter follows that lifecycle; no global client or `pg.Pool` is retained. See the [node-postgres Hyperdrive example](https://developers.cloudflare.com/hyperdrive/examples/connect-to-postgres/postgres-drivers-and-libraries/node-postgres/) and [connection lifecycle](https://developers.cloudflare.com/hyperdrive/concepts/connection-lifecycle/).
