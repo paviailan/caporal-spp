@@ -5,6 +5,7 @@ const baseUrl = (__ENV.BASE_URL || "").replace(/\/$/, "");
 const track = __ENV.TRACK || "external-classic";
 const targetVus = Number(__ENV.TARGET_VUS || "500");
 const cookieFile = __ENV.CANDIDATE_COOKIES_FILE || "";
+const duration = (name, fallback) => __ENV[name] || fallback;
 
 if (!baseUrl) throw new Error("BASE_URL is required");
 if (!cookieFile) throw new Error("CANDIDATE_COOKIES_FILE is required");
@@ -46,20 +47,19 @@ function expectStatus(response, expected, label) {
   return passed;
 }
 
-const stage = duration => ({ duration, target: targetVus });
 export const options = {
   scenarios: {
     candidate_journey: {
       executor: "ramping-vus",
       startVUs: 1,
       stages: [
-        { duration: "1m", target: Math.min(5, targetVus) },
-        { duration: "2m", target: Math.min(25, targetVus) },
-        { duration: "2m", target: Math.min(50, targetVus) },
-        { duration: "2m", target: Math.min(100, targetVus) },
-        { duration: "3m", target: Math.min(250, targetVus) },
-        stage("5m"),
-        { duration: "15m", target: targetVus },
+        { duration: duration("BASELINE_DURATION", "5m"), target: Math.min(5, targetVus) },
+        { duration: duration("SMALL_DURATION", "5m"), target: Math.min(25, targetVus) },
+        { duration: duration("MEDIUM_DURATION", "10m"), target: Math.min(50, targetVus) },
+        { duration: duration("LARGE_DURATION", "10m"), target: Math.min(100, targetVus) },
+        { duration: duration("STRESS_DURATION", "10m"), target: Math.min(250, targetVus) },
+        { duration: duration("TARGET_RAMP_DURATION", "5m"), target: targetVus },
+        { duration: duration("TARGET_HOLD_DURATION", "15m"), target: targetVus },
         { duration: "2m", target: 0 }
       ],
       gracefulRampDown: "30s"
