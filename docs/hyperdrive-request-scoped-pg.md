@@ -12,13 +12,13 @@ The current Node.js path uses a process-level `pg.Pool`. Cloudflare Workers has 
 
 `createHyperdrivePgPool(connectionString)` returns a minimal Pool-compatible facade for the current Kysely/Better Auth and repository contracts:
 
-1. Each `connect()` creates a new `pg.Client` using the request's Hyperdrive connection string.
-2. The client connects before it is returned.
-3. The returned `release()` is a no-op. Cloudflare cleans up the edge connection when the invocation ends; Hyperdrive retains and reuses origin connections.
-4. If the initial connection fails, the adapter attempts to close that failed client and rethrows the original error.
-5. The adapter does not log or parse the connection string.
+1. The request-scoped facade lazily creates one `pg.Client` using the request's Hyperdrive connection string.
+2. The client connects before it is returned and is reused for subsequent sequential `connect()` acquisitions in the same HTTP request.
+3. `release()` releases an exclusive lease for the next operation but does not close the socket. A FIFO lease queue prevents concurrent transactions from sharing the same PostgreSQL session.
+4. If the initial connection fails, the adapter attempts to close that failed client and rethrows the original error. If a connected client later emits an error, the next acquisition replaces it.
+5. The adapter does not log or parse the connection string. The facade is created inside the request runtime and is never retained globally.
 
-The facade is intentionally not a general-purpose Pool implementation. It only supplies the `connect()` operation used by the current Kysely dialect and repositories. Do not call `end()` on it or store it globally.
+The facade is intentionally not a general-purpose Pool implementation. It only supplies the `connect()` operation used by the current Kysely dialect and repositories. It serializes database leases within one request, so avoid launching independent concurrent transactions from the same route. Do not call `end()` on it or store it globally.
 
 ## Request-scoped service composition
 
