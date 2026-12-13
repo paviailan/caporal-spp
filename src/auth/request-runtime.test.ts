@@ -14,8 +14,15 @@ vi.mock("./cloudflare-request-services", () => ({
   createServicesFromCloudflareBindings: mocks.createServicesFromCloudflareBindings
 }));
 
+vi.mock("./auth", () => ({ auth: { marker: "node-auth" } }));
 vi.mock("./neon-editorial-admin-service", () => ({
-  neonEditorialAdminService: { getAccess: mocks.getAccess }
+  neonEditorialAdminService: { marker: "node-admin", getAccess: mocks.getAccess }
+}));
+vi.mock("./neon-editorial-service", () => ({
+  neonEditorialQcmService: { marker: "node-editorial" }
+}));
+vi.mock("./neon-candidate-service", () => ({
+  neonCandidateQcmService: { marker: "node-candidate" }
 }));
 
 import { getRequestServices } from "./request-runtime";
@@ -86,18 +93,21 @@ describe("API request service runtime", () => {
     expect((await getHeadersB()).get("cookie")).toBe("session=B");
   });
 
-  it("falls back to the existing Node service only for the explicit missing local OpenNext context", async () => {
-    const nodeService = { editorialAdminService: { getAccess: mocks.getAccess } };
+  it("preserves all four lazy Node singleton paths for local development", async () => {
     mocks.getCloudflareContext.mockImplementation(() => {
       throw new Error("getCloudflareContext has been called without having called initOpenNextCloudflareForDev");
     });
+    const request = new Request("https://caporal.example.test/api");
 
-    const result = await getRequestServices(
-      new Request("https://caporal.example.test/api/admin/access"),
-      "admin"
-    );
+    const auth = await getRequestServices(request, "auth");
+    const admin = await getRequestServices(request, "admin");
+    const editorial = await getRequestServices(request, "editorial");
+    const candidate = await getRequestServices(request, "candidate");
 
-    expect(result).toEqual(nodeService);
+    expect(auth.auth).toEqual({ marker: "node-auth" });
+    expect(admin.editorialAdminService).toMatchObject({ marker: "node-admin" });
+    expect(editorial.editorialQcmService).toEqual({ marker: "node-editorial" });
+    expect(candidate.candidateQcmService).toEqual({ marker: "node-candidate" });
     expect(mocks.createServicesFromCloudflareBindings).not.toHaveBeenCalled();
   });
 
