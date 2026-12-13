@@ -1,5 +1,3 @@
-import { headers } from "next/headers";
-import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { createHyperdrivePgPool } from "./hyperdrive-pg-pool";
 import { createRequestScopedServices } from "./request-scoped-services";
 
@@ -45,21 +43,3 @@ export function createServicesFromCloudflareBindings(
   });
 }
 
-/**
- * Must be called inside a dynamic request handler, never at module scope.
- * Each invocation gets its own Hyperdrive-backed Client facade and Better Auth
- * instance. No global pool or auth singleton is retained by this module.
- */
-export async function createCloudflareRequestServices(request: Request) {
-  const { env } = getCloudflareContext();
-  const bindings = env as unknown as CaporalCloudflareBindings;
-  return createServicesFromCloudflareBindings(
-    bindings,
-    async () => new Headers(request.headers)
-  );
-}
-
-/** Local Node.js fallback remains owned by the existing singleton modules. */
-export async function getLocalRequestHeaders(): Promise<Headers> {
-  return await headers();
-}
