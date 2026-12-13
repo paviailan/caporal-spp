@@ -79,7 +79,7 @@ Do not commit database URLs, Hyperdrive connection strings, Better Auth secrets,
 
 - No Cloudflare Hyperdrive binding is declared yet; no Hyperdrive ID or secret has been added.
 - No Neon connection, staging database, Cloudflare account resource, migration, or deployment was used.
-- Full CI and Cloudflare OpenNext build/Wrangler dry-run passed on code commit `4b4dbe8`.
+- The current validation state is maintained in [PR #32](https://github.com/paviailan/caporal-spp/pull/32); a successful build/dry-run does not prove a live Worker can connect to Hyperdrive or complete Better Auth sessions.
 - A successful build/dry-run does not prove a live Worker can connect to Hyperdrive or complete Better Auth sessions; that requires a configured non-production binding and runtime smoke test.
 
 ## Remaining steps
