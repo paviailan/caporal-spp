@@ -15,21 +15,40 @@ function fakeClient(connect: () => Promise<void> = async () => undefined) {
 }
 
 describe("request-scoped Hyperdrive PostgreSQL adapter", () => {
-  it("creates and connects a fresh pg client for every pool acquisition", async () => {
-    const clients = [fakeClient(), fakeClient()];
-    const factory = vi.fn<HyperdrivePgClientFactory>()
-      .mockReturnValueOnce(clients[0])
-      .mockReturnValueOnce(clients[1]);
+  it("creates one client per request and reuses it across sequential pool acquisitions", async () => {
+    const client = fakeClient();
+    const factory = vi.fn<HyperdrivePgClientFactory>().mockReturnValue(client);
     const pool = createHyperdrivePgPool(CONNECTION_STRING, factory);
 
     const first = await pool.connect();
+    first.release();
     const second = await pool.connect();
 
-    expect(factory).toHaveBeenNthCalledWith(1, CONNECTION_STRING);
-    expect(factory).toHaveBeenNthCalledWith(2, CONNECTION_STRING);
-    expect(first).not.toBe(second);
-    expect(clients[0].connect).toHaveBeenCalledOnce();
-    expect(clients[1].connect).toHaveBeenCalledOnce();
+    expect(factory).toHaveBeenCalledOnce();
+    expect(factory).toHaveBeenCalledWith(CONNECTION_STRING);
+    expect(first).toBe(second);
+    expect(client.connect).toHaveBeenCalledOnce();
+    second.release();
+  });
+
+  it("serializes concurrent leases so transactions cannot share one session", async () => {
+    const client = fakeClient();
+    const pool = createHyperdrivePgPool(CONNECTION_STRING, () => client);
+
+    const first = await pool.connect();
+    let secondResolved = false;
+    const secondPromise = pool.connect().then(connection => {
+      secondResolved = true;
+      return connection;
+    });
+
+    await Promise.resolve();
+    expect(secondResolved).toBe(false);
+
+    first.release();
+    const second = await secondPromise;
+    expect(second).toBe(first);
+    second.release();
   });
 
   it("does not close the Worker client when a repository releases it", async () => {
