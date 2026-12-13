@@ -126,10 +126,14 @@ async function seedSyntheticQuestionBank() {
       );
       let questionId = result.rows[0] && result.rows[0].id;
       if (!questionId) {
-        result = await client.query("select id from app_private.questions where stable_key = $1", [stableKey]);
+        result = await client.query("select id,status,current_version from app_private.questions where stable_key = $1", [stableKey]);
         questionId = result.rows[0] && result.rows[0].id;
       }
       if (!questionId) throw new Error("Unable to resolve seeded question " + stableKey);
+      const questionState = await client.query("select status,current_version from app_private.questions where id = $1", [questionId]);
+      if (questionState.rows[0]?.status !== "published" || questionState.rows[0]?.current_version !== 1) {
+        throw new Error("Existing load-test question " + stableKey + " is not published at version 1; refusing to alter it");
+      }
 
       const existing = await client.query(
         "select 1 from app_private.question_versions where question_id = $1 and version = 1",
