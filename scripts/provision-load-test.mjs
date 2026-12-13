@@ -71,6 +71,7 @@ async function provisionCandidate(index) {
   const name = "Load Candidate " + runId + " " + (index + 1);
   const signup = await authRequest("sign-up/email", { name, email, password });
   if (signup.status >= 500) throw new Error("Sign-up failed for synthetic candidate " + (index + 1) + ": HTTP " + signup.status);
+  await signup.arrayBuffer();
 
   const signin = await authRequest("sign-in/email", { email, password });
   if (!signin.ok) {
@@ -78,6 +79,7 @@ async function provisionCandidate(index) {
     throw new Error("Sign-in failed for synthetic candidate " + (index + 1) + ": HTTP " + signin.status + " " + body);
   }
   const cookie = cookieHeader(signin);
+  await signin.arrayBuffer();
   const session = await fetch(baseUrl + "/api/auth/get-session", { headers: { cookie }, redirect: "manual" });
   if (!session.ok) throw new Error("Session verification failed for synthetic candidate " + (index + 1) + ": HTTP " + session.status);
   const payload = await session.json();
