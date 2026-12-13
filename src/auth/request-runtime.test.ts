@@ -66,7 +66,7 @@ describe("API request service runtime", () => {
       BETTER_AUTH_URL: "https://b.caporal.example.test"
     };
     const servicesA = { candidateQcmService: { marker: "request-A" } };
-    const servicesB = { candidateQcmService: { marker: "request-B" } } as never;
+    const servicesB = { candidateQcmService: { marker: "request-B" } };
     mocks.getCloudflareContext
       .mockReturnValueOnce({ env: envA })
       .mockReturnValueOnce({ env: envB });
