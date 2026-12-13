@@ -7,4 +7,5 @@ coverage
 .env.local
 /.secrets/
 *candidate-cookies*.txt
+*cookies*.txt
 .DS_Store
