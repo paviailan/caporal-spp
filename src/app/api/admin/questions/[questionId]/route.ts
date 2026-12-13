@@ -9,7 +9,7 @@ export async function GET(
   context: { params: Promise<{ questionId: string }> }
 ): Promise<Response> {
   const { questionId } = await context.params;
-  const { editorialAdminService: neonEditorialAdminService } = await getRequestServices(request);
+  const { editorialAdminService: neonEditorialAdminService } = await getRequestServices(request, "admin");
   const result: EditorialQcmServiceResponse = await neonEditorialAdminService.getQuestion(questionId);
   return Response.json(result.body, { status: result.status });
 }
