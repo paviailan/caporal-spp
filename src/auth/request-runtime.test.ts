@@ -47,6 +47,43 @@ describe("API request service runtime", () => {
     expect(result).toBe(services);
   });
 
+  it("isolates bindings and cookies across simultaneous API requests", async () => {
+    const envA = {
+      HYPERDRIVE: { connectionString: "postgresql://worker:secret@hyperdrive-a.example/db" },
+      BETTER_AUTH_SECRET: "test-secret-with-at-least-thirty-two-characters",
+      BETTER_AUTH_URL: "https://a.caporal.example.test"
+    };
+    const envB = {
+      HYPERDRIVE: { connectionString: "postgresql://worker:secret@hyperdrive-b.example/db" },
+      BETTER_AUTH_SECRET: "another-test-secret-with-at-least-thirty-two-characters",
+      BETTER_AUTH_URL: "https://b.caporal.example.test"
+    };
+    mocks.getCloudflareContext
+      .mockReturnValueOnce({ env: envA })
+      .mockReturnValueOnce({ env: envB });
+    mocks.createServicesFromCloudflareBindings.mockImplementation((env, getRequestHeaders) => ({
+      candidateQcmService: {
+        binding: env.HYPERDRIVE.connectionString,
+        getRequestHeaders
+      }
+    }));
+
+    const [first, second] = await Promise.all([
+      getRequestServices(new Request("https://a.caporal.example.test/api/candidate/progress", {
+        headers: { cookie: "session=A" }
+      }), "candidate"),
+      getRequestServices(new Request("https://b.caporal.example.test/api/candidate/progress", {
+        headers: { cookie: "session=B" }
+      }), "candidate")
+    ]);
+
+    expect(first.candidateQcmService).not.toBe(second.candidateQcmService);
+    expect(first.candidateQcmService.binding).toBe(envA.HYPERDRIVE.connectionString);
+    expect(second.candidateQcmService.binding).toBe(envB.HYPERDRIVE.connectionString);
+    expect(await first.candidateQcmService.getRequestHeaders().then((value: Headers) => value.get("cookie"))).toBe("session=A");
+    expect(await second.candidateQcmService.getRequestHeaders().then((value: Headers) => value.get("cookie"))).toBe("session=B");
+  });
+
   it("falls back to the existing Node service only for the explicit missing local OpenNext context", async () => {
     const nodeService = { editorialAdminService: { getAccess: mocks.getAccess } };
     mocks.getCloudflareContext.mockImplementation(() => {
