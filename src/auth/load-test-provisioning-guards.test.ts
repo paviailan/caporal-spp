@@ -61,7 +61,7 @@ describe("staging load-test tooling safety guards", () => {
   });
 
   it("requires the exact run-specific confirmation before cleanup", () => {
-    const environment = { ...baseEnvironment, ALLOW_STAGING_SEED: "YES" };
+    const environment: NodeJS.ProcessEnv = { ...baseEnvironment, ALLOW_STAGING_SEED: "YES" };
     delete environment.CONFIRM_LOAD_TEST_CLEANUP;
     const result = runScript(cleanupScript, environment);
     expect(result.status).toBe(1);
