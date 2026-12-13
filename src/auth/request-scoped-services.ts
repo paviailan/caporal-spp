@@ -5,6 +5,7 @@ import { createNeonCandidatePracticeRepository } from "./neon-candidate-practice
 import { createNeonEditorialReportRepository } from "./neon-editorial-report-repository";
 import { createNeonCandidateQcmService } from "../planning/neon-candidate-qcm-service";
 import { createNeonEditorialQcmService } from "../planning/editorial-qcm-service";
+import { createNeonEditorialAdminService } from "./neon-editorial-admin-service";
 
 /**
  * All mutable runtime objects are created for one incoming request.
@@ -26,6 +27,8 @@ export function createRequestScopedServices(input: {
     repository: createNeonCandidatePracticeRepository(input.pool)
   });
 
+  const editorialAdminService = createNeonEditorialAdminService(input.pool, authenticator);
+
   const editorialQcmService = createNeonEditorialQcmService({
     authenticator,
     repository: createNeonEditorialReportRepository(input.pool)
@@ -35,6 +38,7 @@ export function createRequestScopedServices(input: {
     auth,
     authenticator,
     candidateQcmService,
-    editorialQcmService
+    editorialQcmService,
+    editorialAdminService
   });
 }
