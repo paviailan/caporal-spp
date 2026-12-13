@@ -74,6 +74,18 @@ describe("request-scoped Hyperdrive PostgreSQL adapter", () => {
     expect(client.end).not.toHaveBeenCalled();
   });
 
+  it("supports Kysely pool destruction without ending the Worker-owned client", async () => {
+    const client = fakeClient();
+    const pool = createHyperdrivePgPool(CONNECTION_STRING, () => client);
+
+    const acquired = await pool.connect();
+    acquired.release();
+    await pool.end();
+
+    expect(pool.options).toEqual({});
+    expect(client.end).not.toHaveBeenCalled();
+  });
+
   it("closes a client whose initial connection fails and preserves the error", async () => {
     const failure = new Error("connection failed");
     const client = fakeClient(async () => { throw failure; });
