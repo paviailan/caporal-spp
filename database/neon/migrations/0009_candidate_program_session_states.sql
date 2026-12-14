@@ -31,7 +31,7 @@ create index candidate_program_session_program_status_idx
   on app_private.candidate_program_session_states(program_id, status);
 
 create function app_private.require_approved_candidate_program_session()
-returns trigger language plpgsql as $
+returns trigger language plpgsql as $function$
 declare
   programme_status text;
 begin
@@ -44,14 +44,14 @@ begin
   end if;
   return new;
 end;
-$;
+$function$;
 
 create trigger candidate_program_session_states_only_for_approved_program
 before insert on app_private.candidate_program_session_states
 for each row execute function app_private.require_approved_candidate_program_session();
 
 create function app_private.guard_candidate_program_session_state()
-returns trigger language plpgsql as $
+returns trigger language plpgsql as $function$
 declare
   programme_status text;
 begin
