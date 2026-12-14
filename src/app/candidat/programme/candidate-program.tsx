@@ -44,10 +44,10 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return payload?.data as T;
 }
 const phaseLabels: Record<string, string> = {
-  foundation: "Fondations", development: "Développement", consolidation: "Consolidation", final: "Dernière ligne droite"
+  foundations: "Fondations", application: "Mise en pratique", consolidation: "Consolidation", "final-review": "Dernière ligne droite"
 };
 const sessionTypeLabels: Record<string, string> = {
-  learning: "Apprentissage", review: "Révision", mock_exam: "Examen blanc", oral_practice: "Oral"
+  learning: "Apprentissage", practice: "Entraînement", review: "Révision", "mock-exam": "Examen blanc", "oral-practice": "Oral"
 };
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" }).format(new Date(`${value}T12:00:00`));
@@ -158,6 +158,20 @@ export function CandidateProgram() {
           {notice && <p className="diagnosticDisclaimer" role="status">{notice}</p>}
           {data.proposed && renderProgram(data.proposed, true)}
           {data.approved && renderProgram(data.approved, false)}
+          {data.history.filter(item => item.status === "archived" || item.status === "rejected").length > 0 && (
+            <section className="qcmCard candidateProgramGenerate">
+              <p className="eyebrow">HISTORIQUE</p>
+              <h2>Versions précédentes</h2>
+              <ul className="candidateProgramHistory">
+                {data.history.filter(item => item.status === "archived" || item.status === "rejected").map(item => (
+                  <li key={item.id}>
+                    <span><strong>Version {item.planVersion}</strong><small>{item.status === "archived" ? "Ancien programme approuvé" : "Proposition refusée"} · cible {formatDate(item.targetExamDate)}</small></span>
+                    <small>{formatDate(item.createdAt.slice(0,10))}</small>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {!data.proposed && !data.diagnosticCompleted && (
             <section className="qcmCard candidateProgramGenerate">
               <p className="eyebrow">AUTO-POSITIONNEMENT REQUIS</p>
