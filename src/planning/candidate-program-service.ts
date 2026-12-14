@@ -82,7 +82,7 @@ function mapFailure(error: unknown): CandidateProgramServiceResponse {
   if (error instanceof Error && /target exam date/i.test(error.message)) {
     return failure(409, "conflict", "Une date cible de concours est nécessaire pour construire le programme.");
   }
-  if (error instanceof Error && /already has a proposed programme|catalogue version|belong to this candidate|stale programme|Stale programme|Session updates require|session is immutable|session not found/i.test(error.message)) {
+  if (error instanceof Error && /already has a proposed programme|catalogue version|belong to this candidate|stale programme|Stale programme|Session updates require|session is immutable|session not found|Missed candidate sessions|Completed or skipped candidate sessions|Pending candidate sessions/i.test(error.message)) {
     return failure(409, "conflict", error.message);
   }
   if (error instanceof Error && /not found/i.test(error.message)) return failure(404, "not_found", "Programme candidat introuvable.");
