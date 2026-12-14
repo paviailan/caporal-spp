@@ -30,9 +30,38 @@ create index candidate_program_session_candidate_schedule_idx
 create index candidate_program_session_program_status_idx
   on app_private.candidate_program_session_states(program_id, status);
 
-create function app_private.guard_candidate_program_session_state()
-returns trigger language plpgsql as $$
+create function app_private.require_approved_candidate_program_session()
+returns trigger language plpgsql as $
+declare
+  programme_status text;
 begin
+  select status into programme_status
+  from app_private.candidate_programs
+  where id = new.program_id and candidate_id = new.candidate_id
+  for update;
+  if programme_status is distinct from 'approved' then
+    raise exception 'Session states can only be created for an approved candidate programme';
+  end if;
+  return new;
+end;
+$;
+
+create trigger candidate_program_session_states_only_for_approved_program
+before insert on app_private.candidate_program_session_states
+for each row execute function app_private.require_approved_candidate_program_session();
+
+create function app_private.guard_candidate_program_session_state()
+returns trigger language plpgsql as $
+declare
+  programme_status text;
+begin
+  select status into programme_status
+  from app_private.candidate_programs
+  where id = old.program_id and candidate_id = old.candidate_id
+  for update;
+  if programme_status is distinct from 'approved' then
+    raise exception 'Archived candidate programme sessions are immutable';
+  end if;
   if new.program_id is distinct from old.program_id
     or new.candidate_id is distinct from old.candidate_id
     or new.session_id is distinct from old.session_id
