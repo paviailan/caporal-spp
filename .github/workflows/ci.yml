@@ -6,9 +6,9 @@ concurrency:
 
 on:
   push:
-    branches: [main, 'audit/**', 'migration/**', 'poc/**']
+    branches: [main, 'audit/**', 'migration/**', 'poc/**', 'product/**']
   pull_request:
-    branches: [main, 'audit/**', 'migration/**']
+    branches: [main, 'audit/**', 'migration/**', 'poc/**', 'product/**']
 
 jobs:
   quality:
