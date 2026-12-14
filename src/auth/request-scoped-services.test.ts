@@ -36,6 +36,7 @@ describe("request-scoped auth services", () => {
     expect(first.authenticator).not.toBe(second.authenticator);
     expect(first.candidateQcmService).not.toBe(second.candidateQcmService);
     expect(first.candidateAccountService).not.toBe(second.candidateAccountService);
+    expect(first.candidateDiagnosticService).not.toBe(second.candidateDiagnosticService);
     expect(first.editorialQcmService).not.toBe(second.editorialQcmService);
     expect(first.editorialAdminService).not.toBe(second.editorialAdminService);
     expect(first).not.toBe(second);

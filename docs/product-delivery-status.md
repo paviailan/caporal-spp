@@ -10,12 +10,12 @@ Ce document distingue les briques présentes dans le dépôt des parcours réell
 |---|---|---|
 | Inscription / connexion | Implémenté avec Better Auth ; écran dédié d'inscription ajouté | À vérifier sur un environnement Neon/Worker réel |
 | Onboarding profil et préparation | Code ajouté : profil, voie, date cible et disponibilités sauvegardés ensemble dans Neon | Migration 0006 et parcours API/UI prêts dans une PR ; restent à appliquer et tester sur un Neon de staging réel |
-| Diagnostic initial | Moteur de règles et modèles d'évaluation présents | Pas de parcours candidat complet avec sauvegarde des réponses de diagnostic |
+| Diagnostic initial | Auto-positionnement déclaratif par chapitre, séparé par voie, sauvegardé et versionné dans Neon ; les résultats QCM restent la mesure objective distincte | L'auto-positionnement ne remplace pas un diagnostic QCM objectif ; la banque publiée doit être suffisamment étoffée pour construire un test calibré |
 | QCM | API et interface candidate implémentées | Le contenu publié réellement disponible est insuffisant pour un usage complet |
 | Correction et explication | Présentes dans le flux QCM | Dépendent de questions publiées et validées |
 | Progression | Calcul métier, API et affichage dans l'espace QCM | Pas encore de tableau de bord candidat global indépendant |
 | Reprise de séance | Présente dans le flux QCM | À tester sur une base Neon de staging |
-| Programme initial | Générateur déterministe et tests présents | Pas encore relié à la préparation persistée, au diagnostic et à l'approbation dans un parcours complet |
+| Programme initial | Générateur déterministe, priorité ajustée par auto-positionnement et adaptateur de brouillon à partir de la préparation active | La proposition n'est pas encore persistée, présentée et approuvée depuis l'interface candidat |
 | Examens blancs | Modèle de session et règles de notation présents | Pas encore un parcours complet de bout en bout dans l'interface candidat |
 | Préparation orale / physique | Spécifiés dans le périmètre produit | Non livrés comme modules opérationnels |
 
@@ -47,7 +47,7 @@ Les six questions pilotes ne sont pas publiées automatiquement. Elles ne doiven
 
 1. Finaliser l'entrée candidat : inscription et connexion claires.
 2. Relier l'onboarding candidat persistant : voie, date du concours et disponibilités (implémentation en revue dans la PR produit en cours).
-3. Ajouter le diagnostic initial, le niveau et les objectifs à une évaluation sauvegardée par candidat.
+3. Confronter l'auto-positionnement au diagnostic QCM objectif, une fois la banque publiée suffisamment étoffée.
 4. Générer un programme initial, le présenter et recueillir l'approbation explicite du candidat.
 5. Étoffer et faire valider une première banque de questions sur les deux voies.
 6. Finaliser le parcours d'entraînement et le tableau de bord de progression.
@@ -56,6 +56,6 @@ Les six questions pilotes ne sont pas publiées automatiquement. Elles ne doiven
 
 ## Critère de sortie du premier jalon candidat
 
-Un candidat doit pouvoir créer un compte, compléter son profil et sa préparation, passer un diagnostic, recevoir un programme cohérent, l'approuver, réaliser des QCM, consulter sa progression et retrouver ses données après déconnexion/reconnexion. Ce parcours doit être testé de bout en bout sur un environnement de staging avant d'être présenté comme disponible.
+Un candidat doit pouvoir créer un compte, compléter son profil et sa préparation, faire un auto-positionnement puis un diagnostic QCM objectif, recevoir un programme cohérent, l'approuver, réaliser des QCM, consulter sa progression et retrouver ses données après déconnexion/reconnexion. Ce parcours doit être testé de bout en bout sur un environnement de staging avant d'être présenté comme disponible.
 
 Les étapes nécessitant des ressources externes (compte Cloudflare, base Neon de staging, secrets, domaine ou déploiement) restent bloquées tant que l'environnement n'est pas configuré et autorisé.

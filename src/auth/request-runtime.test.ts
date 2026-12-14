@@ -21,9 +21,10 @@ vi.mock("./neon-editorial-admin-service", () => ({
 vi.mock("./neon-editorial-service", () => ({
   neonEditorialQcmService: { marker: "node-editorial" }
 }));
+vi.mock("./neon-candidate-diagnostic-service", () => ({ neonCandidateDiagnosticService: { marker: "node-candidate-diagnostic" } }));
 vi.mock("./neon-candidate-service", () => ({
   neonCandidateQcmService: { marker: "node-candidate" },
-  neonCandidateAccountService: { marker: "node-candidate-account" }
+  neonCandidateAccountService: { marker: "node-candidate-account" },
 }));
 
 import { getRequestServices } from "./request-runtime";
@@ -106,12 +107,14 @@ describe("API request service runtime", () => {
     const admin = await getRequestServices(request, "admin");
     const editorial = await getRequestServices(request, "editorial");
     const candidate = await getRequestServices(request, "candidate");
+    const diagnostic = await getRequestServices(request, "diagnostic");
 
     expect(auth.auth).toEqual({ marker: "node-auth" });
     expect(admin.editorialAdminService).toMatchObject({ marker: "node-admin" });
     expect(editorial.editorialQcmService).toEqual({ marker: "node-editorial" });
     expect(candidate.candidateQcmService).toEqual({ marker: "node-candidate" });
     expect(candidate.candidateAccountService).toEqual({ marker: "node-candidate-account" });
+    expect(diagnostic.candidateDiagnosticService).toEqual({ marker: "node-candidate-diagnostic" });
     expect(mocks.createServicesFromCloudflareBindings).not.toHaveBeenCalled();
   });
 
