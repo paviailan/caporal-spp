@@ -26,8 +26,8 @@ begin
 
   begin
     insert into app_private.candidate_diagnostics
-      (id, candidate_id, preparation_id, track, catalog_version, status)
-    select '30000000-0000-4000-8000-000000000002', other_candidate, preparation, track, '2026-12-04.1', 'in-progress'
+      (id, candidate_id, preparation_id, track, catalog_version, status, completed_at)
+    select '30000000-0000-4000-8000-000000000002', other_candidate, preparation, track, '2026-12-04.1', 'completed', now()
     from app_private.candidate_preparations where id = preparation;
     raise exception 'expected candidate/preparation ownership FK to reject cross-account diagnostic';
   exception when foreign_key_violation then null;
