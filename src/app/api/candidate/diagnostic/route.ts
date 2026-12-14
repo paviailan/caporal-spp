@@ -7,7 +7,7 @@ export async function GET(request: Request): Promise<Response> {
   return Response.json(result.body, { status: result.status });
 }
 export async function POST(request: Request): Promise<Response> {
-  const { candidateDiagnosticService } = await getRequestServices(request, "candidate");
+  const { candidateDiagnosticService } = await getRequestServices(request, "diagnostic");
   let body: unknown;
   try { body = await request.json(); }
   catch {
