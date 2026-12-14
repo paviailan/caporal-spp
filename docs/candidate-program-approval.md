@@ -24,4 +24,8 @@ La date du concours peut provenir de la préparation ou être précisée au mome
 - l'approbation d'une nouvelle version archive l'ancienne et active la nouvelle atomiquement.
 
 ## Limites fonctionnelles
-L'approbation enregistre le plan actif mais ne marque aucune séance comme réalisée. Il n'existe pas encore de suivi d'exécution, de validation de séance, de réordonnancement après absence ou d'ajustement à partir des performances QCM. Le programme initial reste une proposition de travail, à calibrer avec des formateurs et des données réelles.
+L'approbation enregistre le plan actif et crée une ligne d'état par séance. Le candidat peut marquer une séance comme réalisée, manquée ou ignorée ; une séance manquée peut ensuite être déclarée rattrapée. Une séance terminée ou ignorée devient immuable. Les séances manquées ne sont jamais décalées automatiquement. Le réordonnancement avec proposition de changement et validation du candidat, ainsi que l'ajustement à partir des performances QCM, restent à réaliser. Le programme initial reste une proposition de travail, à calibrer avec des formateurs et des données réelles.
+
+
+## Suivi d'exécution des séances
+La migration `0009_candidate_program_session_states.sql` crée un état indépendant par séance du programme approuvé. Les séances sont instanciées à l'approbation ; le candidat peut les marquer `completed`, `missed` ou `skipped`. Les transitions sont contrôlées par le service et par un trigger PostgreSQL. Une séance complétée ou ignorée est immuable ; une séance manquée peut être complétée plus tard. Aucun report automatique n'est fait.
