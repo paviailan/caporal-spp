@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -29,6 +29,7 @@ type ProgramData = {
   track: "external-classic" | "external-spv";
   preparationId: string;
   targetExamDate: string | null;
+  diagnosticCompleted: boolean;
   proposed: CandidateProgramRecord | null;
   approved: CandidateProgramRecord | null;
   history: CandidateProgramRecord[];
@@ -59,7 +60,6 @@ export function CandidateProgram() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const current = useMemo(() => data?.proposed ?? data?.approved ?? null, [data]);
   useEffect(() => {
     let alive = true;
     request<ProgramData>("/api/candidate/program")
@@ -81,7 +81,7 @@ export function CandidateProgram() {
         method: "POST", body: JSON.stringify(targetDate ? { targetExamDate: targetDate } : {})
       });
       setData(previous => previous ? {
-        ...previous, targetExamDate: result.program.targetExamDate,
+        ...previous, targetExamDate: result.program.targetExamDate, diagnosticCompleted: true,
         proposed: result.program,
         history: [result.program, ...previous.history]
       } : previous);
@@ -158,7 +158,15 @@ export function CandidateProgram() {
           {notice && <p className="diagnosticDisclaimer" role="status">{notice}</p>}
           {data.proposed && renderProgram(data.proposed, true)}
           {data.approved && renderProgram(data.approved, false)}
-          {!data.proposed && (
+          {!data.proposed && !data.diagnosticCompleted && (
+            <section className="qcmCard candidateProgramGenerate">
+              <p className="eyebrow">AUTO-POSITIONNEMENT REQUIS</p>
+              <h2>Compléter ton point de départ</h2>
+              <p>Le programme initial s’appuie sur ton auto-positionnement. Termine-le avant de générer une proposition.</p>
+              <Link className="primaryLink" href="/candidat/diagnostic">Faire mon auto-positionnement</Link>
+            </section>
+          )}
+          {!data.proposed && data.diagnosticCompleted && (
             <section className="qcmCard candidateProgramGenerate">
               <p className="eyebrow">{data.approved ? "ÉVOLUTION DU PROGRAMME" : "PROCHAINE ÉTAPE"}</p>
               <h2>{data.approved ? "Faire une nouvelle proposition" : "Générer ton premier programme"}</h2>
