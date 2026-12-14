@@ -21,7 +21,7 @@ function fixture(userId: string | null, track: "external-classic" | "external-sp
 }
 describe("candidate diagnostic readiness service", () => {
   it("rejects invalid tracks before accessing the repository", async () => {
-    const f = fixture("candidate-1");
+    const f = fixture("10000000-0000-4000-8000-000000000001");
     expect((await f.service.getReadiness("admin")).status).toBe(400);
     expect(f.requestedCandidateId).toBe("");
   });
@@ -31,20 +31,20 @@ describe("candidate diagnostic readiness service", () => {
     expect(f.requestedCandidateId).toBe("");
   });
   it("checks only the authenticated candidate's active preparation and returns chapter coverage", async () => {
-    const f = fixture("candidate-1");
+    const f = fixture("10000000-0000-4000-8000-000000000001");
     const result = await f.service.getReadiness("external-classic");
     expect(result.status).toBe(200);
     if (result.status !== 200) return;
     expect(result.body.data.ready).toBe(false);
     expect(result.body.data.blockingChapterIds).toContain("MATH-02");
-    expect(f.requestedCandidateId).toBe("candidate-1");
+    expect(f.requestedCandidateId).toBe("10000000-0000-4000-8000-000000000001");
   });
   it("rejects a diagnostic for a different track than the active preparation", async () => {
-    const f = fixture("candidate-1");
+    const f = fixture("10000000-0000-4000-8000-000000000001");
     expect((await f.service.getReadiness("external-spv")).status).toBe(409);
   });
   it("requires a candidate preparation before exposing readiness", async () => {
-    const f = fixture("candidate-1", null);
+    const f = fixture("10000000-0000-4000-8000-000000000001", null);
     expect((await f.service.getReadiness("external-classic")).status).toBe(409);
   });
 });
