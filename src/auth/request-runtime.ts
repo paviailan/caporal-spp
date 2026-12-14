@@ -18,8 +18,7 @@ async function getNodeRequestServices<S extends ServiceScope>(scope: S): Promise
     case "editorial": { const module = await import("./neon-editorial-service"); return { editorialQcmService: module.neonEditorialQcmService } as ScopedServices[S]; }
     case "candidate": {
       const module = await import("./neon-candidate-service");
-      const diagnostic = await import("./neon-candidate-diagnostic-service");
-      return { candidateQcmService: module.neonCandidateQcmService, candidateAccountService: module.neonCandidateAccountService, candidateDiagnosticService: diagnostic.neonCandidateDiagnosticService } as ScopedServices[S];
+      return { candidateQcmService: module.neonCandidateQcmService, candidateAccountService: module.neonCandidateAccountService, candidateDiagnosticService: module.neonCandidateDiagnosticService } as ScopedServices[S];
     }
   }
   throw new Error("Unsupported request service scope: " + scope);
