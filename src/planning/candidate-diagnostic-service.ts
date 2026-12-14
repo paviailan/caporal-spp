@@ -79,13 +79,14 @@ export function createCandidateDiagnosticService(input: {
         if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("body must be an object");
         const record = body as Record<string, unknown>;
         if (Object.keys(record).some(key => !["responses", "complete"].includes(key))) throw new Error("body contains unsupported fields");
-        if (typeof record.complete !== "boolean") throw new Error("complete must be a boolean");
+        const complete = record.complete;
+        if (typeof complete !== "boolean") throw new Error("complete must be a boolean");
         const now = new Date().toISOString();
         const data = await input.repository.withCandidateTransaction(auth.userId, async transaction => {
           const preparation = await transaction.getActivePreparation();
           if (!preparation) throw new Error("No active candidate preparation");
           const blueprint = buildCandidateDiagnosticBlueprint(preparation.track);
-          const responses = validateCandidateDiagnosticResponses(blueprint, record.responses, record.complete);
+          const responses = validateCandidateDiagnosticResponses(blueprint, record.responses, complete);
           let diagnostic = await transaction.getActiveDiagnostic(preparation.id);
           if (!diagnostic) {
             diagnostic = {
@@ -105,7 +106,7 @@ export function createCandidateDiagnosticService(input: {
             summary: summarizeCandidateDiagnostic(blueprint, savedResponses)
           };
         });
-        return { status: record.complete ? 201 : 200, body: { data } };
+        return { status: complete ? 201 : 200, body: { data } };
       } catch (error) { return mapFailure(error); }
     }
   };
