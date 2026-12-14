@@ -11,6 +11,7 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
   const databaseName = "caporal_neon_editorial_test";
   const editorId = "20000000-0000-4000-8000-000000000001";
   const candidateId = "20000000-0000-4000-8000-000000000002";
+  const secondCandidateId = "20000000-0000-4000-8000-000000000011";
   const adminId = "20000000-0000-4000-8000-000000000010";
   const questionId = "20000000-0000-4000-8000-000000000003";
   const reportId = "20000000-0000-4000-8000-000000000004";
@@ -55,7 +56,7 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
     await pool.query(pendingDeliveryMigration);
     await pool.query(editorialEventsMigration);
 
-    await pool.query('insert into auth."user" (id) values ($1), ($2), ($3)', [editorId, candidateId, adminId]);
+    await pool.query('insert into auth."user" (id) values ($1), ($2), ($3), ($4)', [editorId, candidateId, adminId, secondCandidateId]);
     await pool.query(
       `insert into app_private.user_roles (user_id, role)
        values ($1, 'editor'), ($2, 'admin')`,
@@ -325,6 +326,32 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
     expect(JSON.stringify(issued)).not.toContain("correctOptionId");
     expect(JSON.stringify(issued)).not.toContain("explanation");
     expect(issued.question.options).toHaveLength(4);
+
+    // A second real candidate must not be able to enumerate, mutate or answer in the first candidate's session.
+    const secondCandidateSession = await candidateRepository.startSession(secondCandidateId, "external-classic");
+    expect(secondCandidateSession.id).not.toBe(session.id);
+    await expect(candidateRepository.issueNextQuestion(secondCandidateId, session.id))
+      .rejects.toThrow("Candidate practice session was not found");
+    await expect(candidateRepository.closeSession(secondCandidateId, session.id, "completed"))
+      .rejects.toThrow("Candidate practice session was not found");
+    await expect(candidateRepository.submitAnswer({
+      candidateId: secondCandidateId,
+      sessionId: session.id,
+      deliveryToken: issued.deliveryToken,
+      selectedOptionId: optionIds[1],
+      idempotencyKey: "20000000-0000-4000-8000-000000000032"
+    })).rejects.toThrow("Candidate practice session was not found");
+    await expect(candidateRepository.submitReport({
+      candidateId: secondCandidateId,
+      sessionId: session.id,
+      deliveryToken: issued.deliveryToken,
+      category: "incorrect-answer",
+      description: "Cross-account report attempt."
+    })).rejects.toThrow("Candidate practice session was not found");
+    expect(await candidateRepository.listSessions(secondCandidateId, "external-classic"))
+      .toEqual([expect.objectContaining({ id: secondCandidateSession.id })]);
+    expect((await candidateRepository.getProgress(secondCandidateId, "external-classic", "2026-12-09")).totalAttempts)
+      .toBe(0);
 
     const wrongOption = optionIds[1];
     const idempotencyKey = "20000000-0000-4000-8000-000000000030";

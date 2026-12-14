@@ -1,0 +1,44 @@
+import type { Pool } from "pg";
+import { createBetterAuth, type BetterAuthConfiguration } from "./create-auth";
+import { createBetterAuthServerAuthProvider, type RequestHeadersProvider } from "./better-auth-provider";
+import { createNeonCandidatePracticeRepository } from "./neon-candidate-practice-repository";
+import { createNeonEditorialReportRepository } from "./neon-editorial-report-repository";
+import { createNeonCandidateQcmService } from "../planning/neon-candidate-qcm-service";
+import { createNeonEditorialQcmService } from "../planning/editorial-qcm-service";
+import { createNeonEditorialAdminService } from "./neon-editorial-admin-service-factory";
+
+/**
+ * All mutable runtime objects are created for one incoming request.
+ *
+ * The caller owns the pool lifecycle and must pass a request-scoped pool
+ * (for Cloudflare, the Hyperdrive Client-backed facade). Never cache the
+ * returned object or its Better Auth instance at module scope.
+ */
+export function createRequestScopedServices(input: {
+  pool: Pool;
+  auth: BetterAuthConfiguration;
+  getRequestHeaders?: RequestHeadersProvider;
+}) {
+  const auth = createBetterAuth(input.pool, input.auth);
+  const authenticator = createBetterAuthServerAuthProvider(auth, input.getRequestHeaders);
+
+  const candidateQcmService = createNeonCandidateQcmService({
+    authenticator,
+    repository: createNeonCandidatePracticeRepository(input.pool)
+  });
+
+  const editorialAdminService = createNeonEditorialAdminService(input.pool, authenticator);
+
+  const editorialQcmService = createNeonEditorialQcmService({
+    authenticator,
+    repository: createNeonEditorialReportRepository(input.pool)
+  });
+
+  return Object.freeze({
+    auth,
+    authenticator,
+    candidateQcmService,
+    editorialQcmService,
+    editorialAdminService
+  });
+}

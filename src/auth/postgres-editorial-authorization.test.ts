@@ -26,6 +26,23 @@ describe("PostgreSQL editorial role repository", () => {
     expect(db.query.mock.calls[0][0]).toContain("revoked_at is null");
   });
 
+
+  it("re-reads roles for each authorization attempt and uses a transaction-scoped shared lock", async () => {
+    const responses = [
+      { rows: [{ role: "editor" }] },
+      { rows: [{ role: "candidate" }] }
+    ];
+    const query = vi.fn(async (_sql: string, _parameters: unknown[]) => responses.shift()!);
+    const repository = createPostgresEditorialAuthorizationRepository({ query });
+
+    await expect(repository.getRolesForUser(userId)).resolves.toEqual(["editor"]);
+    await expect(repository.getRolesForUser(userId)).resolves.toEqual(["candidate"]);
+
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query.mock.calls[0][0]).toContain("for share");
+    expect(query.mock.calls[1][0]).toContain("revoked_at is null");
+  });
+
   it("returns no roles for a candidate with no privileged assignment", async () => {
     const repository = createPostgresEditorialAuthorizationRepository(database().client);
     await expect(repository.getRolesForUser(userId)).resolves.toEqual([]);

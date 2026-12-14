@@ -12,13 +12,13 @@ describe("GET editorial access route", () => {
 
   it("returns server-resolved access data", async () => {
     mocks.getAccess.mockResolvedValue({ status: 200, body: { data: { roles: ["editor"], canRead: true } } });
-    const response = await GET();
+    const response = await GET(new Request("https://example.test/api/admin/access"));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ data: { roles: ["editor"], canRead: true } });
   });
 
   it("preserves unauthenticated responses", async () => {
     mocks.getAccess.mockResolvedValue({ status: 401, body: { error: { code: "unauthenticated" } } });
-    expect((await GET()).status).toBe(401);
+    expect((await GET(new Request("https://example.test/api/admin/access"))).status).toBe(401);
   });
 });

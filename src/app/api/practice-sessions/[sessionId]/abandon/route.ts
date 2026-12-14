@@ -1,14 +1,15 @@
+import { getRequestServices } from "@/auth/request-runtime";
 import type { NeonCandidateQcmResponse } from "@/planning/neon-candidate-qcm-service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ sessionId: string }> }
 ): Promise<Response> {
   const { sessionId } = await context.params;
-  const { neonCandidateQcmService } = await import("@/auth/neon-candidate-service");
+  const { candidateQcmService: neonCandidateQcmService } = await getRequestServices(request, "candidate");
   const result: NeonCandidateQcmResponse = await neonCandidateQcmService.abandonSession({ sessionId });
   return Response.json(result.body, { status: result.status });
 }
