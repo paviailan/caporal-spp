@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createCandidateProgramService, type CandidateProgramRecord, type CandidateProgramRepository, type CandidateProgramTransaction } from "./candidate-program-service";
+import { createCandidateProgramService, type CandidateProgramRecord, type CandidateProgramRepository, type CandidateProgramTransaction, type CandidateProgramSessionState } from "./candidate-program-service";
 import { buildCandidateDiagnosticBlueprint } from "./candidate-diagnostic";
 import type { CandidatePreparation } from "./candidate-account";
 import type { CandidateDiagnosticRecord } from "./candidate-diagnostic-service";
@@ -27,6 +27,7 @@ function fixture(authenticatedUserId: string | null = candidateId) {
   let proposed: CandidateProgramRecord | null = null;
   let approved: CandidateProgramRecord | null = null;
   const history: CandidateProgramRecord[] = [];
+  const sessionStates: CandidateProgramSessionState[] = [];
   let activePreparation = { ...preparation };
   const calls = { transactions: 0, inserts: 0, approvals: 0, rejections: 0 };
   const repository: CandidateProgramRepository = {
@@ -51,7 +52,28 @@ function fixture(authenticatedUserId: string | null = candidateId) {
           }
           approved = { ...proposed, status: "approved", approvedAt: updatedAt, updatedAt };
           proposed = null; Object.assign(history.find(item => item.id === programId)!, approved);
+          for (const week of approved.program.weeks) for (const session of week.sessions) {
+            sessionStates.push({
+              programId: approved.id, sessionId: session.id, status: "pending",
+              originalDate: session.date, scheduledDate: session.date, title: session.title,
+              sessionType: session.type, durationMinutes: session.durationMinutes, updatedAt
+            });
+          }
           calls.approvals++; return approved;
+        },
+        async listSessionStates(programId) { return sessionStates.filter(state => state.programId === programId).map(state => ({ ...state })); },
+        async updateSessionState(_preparationId, programId, sessionId, status, actualDurationMinutes, updatedAt) {
+          const state = sessionStates.find(item => item.programId === programId && item.sessionId === sessionId);
+          if (!state || state.status === "completed" || state.status === "skipped") throw new Error("Candidate programme session is immutable or not found");
+          state.status = status;
+          state.updatedAt = updatedAt;
+          if (status === "completed") {
+            state.actualDurationMinutes = actualDurationMinutes ?? state.durationMinutes;
+            state.completedAt = updatedAt;
+          } else {
+            delete state.actualDurationMinutes; delete state.completedAt;
+          }
+          return { ...state };
         },
         async rejectProgram(_preparationId, programId, updatedAt) {
           if (!proposed || proposed.id !== programId) throw new Error("Stale programme proposal not found");
@@ -68,7 +90,7 @@ function fixture(authenticatedUserId: string | null = candidateId) {
     repository,
     today: () => "2026-12-14"
   });
-  return { service, calls, setPreparation(value: CandidatePreparation) { activePreparation = value; }, getProposed: () => proposed, getApproved: () => approved, history };
+  return { service, calls, setPreparation(value: CandidatePreparation) { activePreparation = value; }, getProposed: () => proposed, getApproved: () => approved, history, sessionStates };
 }
 
 describe("candidate initial programme service", () => {
@@ -139,4 +161,47 @@ describe("candidate initial programme service", () => {
     expect(db.getApproved()?.id).toBe(first.id);
     expect(db.history.find(item => item.id === second.id)?.status).toBe("rejected");
   });
+
+  it("creates pending execution states only after explicit approval", async () => {
+    const db = fixture();
+    await db.service.generateProposal({});
+    expect(db.sessionStates).toHaveLength(0);
+    const proposal = db.getProposed()!;
+    const approved = await db.service.decideProposal({ programId: proposal.id, decision: "approve" });
+    expect(approved.status).toBe(200);
+    expect(db.sessionStates.length).toBeGreaterThan(0);
+    expect(db.sessionStates.every(state => state.status === "pending")).toBe(true);
+    const current = await db.service.getProgram();
+    expect((current.body as { data: { sessionStates: CandidateProgramSessionState[] } }).data.sessionStates).toHaveLength(db.sessionStates.length);
+  });
+  it("tracks completion and missed sessions without rewriting the approved programme", async () => {
+    const db = fixture();
+    await db.service.generateProposal({});
+    const proposal = db.getProposed()!;
+    await db.service.decideProposal({ programId: proposal.id, decision: "approve" });
+    const first = db.sessionStates[0];
+    const completed = await db.service.updateSessionStatus({ programId: proposal.id, sessionId: first.sessionId, status: "completed", actualDurationMinutes: 25 });
+    expect(completed.status).toBe(200);
+    expect(db.sessionStates[0]).toMatchObject({ status: "completed", actualDurationMinutes: 25 });
+    const second = db.sessionStates[1];
+    const missed = await db.service.updateSessionStatus({ programId: proposal.id, sessionId: second.sessionId, status: "missed" });
+    expect(missed.status).toBe(200);
+    expect(db.sessionStates[1].status).toBe("missed");
+    const caughtUp = await db.service.updateSessionStatus({ programId: proposal.id, sessionId: second.sessionId, status: "completed" });
+    expect(caughtUp.status).toBe(200);
+    expect(db.sessionStates[1].actualDurationMinutes).toBe(second.durationMinutes);
+  });
+  it("rejects forged session fields, invalid durations and updates to completed or non-active programmes", async () => {
+    const db = fixture();
+    await db.service.generateProposal({});
+    const proposal = db.getProposed()!;
+    await db.service.decideProposal({ programId: proposal.id, decision: "approve" });
+    const state = db.sessionStates[0];
+    expect((await db.service.updateSessionStatus({ programId: proposal.id, sessionId: state.sessionId, status: "completed", actualDurationMinutes: 999 })).status).toBe(400);
+    expect((await db.service.updateSessionStatus({ programId: proposal.id, sessionId: state.sessionId, status: "completed", candidateId: "victim" })).status).toBe(400);
+    await db.service.updateSessionStatus({ programId: proposal.id, sessionId: state.sessionId, status: "completed" });
+    expect((await db.service.updateSessionStatus({ programId: proposal.id, sessionId: state.sessionId, status: "missed" })).status).toBe(409);
+    expect((await db.service.updateSessionStatus({ programId: "30000000-0000-4000-8000-000000000099", sessionId: state.sessionId, status: "missed" })).status).toBe(409);
+  });
+
 });
