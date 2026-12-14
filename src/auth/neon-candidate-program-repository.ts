@@ -1,0 +1,191 @@
+import type { CandidateProgramRepository, CandidateProgramTransaction, CandidateProgramRecord } from "../planning/candidate-program-service";
+import type { CandidatePreparation } from "../planning/candidate-account";
+import type { CandidateDiagnosticRecord } from "../planning/candidate-diagnostic-service";
+import type { CandidateDiagnosticResponse } from "../planning/candidate-diagnostic";
+import type { InitialProgram } from "../planning/program";
+import type { NeonCandidateClient, NeonCandidatePool } from "./neon-candidate-practice-repository";
+
+type Row = Record<string, unknown>;
+function requiredString(row: Row, key: string): string {
+  const value = row[key];
+  if (typeof value !== "string" || !value) throw new Error("PostgreSQL returned invalid " + key);
+  return value;
+}
+function requiredNumber(row: Row, key: string): number {
+  const value = Number(row[key]);
+  if (!Number.isSafeInteger(value)) throw new Error("PostgreSQL returned invalid " + key);
+  return value;
+}
+function timestamp(value: unknown): string {
+  const date = value instanceof Date ? value : new Date(String(value));
+  if (!Number.isFinite(date.getTime())) throw new Error("PostgreSQL returned an invalid timestamp");
+  return date.toISOString();
+}
+function dateOnly(value: unknown): string {
+  if (typeof value === "string") return value.slice(0, 10);
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  throw new Error("PostgreSQL returned invalid date");
+}
+function mapPreparation(row: Row): CandidatePreparation {
+  const track = requiredString(row, "track");
+  if (track !== "external-classic" && track !== "external-spv") throw new Error("PostgreSQL returned invalid preparation track");
+  const parsed = typeof row.weekly_availability === "string" ? JSON.parse(row.weekly_availability) as unknown : row.weekly_availability;
+  if (!Array.isArray(parsed)) throw new Error("PostgreSQL returned invalid availability");
+  const weeklyAvailability = parsed.map(slot => {
+    if (!slot || typeof slot !== "object") throw new Error("PostgreSQL returned invalid availability");
+    const value = slot as Record<string, unknown>;
+    if (!Number.isInteger(value.weekday) || !Number.isInteger(value.minutes)) throw new Error("PostgreSQL returned invalid availability");
+    return { weekday: value.weekday as number, minutes: value.minutes as number };
+  });
+  const status = requiredString(row, "status");
+  if (status !== "active" && status !== "paused" && status !== "archived") throw new Error("PostgreSQL returned invalid preparation status");
+  return {
+    id: requiredString(row, "id"),
+    candidateId: requiredString(row, "candidate_id"),
+    track,
+    status,
+    createdAt: timestamp(row.created_at),
+    updatedAt: timestamp(row.updated_at),
+    version: requiredNumber(row, "version"),
+    ...(row.target_exam_date ? { targetExamDate: dateOnly(row.target_exam_date) } : {}),
+    weeklyAvailability,
+    weeklyTargetMinutes: requiredNumber(row, "weekly_target_minutes"),
+    physicalPreparationEnabled: row.physical_preparation_enabled === true
+  };
+}
+function mapDiagnostic(row: Row): CandidateDiagnosticRecord {
+  const status = requiredString(row, "status");
+  const track = requiredString(row, "track");
+  if (status !== "in-progress" && status !== "completed") throw new Error("PostgreSQL returned invalid diagnostic status");
+  if (track !== "external-classic" && track !== "external-spv") throw new Error("PostgreSQL returned invalid diagnostic track");
+  return {
+    id: requiredString(row, "id"), candidateId: requiredString(row, "candidate_id"),
+    preparationId: requiredString(row, "preparation_id"), track, catalogVersion: requiredString(row, "catalog_version"),
+    status, createdAt: timestamp(row.created_at), updatedAt: timestamp(row.updated_at),
+    ...(row.completed_at ? { completedAt: timestamp(row.completed_at) } : {})
+  };
+}
+function mapProgram(row: Row): CandidateProgramRecord {
+  const status = requiredString(row, "status");
+  const track = requiredString(row, "track");
+  if (!["proposed", "approved", "rejected", "archived"].includes(status)) throw new Error("PostgreSQL returned invalid programme status");
+  if (track !== "external-classic" && track !== "external-spv") throw new Error("PostgreSQL returned invalid programme track");
+  const payload = typeof row.program_payload === "string" ? JSON.parse(row.program_payload) as unknown : row.program_payload;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("PostgreSQL returned invalid programme payload");
+  return {
+    id: requiredString(row, "id"), candidateId: requiredString(row, "candidate_id"),
+    preparationId: requiredString(row, "preparation_id"), diagnosticId: requiredString(row, "diagnostic_id"),
+    track, planVersion: requiredNumber(row, "plan_version"), catalogVersion: requiredString(row, "catalog_version"),
+    startDate: dateOnly(row.start_date), targetExamDate: dateOnly(row.target_exam_date),
+    status: status as CandidateProgramRecord["status"], program: payload as InitialProgram,
+    createdAt: timestamp(row.created_at), updatedAt: timestamp(row.updated_at),
+    ...(row.approved_at ? { approvedAt: timestamp(row.approved_at) } : {})
+  };
+}
+const programColumns = "id, candidate_id, preparation_id, diagnostic_id, track, plan_version, catalog_version, start_date, target_exam_date, status, program_payload, created_at, updated_at, approved_at";
+
+async function withTransaction<T>(pool: NeonCandidatePool, candidateId: string, operation: (transaction: CandidateProgramTransaction) => Promise<T>): Promise<T> {
+  const client = await pool.connect();
+  let active = false;
+  try {
+    await client.query("begin"); active = true;
+    const owner = await client.query('select id from auth."user" where id = $1::uuid for update', [candidateId]);
+    if (!owner.rows[0]) throw new Error("Authenticated candidate account was not found");
+    const transaction = createTransaction(client, candidateId);
+    const result = await operation(transaction);
+    await client.query("commit"); active = false;
+    return result;
+  } catch (error) {
+    if (active) { try { await client.query("rollback"); } catch { /* preserve original failure */ } }
+    throw error;
+  } finally { client.release(); }
+}
+
+function createTransaction(client: NeonCandidateClient, candidateId: string): CandidateProgramTransaction {
+  return {
+    async getActivePreparation() {
+      const result = await client.query(
+        "select id, candidate_id, track, status, target_exam_date, weekly_availability, weekly_target_minutes, physical_preparation_enabled, version, created_at, updated_at from app_private.candidate_preparations where candidate_id = $1::uuid and status = 'active' order by created_at desc limit 1 for update",
+        [candidateId]
+      );
+      return result.rows[0] ? mapPreparation(result.rows[0]) : null;
+    },
+    async getLatestCompletedDiagnostic(preparationId) {
+      const result = await client.query(
+        "select id, candidate_id, preparation_id, track, catalog_version, status, created_at, updated_at, completed_at from app_private.candidate_diagnostics where candidate_id = $1::uuid and preparation_id = $2::uuid and status = 'completed' order by completed_at desc limit 1",
+        [candidateId, preparationId]
+      );
+      return result.rows[0] ? mapDiagnostic(result.rows[0]) : null;
+    },
+    async listDiagnosticResponses(diagnosticId) {
+      const result = await client.query(
+        "select chapter_id, self_assessment_level from app_private.candidate_diagnostic_responses where candidate_id = $1::uuid and diagnostic_id = $2::uuid order by chapter_id",
+        [candidateId, diagnosticId]
+      );
+      return result.rows.map(row => {
+        const level = requiredString(row, "self_assessment_level");
+        if (!["not-started", "beginner", "developing", "comfortable"].includes(level)) throw new Error("PostgreSQL returned invalid diagnostic level");
+        return { chapterId: requiredString(row, "chapter_id"), level: level as CandidateDiagnosticResponse["level"] };
+      });
+    },
+    async getProposedProgram(preparationId) {
+      const result = await client.query(
+        `select ${programColumns} from app_private.candidate_programs where candidate_id = $1::uuid and preparation_id = $2::uuid and status = 'proposed' order by plan_version desc limit 1`,
+        [candidateId, preparationId]
+      );
+      return result.rows[0] ? mapProgram(result.rows[0]) : null;
+    },
+    async getApprovedProgram(preparationId) {
+      const result = await client.query(
+        `select ${programColumns} from app_private.candidate_programs where candidate_id = $1::uuid and preparation_id = $2::uuid and status = 'approved' order by approved_at desc limit 1`,
+        [candidateId, preparationId]
+      );
+      return result.rows[0] ? mapProgram(result.rows[0]) : null;
+    },
+    async listProgramHistory(preparationId) {
+      const result = await client.query(
+        `select ${programColumns} from app_private.candidate_programs where candidate_id = $1::uuid and preparation_id = $2::uuid order by plan_version desc`,
+        [candidateId, preparationId]
+      );
+      return result.rows.map(mapProgram);
+    },
+    async getNextPlanVersion(preparationId) {
+      const result = await client.query(
+        "select coalesce(max(plan_version), 0) + 1 as next_version from app_private.candidate_programs where candidate_id = $1::uuid and preparation_id = $2::uuid",
+        [candidateId, preparationId]
+      );
+      return requiredNumber(result.rows[0], "next_version");
+    },
+    async insertProgram(program) {
+      await client.query(
+        "insert into app_private.candidate_programs (id, candidate_id, preparation_id, diagnostic_id, track, plan_version, catalog_version, start_date, target_exam_date, status, program_payload, created_at, updated_at) values ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, $8::date, $9::date, $10, $11::jsonb, $12::timestamptz, $13::timestamptz)",
+        [program.id, candidateId, program.preparationId, program.diagnosticId, program.track, program.planVersion, program.catalogVersion, program.startDate, program.targetExamDate, program.status, JSON.stringify(program.program), program.createdAt, program.updatedAt]
+      );
+    },
+    async approveProgram(preparationId, programId, updatedAt) {
+      await client.query(
+        "update app_private.candidate_programs set status = 'archived', updated_at = $3::timestamptz where candidate_id = $1::uuid and preparation_id = $2::uuid and status = 'approved'",
+        [candidateId, preparationId, updatedAt]
+      );
+      const result = await client.query(
+        `update app_private.candidate_programs set status = 'approved', approved_at = $4::timestamptz, updated_at = $4::timestamptz where candidate_id = $1::uuid and preparation_id = $2::uuid and id = $3::uuid and status = 'proposed' returning ${programColumns}`,
+        [candidateId, preparationId, programId, updatedAt]
+      );
+      if (!result.rows[0]) throw new Error("Stale programme proposal not found");
+      return mapProgram(result.rows[0]);
+    },
+    async rejectProgram(preparationId, programId, updatedAt) {
+      const result = await client.query(
+        `update app_private.candidate_programs set status = 'rejected', updated_at = $4::timestamptz where candidate_id = $1::uuid and preparation_id = $2::uuid and id = $3::uuid and status = 'proposed' returning ${programColumns}`,
+        [candidateId, preparationId, programId, updatedAt]
+      );
+      if (!result.rows[0]) throw new Error("Stale programme proposal not found");
+      return mapProgram(result.rows[0]);
+    }
+  };
+}
+export function createNeonCandidateProgramRepository(pool: NeonCandidatePool): CandidateProgramRepository {
+  return { withCandidateTransaction<T>(candidateId: string, operation: (transaction: CandidateProgramTransaction) => Promise<T>) {
+    return withTransaction(pool, candidateId, operation);
+  }};
+}

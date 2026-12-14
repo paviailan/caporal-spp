@@ -8,6 +8,8 @@ import { createNeonCandidateQcmService } from "../planning/neon-candidate-qcm-se
 import { createNeonCandidateAccountService } from "../planning/neon-candidate-account-service";
 import { createNeonCandidateDiagnosticRepository } from "./neon-candidate-diagnostic-repository";
 import { createCandidateDiagnosticService } from "../planning/candidate-diagnostic-service";
+import { createNeonCandidateProgramRepository } from "./neon-candidate-program-repository";
+import { createCandidateProgramService } from "../planning/candidate-program-service";
 import { createNeonEditorialQcmService } from "../planning/editorial-qcm-service";
 import { createNeonEditorialAdminService } from "./neon-editorial-admin-service-factory";
 export function createRequestScopedServices(input: { pool: Pool; auth: BetterAuthConfiguration; getRequestHeaders?: RequestHeadersProvider }) {
@@ -16,7 +18,8 @@ export function createRequestScopedServices(input: { pool: Pool; auth: BetterAut
   const candidateQcmService = createNeonCandidateQcmService({ authenticator, repository: createNeonCandidatePracticeRepository(input.pool) });
   const candidateAccountService = createNeonCandidateAccountService({ authenticator, repository: createNeonCandidateAccountRepository(input.pool) });
   const candidateDiagnosticService = createCandidateDiagnosticService({ authenticator, repository: createNeonCandidateDiagnosticRepository(input.pool) });
+  const candidateProgramService = createCandidateProgramService({ authenticator, repository: createNeonCandidateProgramRepository(input.pool) });
   const editorialAdminService = createNeonEditorialAdminService(input.pool, authenticator);
   const editorialQcmService = createNeonEditorialQcmService({ authenticator, repository: createNeonEditorialReportRepository(input.pool) });
-  return Object.freeze({ auth, authenticator, candidateQcmService, candidateAccountService, candidateDiagnosticService, editorialQcmService, editorialAdminService });
+  return Object.freeze({ auth, authenticator, candidateQcmService, candidateAccountService, candidateDiagnosticService, candidateProgramService, editorialQcmService, editorialAdminService });
 }
