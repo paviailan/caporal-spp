@@ -7,10 +7,8 @@ function fixture(userId: string | null, track: "external-classic" | "external-sp
   const repository: CandidateDiagnosticRepository = {
     async getSnapshot(candidateId, examTrack) {
       requestedCandidateId = candidateId;
-      return {
-        activePreparationTrack: track,
-        publishedQuestionCounts: examTrack === "external-classic" ? { "MATH-01": 2 } : {}
-      };
+      const publishedQuestionCounts: Record<string, number> = examTrack === "external-classic" ? { "MATH-01": 2 } : {};
+      return { activePreparationTrack: track, publishedQuestionCounts };
     }
   };
   return {
