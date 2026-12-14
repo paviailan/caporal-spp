@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { createNeonCandidateDiagnosticService } from "./neon-candidate-diagnostic-service";
+import type { CandidateDiagnosticRepository } from "../auth/neon-candidate-diagnostic-repository";
+
+function fixture(userId: string | null, track: "external-classic" | "external-spv" | null = "external-classic") {
+  let requestedCandidateId = "";
+  const repository: CandidateDiagnosticRepository = {
+    async getSnapshot(candidateId, examTrack) {
+      requestedCandidateId = candidateId;
+      return {
+        activePreparationTrack: track,
+        publishedQuestionCounts: examTrack === "external-classic" ? { "MATH-01": 2 } : {}
+      };
+    }
+  };
+  return {
+    service: createNeonCandidateDiagnosticService({
+      authenticator: { async getAuthenticatedUserId() { return userId; } },
+      repository
+    }),
+    get requestedCandidateId() { return requestedCandidateId; }
+  };
+}
+describe("candidate diagnostic readiness service", () => {
+  it("rejects invalid tracks before accessing the repository", async () => {
+    const f = fixture("candidate-1");
+    expect((await f.service.getReadiness("admin")).status).toBe(400);
+    expect(f.requestedCandidateId).toBe("");
+  });
+  it("requires a trusted authenticated user and never accepts a candidate ID from input", async () => {
+    const f = fixture(null);
+    expect((await f.service.getReadiness("external-classic")).status).toBe(401);
+    expect(f.requestedCandidateId).toBe("");
+  });
+  it("checks only the authenticated candidate's active preparation and returns chapter coverage", async () => {
+    const f = fixture("candidate-1");
+    const result = await f.service.getReadiness("external-classic");
+    expect(result.status).toBe(200);
+    if (result.status !== 200) return;
+    expect(result.body.data.ready).toBe(false);
+    expect(result.body.data.blockingChapterIds).toContain("MATH-02");
+    expect(f.requestedCandidateId).toBe("candidate-1");
+  });
+  it("rejects a diagnostic for a different track than the active preparation", async () => {
+    const f = fixture("candidate-1");
+    expect((await f.service.getReadiness("external-spv")).status).toBe(409);
+  });
+  it("requires a candidate preparation before exposing readiness", async () => {
+    const f = fixture("candidate-1", null);
+    expect((await f.service.getReadiness("external-classic")).status).toBe(409);
+  });
+});
