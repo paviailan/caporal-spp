@@ -1,13 +1,14 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { createServicesFromCloudflareBindings, type CaporalCloudflareBindings } from "./cloudflare-request-services";
 type RuntimeServices = ReturnType<typeof createServicesFromCloudflareBindings>;
-type ServiceScope = "auth" | "admin" | "editorial" | "candidate" | "diagnostic";
+type ServiceScope = "auth" | "admin" | "editorial" | "candidate" | "diagnostic" | "program";
 type ScopedServices = {
   auth: Pick<RuntimeServices, "auth">;
   admin: Pick<RuntimeServices, "editorialAdminService">;
   editorial: Pick<RuntimeServices, "editorialQcmService">;
   candidate: Pick<RuntimeServices, "candidateQcmService" | "candidateAccountService">;
   diagnostic: Pick<RuntimeServices, "candidateDiagnosticService">;
+  program: Pick<RuntimeServices, "candidateProgramService">;
 };
 function isMissingLocalOpenNextContext(error: unknown): boolean {
   return error instanceof Error && error.message.includes("without having called") && error.message.includes("initOpenNextCloudflareForDev");
@@ -22,6 +23,7 @@ async function getNodeRequestServices<S extends ServiceScope>(scope: S): Promise
       return { candidateQcmService: module.neonCandidateQcmService, candidateAccountService: module.neonCandidateAccountService } as ScopedServices[S];
     }
     case "diagnostic": { const module = await import("./neon-candidate-diagnostic-service"); return { candidateDiagnosticService: module.neonCandidateDiagnosticService } as ScopedServices[S]; }
+    case "program": { const module = await import("./neon-candidate-program-service"); return { candidateProgramService: module.neonCandidateProgramService } as ScopedServices[S]; }
   }
   throw new Error("Unsupported request service scope: " + scope);
 }
@@ -30,6 +32,7 @@ export function getRequestServices(request: Request, scope: "admin"): Promise<Sc
 export function getRequestServices(request: Request, scope: "editorial"): Promise<ScopedServices["editorial"]>;
 export function getRequestServices(request: Request, scope: "candidate"): Promise<ScopedServices["candidate"]>;
 export function getRequestServices(request: Request, scope: "diagnostic"): Promise<ScopedServices["diagnostic"]>;
+export function getRequestServices(request: Request, scope: "program"): Promise<ScopedServices["program"]>;
 export async function getRequestServices(request: Request, scope: ServiceScope): Promise<RuntimeServices | ScopedServices[ServiceScope]> {
   let env: unknown;
   try { ({ env } = getCloudflareContext()); }
