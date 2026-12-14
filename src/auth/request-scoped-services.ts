@@ -6,6 +6,8 @@ import { createNeonCandidateAccountRepository } from "./neon-candidate-account-r
 import { createNeonEditorialReportRepository } from "./neon-editorial-report-repository";
 import { createNeonCandidateQcmService } from "../planning/neon-candidate-qcm-service";
 import { createNeonCandidateAccountService } from "../planning/neon-candidate-account-service";
+import { createNeonCandidateDiagnosticRepository } from "./neon-candidate-diagnostic-repository";
+import { createCandidateDiagnosticService } from "../planning/candidate-diagnostic-service";
 import { createNeonEditorialQcmService } from "../planning/editorial-qcm-service";
 import { createNeonEditorialAdminService } from "./neon-editorial-admin-service-factory";
 export function createRequestScopedServices(input: { pool: Pool; auth: BetterAuthConfiguration; getRequestHeaders?: RequestHeadersProvider }) {
@@ -13,7 +15,8 @@ export function createRequestScopedServices(input: { pool: Pool; auth: BetterAut
   const authenticator = createBetterAuthServerAuthProvider(auth, input.getRequestHeaders);
   const candidateQcmService = createNeonCandidateQcmService({ authenticator, repository: createNeonCandidatePracticeRepository(input.pool) });
   const candidateAccountService = createNeonCandidateAccountService({ authenticator, repository: createNeonCandidateAccountRepository(input.pool) });
+  const candidateDiagnosticService = createCandidateDiagnosticService({ authenticator, repository: createNeonCandidateDiagnosticRepository(input.pool) });
   const editorialAdminService = createNeonEditorialAdminService(input.pool, authenticator);
   const editorialQcmService = createNeonEditorialQcmService({ authenticator, repository: createNeonEditorialReportRepository(input.pool) });
-  return Object.freeze({ auth, authenticator, candidateQcmService, candidateAccountService, editorialQcmService, editorialAdminService });
+  return Object.freeze({ auth, authenticator, candidateQcmService, candidateAccountService, candidateDiagnosticService, editorialQcmService, editorialAdminService });
 }
