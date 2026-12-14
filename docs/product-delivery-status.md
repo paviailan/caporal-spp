@@ -47,7 +47,7 @@ Les six questions pilotes ne sont pas publiées automatiquement. Elles ne doiven
 
 1. Finaliser l'entrée candidat : inscription et connexion claires.
 2. Relier l'onboarding candidat persistant : voie, date du concours et disponibilités (implémentation en revue dans la PR produit en cours).
-3. Ajouter le diagnostic initial, le niveau et les objectifs à une évaluation sauvegardée par candidat.
+3. Confronter l'auto-positionnement au diagnostic QCM objectif, une fois la banque publiée suffisamment étoffée.
 4. Générer un programme initial, le présenter et recueillir l'approbation explicite du candidat.
 5. Étoffer et faire valider une première banque de questions sur les deux voies.
 6. Finaliser le parcours d'entraînement et le tableau de bord de progression.
@@ -56,6 +56,6 @@ Les six questions pilotes ne sont pas publiées automatiquement. Elles ne doiven
 
 ## Critère de sortie du premier jalon candidat
 
-Un candidat doit pouvoir créer un compte, compléter son profil et sa préparation, passer un diagnostic, recevoir un programme cohérent, l'approuver, réaliser des QCM, consulter sa progression et retrouver ses données après déconnexion/reconnexion. Ce parcours doit être testé de bout en bout sur un environnement de staging avant d'être présenté comme disponible.
+Un candidat doit pouvoir créer un compte, compléter son profil et sa préparation, faire un auto-positionnement puis un diagnostic QCM objectif, recevoir un programme cohérent, l'approuver, réaliser des QCM, consulter sa progression et retrouver ses données après déconnexion/reconnexion. Ce parcours doit être testé de bout en bout sur un environnement de staging avant d'être présenté comme disponible.
 
 Les étapes nécessitant des ressources externes (compte Cloudflare, base Neon de staging, secrets, domaine ou déploiement) restent bloquées tant que l'environnement n'est pas configuré et autorisé.
