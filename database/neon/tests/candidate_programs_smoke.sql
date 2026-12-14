@@ -25,7 +25,7 @@ begin
     insert into app_private.candidate_programs
       (id, candidate_id, preparation_id, diagnostic_id, track, plan_version,
        catalog_version, start_date, target_exam_date, status, program_payload)
-    select '40000000-0000-4000-8000-000000000003', other_candidate, preparation, diagnostic, track, 1,
+    select '40000000-0000-4000-8000-000000000003', other_candidate, preparation, diagnostic, track, 99,
       '2026-12-04.1', '2026-12-14', '2027-06-20', 'rejected',
       '{"track":"external-spv","weeks":[]}'::jsonb
     from app_private.candidate_preparations where id = preparation;
