@@ -6,7 +6,7 @@ type ScopedServices = {
   auth: Pick<RuntimeServices, "auth">;
   admin: Pick<RuntimeServices, "editorialAdminService">;
   editorial: Pick<RuntimeServices, "editorialQcmService">;
-  candidate: Pick<RuntimeServices, "candidateQcmService" | "candidateAccountService">;
+  candidate: Pick<RuntimeServices, "candidateQcmService" | "candidateAccountService" | "candidateDiagnosticService">;
 };
 function isMissingLocalOpenNextContext(error: unknown): boolean {
   return error instanceof Error && error.message.includes("without having called") && error.message.includes("initOpenNextCloudflareForDev");
@@ -18,7 +18,7 @@ async function getNodeRequestServices<S extends ServiceScope>(scope: S): Promise
     case "editorial": { const module = await import("./neon-editorial-service"); return { editorialQcmService: module.neonEditorialQcmService } as ScopedServices[S]; }
     case "candidate": {
       const module = await import("./neon-candidate-service");
-      return { candidateQcmService: module.neonCandidateQcmService, candidateAccountService: module.neonCandidateAccountService } as ScopedServices[S];
+      return { candidateQcmService: module.neonCandidateQcmService, candidateAccountService: module.neonCandidateAccountService, candidateDiagnosticService: module.neonCandidateDiagnosticService } as ScopedServices[S];
     }
   }
   throw new Error("Unsupported request service scope: " + scope);

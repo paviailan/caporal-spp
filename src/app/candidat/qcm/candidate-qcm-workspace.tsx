@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { authClient } from "@/auth/auth-client";
 
@@ -64,6 +64,7 @@ async function requestJson<T>(url: string, init: RequestInit): Promise<T> {
 export function CandidateQcmWorkspace() {
   const { data: session, isPending, error: sessionError } = authClient.useSession();
   const [track, setTrack] = useState<Track>("external-classic");
+  const preparationTrackLoaded = useRef(false);
   const [sessionId, setSessionId] = useState("");
   const [issued, setIssued] = useState<IssuedQuestion | null>(null);
   const [selected, setSelected] = useState("");
@@ -96,6 +97,23 @@ export function CandidateQcmWorkspace() {
       setOverviewLoading(false);
     }
   }
+
+  useEffect(() => {
+    if (!session || preparationTrackLoaded.current) return;
+    preparationTrackLoaded.current = true;
+    let active = true;
+    fetch("/api/candidate/onboarding", { credentials: "same-origin" })
+      .then(async response => {
+        const payload = await response.json();
+        if (!active || !response.ok) return;
+        const preparationTrack = payload?.data?.activePreparation?.track;
+        if (preparationTrack === "external-classic" || preparationTrack === "external-spv") {
+          setTrack(preparationTrack);
+        }
+      })
+      .catch(() => { /* The QCM overview reports its own loading errors. */ });
+    return () => { active = false; };
+  }, [session]);
 
   useEffect(() => {
     if (!session) return;
@@ -241,6 +259,7 @@ export function CandidateQcmWorkspace() {
         <p className="eyebrow">ESPACE CANDIDAT · ENTRAÎNEMENT</p>
         <h1>À toi de jouer.</h1>
         <p>Les questions sont sélectionnées dans la banque publiée correspondant à ton parcours. Le corrigé reste caché jusqu'à la validation de ta réponse.</p>
+        <div className="heroActions"><Link className="secondaryLink" href="/candidat/diagnostic">Consulter le diagnostic de départ</Link></div>
       </section>
       {!sessionId ? (
         <section className="qcmCard">
