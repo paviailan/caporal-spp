@@ -73,9 +73,9 @@ export function CandidateOnboarding() {
 
   return (
     <main className="authShell">
-      <header className="authTop"><a className="brand" href="/">CAPORAL<span>SPP</span></a><a className="backLink" href="/connexion">Retour à la connexion</a></header>
+      <header className="authTop"><a className="brand" href="/">CAPORAL<span>SPP</span></a><a className="backLink" href="/">Retour à l’accueil</a></header>
       <section className="authPanel onboardingPanel">
-        <p className="eyebrow">TON ESPACE CANDIDAT · ÉTAPE 1/2</p>
+        <p className="eyebrow">TON ESPACE CANDIDAT · CONFIGURATION INITIALE</p>
         <h1>Construisons ta préparation.</h1>
         <p className="authIntro">Quelques informations pour organiser ton parcours. Tu pourras ajuster tes disponibilités ensuite.</p>
         {loading ? <p className="authIntro">Chargement de ton espace…</p> : (
@@ -113,7 +113,7 @@ export function CandidateOnboarding() {
               </select>
               <span className="onboardingHint">Disponibilité déclarée : {totalAvailability} minutes par semaine.</span>
             </label>
-            <label className="onboardingChoice"><input type="checkbox" checked={physical} onChange={event => setPhysical(event.target.checked)} /> Je souhaite activer plus tard la préparation physique.</label>
+            <label className="onboardingChoice"><input type="checkbox" checked={physical} onChange={event => setPhysical(event.target.checked)} /> Je souhaite prévoir la préparation physique dans mon parcours (module non disponible pour le moment).</label>
             {error && <p className="authError" role="alert">{error}</p>}
             <button className="primaryLink authSubmit" type="submit" disabled={busy || loading || selectedDays.length === 0 || weeklyTarget > totalAvailability}>
               {busy ? "Enregistrement…" : "Enregistrer ma préparation"}
