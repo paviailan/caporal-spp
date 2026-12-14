@@ -17,6 +17,9 @@ create table app_private.candidate_programs (
   updated_at timestamptz not null default now(),
   approved_at timestamptz,
   constraint candidate_programs_dates_check check (target_exam_date > start_date),
+  constraint candidate_programs_payload_track_check check (program_payload ->> 'track' = track),
+  constraint candidate_programs_payload_start_check check (program_payload ->> 'startDate' = start_date::text),
+  constraint candidate_programs_payload_exam_check check (program_payload ->> 'examDate' = target_exam_date::text),
   constraint candidate_programs_updated_after_created check (updated_at >= created_at),
   constraint candidate_programs_approval_consistency check (
     (status in ('approved','archived') and approved_at is not null)
