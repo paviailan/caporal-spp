@@ -23,7 +23,8 @@ L'application doit accompagner le candidat de son diagnostic initial jusqu'aux r
 - Les rôles éditoriaux ne peuvent jamais être attribués depuis le navigateur.
 
 ## Fonctionnalités présentes dans le dépôt
-- Création de compte candidat et connexion par e-mail avec Better Auth.\n- Onboarding candidat : voie de concours, date cible facultative et disponibilités sauvegardées dans Neon.
+- Création de compte candidat et connexion par e-mail avec Better Auth.
+- Onboarding candidat : voie de concours, date cible facultative et disponibilités sauvegardées dans Neon.
 - Parcours QCM candidat : démarrage, reprise, réponse, correction, clôture et signalement d'une question.
 - Historique des séances et indicateurs de progression issus des réponses enregistrées.
 - API candidat et API d'administration éditoriale avec contrôles d'accès.
