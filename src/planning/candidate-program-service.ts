@@ -96,7 +96,7 @@ export function createCandidateProgramService(input: {
           return {
             track: preparation.track,
             preparationId: preparation.id,
-            targetExamDate: preparation.targetExamDate ?? history[0]?.targetExamDate ?? null,
+            targetExamDate: history[0]?.targetExamDate ?? preparation.targetExamDate ?? null,
             diagnosticCompleted: completedDiagnostic !== null,
             proposed,
             approved,
