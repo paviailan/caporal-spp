@@ -57,7 +57,16 @@ function mapFailure(error: unknown): CandidateProgramServiceResponse {
   if (error instanceof Error && /body must|unsupported fields|targetExamDate|real YYYY-MM-DD|programId must/.test(error.message)) {
     return failure(400, "invalid_request", error.message);
   }
-  if (error instanceof Error && /No active candidate preparation|completed diagnostic|target exam date|already has a proposed programme|catalogue version|belong to this candidate|stale programme|Stale programme/i.test(error.message)) {
+  if (error instanceof Error && /No active candidate preparation/i.test(error.message)) {
+    return failure(409, "conflict", "Aucune préparation active. Configure d'abord ton parcours candidat.");
+  }
+  if (error instanceof Error && /completed diagnostic/i.test(error.message)) {
+    return failure(409, "conflict", "Termine ton auto-positionnement avant de générer un programme.");
+  }
+  if (error instanceof Error && /target exam date/i.test(error.message)) {
+    return failure(409, "conflict", "Une date cible de concours est nécessaire pour construire le programme.");
+  }
+  if (error instanceof Error && /already has a proposed programme|catalogue version|belong to this candidate|stale programme|Stale programme/i.test(error.message)) {
     return failure(409, "conflict", error.message);
   }
   if (error instanceof Error && /not found/i.test(error.message)) return failure(404, "not_found", "Programme candidat introuvable.");
@@ -78,15 +87,17 @@ export function createCandidateProgramService(input: {
         const data = await input.repository.withCandidateTransaction(auth.userId, async transaction => {
           const preparation = await transaction.getActivePreparation();
           if (!preparation) throw new Error("No active candidate preparation");
-          const [proposed, approved, history] = await Promise.all([
+          const [proposed, approved, history, completedDiagnostic] = await Promise.all([
             transaction.getProposedProgram(preparation.id),
             transaction.getApprovedProgram(preparation.id),
-            transaction.listProgramHistory(preparation.id)
+            transaction.listProgramHistory(preparation.id),
+            transaction.getLatestCompletedDiagnostic(preparation.id)
           ]);
           return {
             track: preparation.track,
             preparationId: preparation.id,
             targetExamDate: preparation.targetExamDate ?? history[0]?.targetExamDate ?? null,
+            diagnosticCompleted: completedDiagnostic !== null,
             proposed,
             approved,
             history
