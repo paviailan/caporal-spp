@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: ["poc/**"]
+    branches: ["poc/**", "product/**"]
   pull_request:
     branches: ["architecture/cloudflare-capacity-500-candidates"]
 

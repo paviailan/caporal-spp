@@ -223,7 +223,10 @@ export function CandidateQcmWorkspace() {
       <section className="authPanel">
         <p className="eyebrow">ENTRAÎNEMENT QCM</p><h1>Connecte-toi pour commencer.</h1>
         <p className="authIntro">{sessionError ? "La session n'a pas pu être vérifiée." : "Tes séances et tes réponses seront associées à ton compte candidat."}</p>
-        <Link className="primaryLink authSubmit" href="/connexion">Connexion / Inscription</Link>
+        <div className="heroActions">
+          <Link className="primaryLink authSubmit" href="/inscription">Créer mon compte</Link>
+          <Link className="secondaryLink" href="/connexion">J’ai déjà un compte</Link>
+        </div>
       </section>
     </main>
   );
