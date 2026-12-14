@@ -55,6 +55,16 @@ describe("buildDiagnosticBlueprint", () => {
     expect(() => buildDiagnosticBlueprint(catalog, {}, 0)).toThrow(/minimumQuestionsPerObjective/i);
   });
 
+  it("rejects empty objectives and catalog track mismatches", () => {
+    const emptyObjectives = structuredClone(catalog);
+    emptyObjectives.domains[0].chapters[0].learningObjectives = [];
+    emptyObjectives.domains[0].chapters[0].learningObjectiveIds = [];
+    expect(() => buildDiagnosticBlueprint(emptyObjectives, {})).toThrow(/inconsistent or empty/i);
+    const wrongTrack = structuredClone(catalog);
+    wrongTrack.domains[0].track = "external-spv";
+    expect(() => buildDiagnosticBlueprint(wrongTrack, {})).toThrow(/different track/i);
+  });
+
   it("rejects inconsistent or duplicate objective metadata", () => {
     const inconsistent = structuredClone(catalog);
     inconsistent.domains[0].chapters[0].learningObjectiveIds.pop();
