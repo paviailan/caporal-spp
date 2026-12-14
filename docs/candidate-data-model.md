@@ -24,7 +24,7 @@ Un compte candidat est indépendant de son parcours de concours. Un candidat peu
 
 Les validations couvrent les identifiants, dates calendaires, horodatages ISO canoniques, parcours, disponibilités (jours uniques, 20 à 600 minutes par jour), volume cible ne dépassant pas la disponibilité déclarée, champs modifiables et versions attendues.
 
-Le module ne fait aucun accès réseau et ne constitue pas à lui seul un contrôle d'autorisation. Le serveur doit établir l'identité depuis la session Auth et ne jamais faire confiance à un `candidateId` fourni par le navigateur.
+Le module ne fait aucun accès réseau et ne constitue pas à lui seul un contrôle d'autorisation. Le serveur établit l'identité depuis la session Better Auth. Le repository Neon verrouille la ligne `auth.user` du candidat et filtre les opérations par cet identifiant serveur ; aucun `candidateId` fourni par le navigateur n'est accepté.
 
 ## 3. Modèle relationnel cible
 

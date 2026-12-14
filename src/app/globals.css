@@ -306,3 +306,14 @@ footer { border-top:1px solid var(--line); padding-top:22px; color:var(--muted);
 
 .qcmResumeButton { padding:7px 10px; border:1px solid var(--line); border-radius:99px; background:#fff4ef; color:var(--wine); font-size:10px; font-weight:800; cursor:pointer; }
 .qcmResumeButton:disabled { opacity:.5; cursor:not-allowed; }
+
+/* Onboarding candidat */
+.onboardingPanel { width:min(680px,100%); }
+.onboardingFieldset { display:grid; gap:10px; min-width:0; margin:0; padding:16px; border:1px solid var(--line); border-radius:12px; }
+.onboardingFieldset legend { padding:0 6px; font-size:12px; font-weight:800; }
+.onboardingChoice { display:flex !important; grid-template-columns:none; align-items:center; gap:9px !important; font-size:12px; font-weight:600 !important; }
+.onboardingChoice input { width:17px !important; min-height:17px !important; margin:0; accent-color:var(--accent); }
+.onboardingDays { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.onboardingPanel .authForm select { width:100%; min-height:46px; padding:11px 13px; border:1px solid var(--line); border-radius:10px; background:#fffef9; color:var(--ink); font:inherit; }
+.onboardingHint { color:var(--muted); font-size:10px; font-weight:400; }
+@media(max-width:700px) { .onboardingPanel { margin-top:42px; padding:22px; } }
