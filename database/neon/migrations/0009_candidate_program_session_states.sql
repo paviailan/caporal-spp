@@ -37,7 +37,7 @@ declare
 begin
   select status into programme_status
   from app_private.candidate_programs
-  where id = new.program_id and candidate_id = new.candidate_id
+  where id = new.program_id
   for update;
   if programme_status is distinct from 'approved' then
     raise exception 'Session states can only be created for an approved candidate programme';
@@ -57,7 +57,7 @@ declare
 begin
   select status into programme_status
   from app_private.candidate_programs
-  where id = old.program_id and candidate_id = old.candidate_id
+  where id = old.program_id
   for update;
   if programme_status is distinct from 'approved' then
     raise exception 'Archived candidate programme sessions are immutable';
