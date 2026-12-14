@@ -25,6 +25,11 @@ type CandidateProgramRecord = {
   startDate: string; catalogVersion: string; createdAt: string; approvedAt?: string;
   program: ProgramSnapshot;
 };
+type CandidateProgramSessionState = {
+  programId: string; sessionId: string; status: "pending" | "completed" | "missed" | "skipped";
+  originalDate: string; scheduledDate: string; title: string; sessionType: string; durationMinutes: number;
+  actualDurationMinutes?: number; completedAt?: string; updatedAt: string;
+};
 type ProgramData = {
   track: "external-classic" | "external-spv";
   preparationId: string;
@@ -32,6 +37,7 @@ type ProgramData = {
   diagnosticCompleted: boolean;
   proposed: CandidateProgramRecord | null;
   approved: CandidateProgramRecord | null;
+  sessionStates: CandidateProgramSessionState[];
   history: CandidateProgramRecord[];
 };
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -89,11 +95,26 @@ export function CandidateProgram() {
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible de générer le programme."); }
     finally { setBusy(false); }
   }
+  async function updateSessionStatus(programId: string, sessionId: string, status: "completed" | "missed" | "skipped") {
+    if (busy) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await request<{ sessionState: CandidateProgramSessionState }>("/api/candidate/program/session-status", {
+        method: "POST", body: JSON.stringify({ programId, sessionId, status })
+      });
+      setData(previous => previous ? {
+        ...previous,
+        sessionStates: previous.sessionStates.map(item => item.sessionId === sessionId ? result.sessionState : item)
+      } : previous);
+      setNotice(status === "completed" ? "Séance enregistrée comme réalisée." : status === "missed" ? "Séance marquée comme manquée. Elle n'est pas replanifiée automatiquement." : "Séance ignorée.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible de mettre à jour la séance."); }
+    finally { setBusy(false); }
+  }
   async function decide(decision: "approve" | "reject") {
     if (!data?.proposed || busy) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const result = await request<{ program: CandidateProgramRecord }>("/api/candidate/program/decision", {
+      const result = await request<{ program: CandidateProgramRecord; sessionStates: CandidateProgramSessionState[] }>("/api/candidate/program/decision", {
         method: "POST", body: JSON.stringify({ programId: data.proposed.id, decision })
       });
       const updated = result.program;
@@ -101,6 +122,7 @@ export function CandidateProgram() {
         ...previous,
         proposed: null,
         approved: decision === "approve" ? updated : previous.approved,
+        sessionStates: result.sessionStates,
         history: previous.history.map(item => item.id === updated.id ? updated : item).map(item =>
           decision === "approve" && previous.approved?.id === item.id ? { ...item, status: "archived" as const } : item
         )
@@ -111,6 +133,8 @@ export function CandidateProgram() {
   }
   function renderProgram(record: CandidateProgramRecord, proposed: boolean) {
     const program = record.program;
+    const states = !proposed && data?.approved?.id === record.id ? data.sessionStates : [];
+    const completedCount = states.filter(state => state.status === "completed").length;
     return (
       <section className="qcmCard candidateProgramCard" key={record.id}>
         <div className="candidateProgramHeading">
@@ -121,8 +145,9 @@ export function CandidateProgram() {
           <div><strong>{program.weeks.length}</strong><span>semaines</span></div>
           <div><strong>{Math.round(program.totalPlannedMinutes / 60)} h</strong><span>travail planifié</span></div>
           <div><strong>{formatDate(record.targetExamDate)}</strong><span>date cible</span></div>
+          {!proposed && <div><strong>{completedCount}/{states.length}</strong><span>séances réalisées</span></div>}
         </div>
-        <p className="diagnosticDisclaimer">Programme généré à partir de tes disponibilités et de ton auto-positionnement déclaratif. Celui-ci oriente les priorités, mais ne constitue pas une mesure de maîtrise. Les résultats des QCM pourront ensuite guider les ajustements.</p>
+        <p className="diagnosticDisclaimer">Programme généré à partir de tes disponibilités et de ton auto-positionnement déclaratif. Celui-ci oriente les priorités, mais ne constitue pas une mesure de maîtrise. Les séances manquées ne sont pas décalées automatiquement ; leur replanification fera l’objet d’une étape ultérieure.</p>
         {program.warnings.length > 0 && <div className="candidateProgramWarnings"><strong>Points de vigilance</strong><ul>{program.warnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul></div>}
         {(program.unscheduledChapterIds.length > 0 || program.unscheduledReviewChapterIds.length > 0 || program.unscheduledMockExamWeeks.length > 0) && (
           <div className="candidateProgramWarnings"><strong>Éléments non planifiés</strong><p>{program.unscheduledChapterIds.length} chapitre(s), {program.unscheduledReviewChapterIds.length} révision(s), {program.unscheduledMockExamWeeks.length} examen(s) blanc(s).</p></div>
@@ -131,7 +156,26 @@ export function CandidateProgram() {
           {program.weeks.map(week => (
             <details className="candidateProgramWeek" key={week.weekNumber}>
               <summary><span>Semaine {week.weekNumber} · {phaseLabels[week.phase] || week.phase}</span><strong>{week.plannedMinutes} min</strong><small>{formatDate(week.startDate)} – {formatDate(week.endDate)}</small></summary>
-              {week.sessions.length ? <ul>{week.sessions.map(session => <li key={session.id}><span><strong>{formatDate(session.date)}</strong> · {session.title}<small>{sessionTypeLabels[session.type] || session.type}</small></span><b>{session.durationMinutes} min</b></li>)}</ul> : <p className="onboardingHint">Aucune séance planifiée cette semaine.</p>}
+              {week.sessions.length ? <ul>{week.sessions.map(session => <li key={session.id} className="candidateProgramSession">
+                <span><strong>{formatDate(session.date)}</strong> · {session.title}<small>{sessionTypeLabels[session.type] || session.type}</small>
+                  {!proposed && states.find(state => state.sessionId === session.id) && <small className={`candidateSessionStatus ${states.find(state => state.sessionId === session.id)?.status}`}>
+                    {({ pending: "À faire", completed: "Réalisée", missed: "Manquée · à replanifier", skipped: "Ignorée" } as const)[states.find(state => state.sessionId === session.id)!.status]}
+                  </small>}
+                </span>
+                <div className="candidateSessionActions">
+                  <b>{session.durationMinutes} min</b>
+                  {!proposed && states.find(state => state.sessionId === session.id)?.status === "pending" && <>
+                    <button type="button" className="candidateSessionButton" disabled={busy} onClick={() => updateSessionStatus(record.id, session.id, "completed")}>Terminée</button>
+                    <button type="button" className="candidateSessionButton" disabled={busy} onClick={() => updateSessionStatus(record.id, session.id, "missed")}>Manquée</button>
+                    <button type="button" className="candidateSessionButton" disabled={busy} onClick={() => updateSessionStatus(record.id, session.id, "skipped")}>Ignorer</button>
+                  </>}
+                  {!proposed && states.find(state => state.sessionId === session.id)?.status === "missed" && <>
+                    <button type="button" className="candidateSessionButton" disabled={busy} onClick={() => updateSessionStatus(record.id, session.id, "completed")}>Rattrapée</button>
+                    <button type="button" className="candidateSessionButton" disabled={busy} onClick={() => updateSessionStatus(record.id, session.id, "skipped")}>Ignorer</button>
+                  </>}
+                  {!proposed && states.find(state => state.sessionId === session.id)?.status === "completed" && <small>Durée : {states.find(state => state.sessionId === session.id)?.actualDurationMinutes} min</small>}
+                </div>
+              </li>)}</ul> : <p className="onboardingHint">Aucune séance planifiée cette semaine.</p>}
             </details>
           ))}
         </div>
