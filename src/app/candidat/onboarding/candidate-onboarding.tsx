@@ -31,7 +31,7 @@ export function CandidateOnboarding() {
         if (!alive) return;
         if (response.status === 401) { router.replace("/connexion"); return; }
         if (!response.ok) throw new Error(payload?.error?.message || "Impossible de charger votre espace.");
-        if (payload.data.activePreparation) { router.replace("/candidat/qcm"); return; }
+        if (payload.data.activePreparation) { router.replace("/candidat/diagnostic"); return; }
         if (payload.data.profile?.displayName) setDisplayName(payload.data.profile.displayName);
       })
       .catch(reason => { if (alive) setError(reason instanceof Error ? reason.message : "Erreur de chargement."); })
