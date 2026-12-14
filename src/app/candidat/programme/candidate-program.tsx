@@ -66,6 +66,7 @@ export function CandidateProgram() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [actualDurations, setActualDurations] = useState<Record<string, number>>({});
   useEffect(() => {
     let alive = true;
     request<ProgramData>("/api/candidate/program")
@@ -95,12 +96,12 @@ export function CandidateProgram() {
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible de générer le programme."); }
     finally { setBusy(false); }
   }
-  async function updateSessionStatus(programId: string, sessionId: string, status: "completed" | "missed" | "skipped") {
+  async function updateSessionStatus(programId: string, sessionId: string, status: "completed" | "missed" | "skipped", actualDurationMinutes?: number) {
     if (busy) return;
     setBusy(true); setError(""); setNotice("");
     try {
       const result = await request<{ sessionState: CandidateProgramSessionState }>("/api/candidate/program/session-status", {
-        method: "POST", body: JSON.stringify({ programId, sessionId, status })
+        method: "POST", body: JSON.stringify({ programId, sessionId, status, ...(status === "completed" && actualDurationMinutes ? { actualDurationMinutes } : {}) })
       });
       setData(previous => previous ? {
         ...previous,
@@ -165,12 +166,18 @@ export function CandidateProgram() {
                 <div className="candidateSessionActions">
                   <b>{session.durationMinutes} min</b>
                   {!proposed && states.find(state => state.sessionId === session.id)?.status === "pending" && <>
-                    <button type="button" className="candidateSessionButton" disabled={busy} onClick={() => updateSessionStatus(record.id, session.id, "completed")}>Terminée</button>
+                    <label className="candidateSessionDuration">Durée réelle (min)
+                      <input type="number" min="1" max="480" value={actualDurations[session.id] ?? session.durationMinutes} onChange={event => setActualDurations(current => ({ ...current, [session.id]: Number(event.target.value) }))} />
+                    </label>
+                    <button type="button" className="candidateSessionButton" disabled={busy || (actualDurations[session.id] !== undefined && (!Number.isInteger(actualDurations[session.id]) || actualDurations[session.id] < 1 || actualDurations[session.id] > 480))} onClick={() => updateSessionStatus(record.id, session.id, "completed", actualDurations[session.id] ?? session.durationMinutes)}>Terminée</button>
                     <button type="button" className="candidateSessionButton" disabled={busy} onClick={() => updateSessionStatus(record.id, session.id, "missed")}>Manquée</button>
                     <button type="button" className="candidateSessionButton" disabled={busy} onClick={() => updateSessionStatus(record.id, session.id, "skipped")}>Ignorer</button>
                   </>}
                   {!proposed && states.find(state => state.sessionId === session.id)?.status === "missed" && <>
-                    <button type="button" className="candidateSessionButton" disabled={busy} onClick={() => updateSessionStatus(record.id, session.id, "completed")}>Rattrapée</button>
+                    <label className="candidateSessionDuration">Durée réelle (min)
+                      <input type="number" min="1" max="480" value={actualDurations[session.id] ?? session.durationMinutes} onChange={event => setActualDurations(current => ({ ...current, [session.id]: Number(event.target.value) }))} />
+                    </label>
+                    <button type="button" className="candidateSessionButton" disabled={busy || (actualDurations[session.id] !== undefined && (!Number.isInteger(actualDurations[session.id]) || actualDurations[session.id] < 1 || actualDurations[session.id] > 480))} onClick={() => updateSessionStatus(record.id, session.id, "completed", actualDurations[session.id] ?? session.durationMinutes)}>Rattrapée</button>
                     <button type="button" className="candidateSessionButton" disabled={busy} onClick={() => updateSessionStatus(record.id, session.id, "skipped")}>Ignorer</button>
                   </>}
                   {!proposed && states.find(state => state.sessionId === session.id)?.status === "completed" && <small>Durée : {states.find(state => state.sessionId === session.id)?.actualDurationMinutes} min</small>}
