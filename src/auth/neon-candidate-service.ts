@@ -10,3 +10,10 @@ export const neonCandidateQcmService = createNeonCandidateQcmService({
 export const neonCandidateAccountService = createNeonCandidateAccountService({
   authenticator: betterAuthServerAuthProvider, repository: createNeonCandidateAccountRepository(authPool)
 });
+
+import { createNeonCandidateDiagnosticRepository } from "./neon-candidate-diagnostic-repository";
+import { createCandidateDiagnosticService } from "../planning/candidate-diagnostic-service";
+export const neonCandidateDiagnosticService = createCandidateDiagnosticService({
+  authenticator: betterAuthServerAuthProvider,
+  repository: createNeonCandidateDiagnosticRepository(authPool)
+});
