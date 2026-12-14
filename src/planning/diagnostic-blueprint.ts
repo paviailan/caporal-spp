@@ -58,14 +58,36 @@ export function buildDiagnosticBlueprint(
     throw new Error("publishedQuestionCountsByObjective must be an object");
   }
 
+  if (catalog.track !== "external-classic" && catalog.track !== "external-spv") {
+    throw new Error("Catalog track is unsupported");
+  }
+  if (typeof catalog.version !== "string" || !catalog.version.trim()) {
+    throw new Error("Catalog version must be non-empty");
+  }
   const knownObjectiveIds = new Set<string>();
+  const knownChapterIds = new Set<string>();
   for (const domain of catalog.domains) {
+    if (domain.track !== catalog.track) throw new Error("Catalog domain belongs to a different track");
+    if (!Array.isArray(domain.chapters) || domain.chapters.length === 0) {
+      throw new Error(`Domain ${domain.id} must contain at least one chapter`);
+    }
     for (const chapter of domain.chapters) {
-      if (chapter.learningObjectiveIds.length !== chapter.learningObjectives.length) {
-        throw new Error(`Chapter ${chapter.id} has inconsistent learning objective metadata`);
+      if (!chapter.id.trim() || knownChapterIds.has(chapter.id)) {
+        throw new Error("Chapter IDs must be unique and non-empty across the catalog");
       }
-      for (const objectiveId of chapter.learningObjectiveIds) {
-        if (!objectiveId.trim() || knownObjectiveIds.has(objectiveId)) {
+      knownChapterIds.add(chapter.id);
+      if (!Array.isArray(chapter.learningObjectives) || chapter.learningObjectives.length === 0
+        || !Array.isArray(chapter.learningObjectiveIds)
+        || chapter.learningObjectiveIds.length !== chapter.learningObjectives.length) {
+        throw new Error(`Chapter ${chapter.id} has inconsistent or empty learning objective metadata`);
+      }
+      for (let index = 0; index < chapter.learningObjectiveIds.length; index += 1) {
+        const objectiveId = chapter.learningObjectiveIds[index];
+        const objectiveTitle = chapter.learningObjectives[index];
+        if (typeof objectiveTitle !== "string" || !objectiveTitle.trim()) {
+          throw new Error(`Chapter ${chapter.id} contains an empty learning objective title`);
+        }
+        if (typeof objectiveId !== "string" || !objectiveId.trim() || knownObjectiveIds.has(objectiveId)) {
           throw new Error("Learning objective IDs must be unique and non-empty across the catalog");
         }
         knownObjectiveIds.add(objectiveId);
