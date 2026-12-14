@@ -4,8 +4,7 @@ import {
   buildCandidateDiagnosticBlueprint,
   summarizeCandidateDiagnostic,
   validateCandidateDiagnosticResponses,
-  type CandidateDiagnosticResponse,
-  type SelfAssessmentLevel
+  type CandidateDiagnosticResponse
 } from "./candidate-diagnostic";
 
 export interface CandidateDiagnosticRecord {
@@ -39,7 +38,7 @@ function failure(status: 400 | 401 | 404 | 409 | 500, code: string, message: str
   return { status, body: { error: { code, message } } };
 }
 function mapFailure(error: unknown): CandidateDiagnosticServiceResponse {
-  if (error instanceof Error && /responses must|response |unknown chapter|duplicate responses|invalid level|Every chapter|unsupported fields/.test(error.message)) {
+  if (error instanceof Error && /body must|body contains|complete must|responses must|response |unknown chapter|duplicate responses|invalid level|Every chapter|unsupported fields/.test(error.message)) {
     return failure(400, "invalid_request", error.message);
   }
   if (error instanceof Error && /No active candidate preparation|diagnostic is already completed|catalog version changed|Stale diagnostic/.test(error.message)) {
