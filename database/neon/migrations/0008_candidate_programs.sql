@@ -19,8 +19,8 @@ create table app_private.candidate_programs (
   constraint candidate_programs_dates_check check (target_exam_date > start_date),
   constraint candidate_programs_updated_after_created check (updated_at >= created_at),
   constraint candidate_programs_approval_consistency check (
-    (status = 'approved' and approved_at is not null)
-    or (status <> 'approved' and approved_at is null)
+    (status in ('approved','archived') and approved_at is not null)
+    or (status in ('proposed','rejected') and approved_at is null)
   ),
   unique (preparation_id, plan_version),
   foreign key (preparation_id, candidate_id, track)
