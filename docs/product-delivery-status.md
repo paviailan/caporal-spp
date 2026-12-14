@@ -15,7 +15,7 @@ Ce document distingue les briques présentes dans le dépôt des parcours réell
 | Correction et explication | Présentes dans le flux QCM | Dépendent de questions publiées et validées |
 | Progression | Calcul métier, API et affichage dans l'espace QCM | Pas encore de tableau de bord candidat global indépendant |
 | Reprise de séance | Présente dans le flux QCM | À tester sur une base Neon de staging |
-| Programme initial | Générateur déterministe, proposition persistée dans Neon, affichage semaine par semaine, approbation/refus candidat et historique versionné | Le suivi d'exécution des séances, leur validation et les ajustements adaptatifs ne sont pas encore reliés au programme approuvé |
+| Programme initial | Générateur déterministe, proposition persistée, approbation/refus, historique versionné et suivi d'état des séances (réalisée/manquée/ignorée) | Le réordonnancement validé des séances manquées et les ajustements adaptatifs à partir des résultats QCM restent à réaliser |
 | Examens blancs | Modèle de session et règles de notation présents | Pas encore un parcours complet de bout en bout dans l'interface candidat |
 | Préparation orale / physique | Spécifiés dans le périmètre produit | Non livrés comme modules opérationnels |
 
