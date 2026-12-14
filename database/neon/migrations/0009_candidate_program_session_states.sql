@@ -83,7 +83,7 @@ begin
   end if;
   return new;
 end;
-$$;
+$function$;
 
 create trigger candidate_program_session_state_transitions
 before update on app_private.candidate_program_session_states
