@@ -7,7 +7,7 @@ function fixture(authenticatedUserId: string | null = userId) {
   let active: CandidateDiagnosticRecord | null = null;
   let completed: CandidateDiagnosticRecord | null = null;
   let responses: CandidateDiagnosticResponse[] = [];
-  let prep = { id: "20000000-0000-4000-8000-000000000001", track: "external-classic" as const };
+  let prep: { id: string; track: "external-classic" | "external-spv" } = { id: "20000000-0000-4000-8000-000000000001", track: "external-classic" };
   const calls = { transactions: 0, writes: 0 };
   const repository: CandidateDiagnosticRepository = {
     async withCandidateTransaction(candidateId, operation) {
