@@ -23,6 +23,20 @@ export interface CandidateProgramRecord {
   updatedAt: string;
   approvedAt?: string;
 }
+export type CandidateProgramSessionStatus = "pending" | "completed" | "missed" | "skipped";
+export interface CandidateProgramSessionState {
+  programId: string;
+  sessionId: string;
+  status: CandidateProgramSessionStatus;
+  originalDate: string;
+  scheduledDate: string;
+  title: string;
+  sessionType: string;
+  durationMinutes: number;
+  actualDurationMinutes?: number;
+  completedAt?: string;
+  updatedAt: string;
+}
 export interface CandidateProgramTransaction {
   getActivePreparation(): Promise<CandidatePreparation | null>;
   getLatestCompletedDiagnostic(preparationId: string): Promise<CandidateDiagnosticRecord | null>;
@@ -34,6 +48,8 @@ export interface CandidateProgramTransaction {
   insertProgram(program: CandidateProgramRecord): Promise<void>;
   approveProgram(preparationId: string, programId: string, updatedAt: string): Promise<CandidateProgramRecord>;
   rejectProgram(preparationId: string, programId: string, updatedAt: string): Promise<CandidateProgramRecord>;
+  listSessionStates(programId: string): Promise<CandidateProgramSessionState[]>;
+  updateSessionState(preparationId: string, programId: string, sessionId: string, status: Exclude<CandidateProgramSessionStatus, "pending">, actualDurationMinutes: number | null, updatedAt: string): Promise<CandidateProgramSessionState>;
 }
 export interface CandidateProgramRepository {
   withCandidateTransaction<T>(candidateId: string, operation: (transaction: CandidateProgramTransaction) => Promise<T>): Promise<T>;
@@ -54,7 +70,7 @@ function isUuid(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 function mapFailure(error: unknown): CandidateProgramServiceResponse {
-  if (error instanceof Error && /body must|unsupported fields|targetExamDate|real YYYY-MM-DD|programId must/.test(error.message)) {
+  if (error instanceof Error && /body must|unsupported fields|targetExamDate|real YYYY-MM-DD|programId must|sessionId must|status must|actualDurationMinutes/.test(error.message)) {
     return failure(400, "invalid_request", error.message);
   }
   if (error instanceof Error && /No active candidate preparation/i.test(error.message)) {
@@ -66,7 +82,7 @@ function mapFailure(error: unknown): CandidateProgramServiceResponse {
   if (error instanceof Error && /target exam date/i.test(error.message)) {
     return failure(409, "conflict", "Une date cible de concours est nécessaire pour construire le programme.");
   }
-  if (error instanceof Error && /already has a proposed programme|catalogue version|belong to this candidate|stale programme|Stale programme/i.test(error.message)) {
+  if (error instanceof Error && /already has a proposed programme|catalogue version|belong to this candidate|stale programme|Stale programme|Session updates require|session is immutable|session not found/i.test(error.message)) {
     return failure(409, "conflict", error.message);
   }
   if (error instanceof Error && /not found/i.test(error.message)) return failure(404, "not_found", "Programme candidat introuvable.");
@@ -93,6 +109,7 @@ export function createCandidateProgramService(input: {
             transaction.listProgramHistory(preparation.id),
             transaction.getLatestCompletedDiagnostic(preparation.id)
           ]);
+          const sessionStates = approved ? await transaction.listSessionStates(approved.id) : [];
           return {
             track: preparation.track,
             preparationId: preparation.id,
@@ -100,6 +117,7 @@ export function createCandidateProgramService(input: {
             diagnosticCompleted: completedDiagnostic !== null,
             proposed,
             approved,
+            sessionStates,
             history
           };
         });
@@ -172,7 +190,50 @@ export function createCandidateProgramService(input: {
           const program = record.decision === "approve"
             ? await transaction.approveProgram(preparation.id, record.programId as string, now)
             : await transaction.rejectProgram(preparation.id, record.programId as string, now);
-          return { program };
+          const approved = await transaction.getApprovedProgram(preparation.id);
+          const sessionStates = approved ? await transaction.listSessionStates(approved.id) : [];
+          return { program, sessionStates };
+        });
+        return { status: 200, body: { data } };
+      } catch (error) { return mapFailure(error); }
+    },
+
+    async updateSessionStatus(body: unknown): Promise<CandidateProgramServiceResponse> {
+      try {
+        const auth = await createServerAuthContext(input.authenticator);
+        if (!auth) return failure(401, "unauthenticated", "Connecte-toi pour mettre à jour tes séances.");
+        if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("body must be an object");
+        const record = body as Record<string, unknown>;
+        if (Object.keys(record).some(key => !["programId", "sessionId", "status", "actualDurationMinutes"].includes(key))) {
+          throw new Error("body contains unsupported fields");
+        }
+        if (!isUuid(record.programId)) throw new Error("programId must be a valid UUID");
+        if (typeof record.sessionId !== "string" || !record.sessionId.trim() || record.sessionId.length > 128) {
+          throw new Error("sessionId must be a non-empty string");
+        }
+        if (record.status !== "completed" && record.status !== "missed" && record.status !== "skipped") {
+          throw new Error("status must be completed, missed or skipped");
+        }
+        if (record.actualDurationMinutes !== undefined
+          && (!Number.isInteger(record.actualDurationMinutes) || (record.actualDurationMinutes as number) < 1 || (record.actualDurationMinutes as number) > 480)) {
+          throw new Error("actualDurationMinutes must be an integer between 1 and 480");
+        }
+        if (record.status !== "completed" && record.actualDurationMinutes !== undefined) {
+          throw new Error("actualDurationMinutes is only valid for completed sessions");
+        }
+        const now = new Date().toISOString();
+        const data = await input.repository.withCandidateTransaction(auth.userId, async transaction => {
+          const preparation = await transaction.getActivePreparation();
+          if (!preparation) throw new Error("No active candidate preparation");
+          const approved = await transaction.getApprovedProgram(preparation.id);
+          if (!approved || approved.id !== record.programId) throw new Error("Session updates require the currently approved programme");
+          const sessionState = await transaction.updateSessionState(
+            preparation.id, approved.id, record.sessionId as string,
+            record.status as Exclude<CandidateProgramSessionStatus, "pending">,
+            record.actualDurationMinutes === undefined ? null : record.actualDurationMinutes as number,
+            now
+          );
+          return { sessionState };
         });
         return { status: 200, body: { data } };
       } catch (error) { return mapFailure(error); }
