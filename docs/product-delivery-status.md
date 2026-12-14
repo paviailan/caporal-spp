@@ -59,3 +59,13 @@ Les six questions pilotes ne sont pas publiées automatiquement. Elles ne doiven
 Un candidat doit pouvoir créer un compte, compléter son profil et sa préparation, passer un diagnostic, recevoir un programme cohérent, l'approuver, réaliser des QCM, consulter sa progression et retrouver ses données après déconnexion/reconnexion. Ce parcours doit être testé de bout en bout sur un environnement de staging avant d'être présenté comme disponible.
 
 Les étapes nécessitant des ressources externes (compte Cloudflare, base Neon de staging, secrets, domaine ou déploiement) restent bloquées tant que l'environnement n'est pas configuré et autorisé.
+
+
+## Diagnostic initial — couverture de la banque (14/12/2026)
+
+- Ajout d'un contrôle serveur authentifié de couverture par chapitre pour la voie active du candidat.
+- Le contrôle compte uniquement les questions au statut `published` et leur version courante.
+- Le diagnostic reste bloqué tant que chaque chapitre du catalogue ne dispose pas d'au moins deux questions publiées distinctes.
+- Le seuil de deux questions par chapitre est une règle interne provisoire, pas une règle officielle ni une validation psychométrique.
+- Page candidat : `/candidat/diagnostic`. Elle affiche la couverture et les chapitres manquants sans prétendre réaliser déjà une évaluation.
+- Le questionnaire interactif, le rapport de niveau initial et son raccordement au générateur de programme restent à construire ; la banque de questions doit aussi être enrichie et validée.
