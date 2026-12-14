@@ -1,16 +1,16 @@
 # Caporal SPP
 
-Application web et mobile (PWA) de préparation au concours externe de caporal de sapeurs-pompiers professionnels.
+Application web de préparation au concours externe de caporal de sapeurs-pompiers professionnels.
 
 ## Positionnement
 **Le coach intelligent du concours de caporal SPP.**
 
-L'application accompagne le candidat dans ses révisions, ses examens blancs, sa préparation physique facultative et sa préparation orale. Sa différenciation repose sur un programme complet, adaptatif, explicable et soumis à validation.
+L'application doit accompagner le candidat de son diagnostic initial jusqu'aux révisions finales, en reliant apprentissage, entraînement, suivi et planification.
 
 ## Parcours
 - Concours externe – voie classique.
 - Concours externe – voie réservée aux sapeurs-pompiers volontaires.
-- Le concours interne / examen professionnel est hors périmètre de cette première version.
+- Le concours interne et l'examen professionnel sont hors périmètre de cette première version.
 
 ## Principes non négociables
 - Les changements de planning sont proposés au candidat et nécessitent sa validation.
@@ -18,10 +18,24 @@ L'application accompagne le candidat dans ses révisions, ses examens blancs, sa
 - Le refus d'une proposition ne modifie pas le planning actif.
 - Une validation partielle n'applique que les changements sélectionnés.
 - Les séances manquées ne sont pas automatiquement empilées.
-- Le moteur est déterministe, traçable et indépendant de l'IA générative.
+- Le moteur de planification est déterministe, traçable et indépendant de l'IA générative.
 - Les contenus réglementaires sont sourcés, datés et validés avant publication.
+- Les rôles éditoriaux ne peuvent jamais être attribués depuis le navigateur.
+
+## Fonctionnalités présentes dans le dépôt
+- Création de compte candidat et connexion par e-mail avec Better Auth.
+- Parcours QCM candidat : démarrage, reprise, réponse, correction, clôture et signalement d'une question.
+- Historique des séances et indicateurs de progression issus des réponses enregistrées.
+- API candidat et API d'administration éditoriale avec contrôles d'accès.
+- Workflow éditorial de questions : revue, validation, publication et traitement des signalements.
+- Catalogue pédagogique distinct pour les voies classique et SPV.
+- Moteur déterministe de génération de programme et briques de diagnostic / maîtrise, couvertes par des tests unitaires.
+- Démonstrations candidat et administration utilisant des données fictives.
+
+La présence d'une brique métier ou d'une API ne signifie pas que le parcours produit complet est déjà relié ou disponible en production. Voir [l'état de livraison détaillé](docs/product-delivery-status.md).
 
 ## Documentation
+- [État de livraison produit](docs/product-delivery-status.md)
 - [Spécification fonctionnelle](docs/functional-specification.md)
 - [Architecture technique](docs/technical-architecture.md)
 - [Stratégie de tests](docs/quality-and-testing.md)
@@ -35,5 +49,7 @@ L'application accompagne le candidat dans ses révisions, ses examens blancs, sa
 - [Handlers applicatifs QCM candidat](docs/qcm-api-handlers.md)
 - [Schéma SQL QCM et tests PostgreSQL/RLS](docs/database-qcm-schema.md)
 
-## Statut
-Fondations métier, démonstration et socle SQL en cours. La CI valide le typage, les tests unitaires, le build Next.js et les migrations/tests PostgreSQL sur une base jetable. Les routes API, l'authentification réelle, la connexion Supabase et les tests E2E restent à construire. Aucune mise en production ni base distante n'a été créée ou modifiée.
+## Environnement et validation
+Le projet utilise Neon pour PostgreSQL et Better Auth pour l'authentification. Les tests de CI utilisent une base PostgreSQL jetable ; ils ne prouvent pas qu'une base Neon distante ou un environnement de production est configuré.
+
+Aucune base de production n'a été créée ou modifiée, aucun compte candidat réel n'a été provisionné par les tests de charge et aucun déploiement de production n'a été effectué.

@@ -4,9 +4,11 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/auth/auth-client";
 
-export function AuthForm() {
+type AuthMode = "sign-in" | "sign-up";
+
+export function AuthForm({ initialMode = "sign-in" }: { initialMode?: AuthMode }) {
   const router = useRouter();
-  const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
+  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -43,7 +45,7 @@ export function AuthForm() {
         <h1>{mode === "sign-in" ? "Content de te revoir." : "Crée ton espace."}</h1>
         <p className="authIntro">{mode === "sign-in"
           ? "Connecte-toi pour retrouver tes entraînements et ta progression."
-          : "Ton compte te permettra de conserver tes séances et tes résultats."}</p>
+          : "Crée ton compte candidat pour retrouver tes séances et tes résultats."}</p>
         <div className="authTabs" role="tablist" aria-label="Mode de connexion">
           <button type="button" role="tab" aria-selected={mode === "sign-in"} className={mode === "sign-in" ? "active" : ""} onClick={() => { setMode("sign-in"); setError(""); }}>Connexion</button>
           <button type="button" role="tab" aria-selected={mode === "sign-up"} className={mode === "sign-up" ? "active" : ""} onClick={() => { setMode("sign-up"); setError(""); }}>Créer un compte</button>
