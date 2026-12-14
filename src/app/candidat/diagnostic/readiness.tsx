@@ -41,23 +41,23 @@ export function CandidateDiagnosticReadiness() {
     return () => { active = false; };
   }, []);
   return (
-    <main className="appShell">
+    <main className="qcmShell">
       <header className="appHeader">
         <Link className="brand" href="/">CAPORAL<span>SPP</span></Link>
         <Link className="backLink" href="/candidat/qcm">Retour à mon espace</Link>
       </header>
-      <section className="workspacePanel">
+      <section className="qcmCard diagnosticPanel">
         <p className="eyebrow">TON PARCOURS · ÉVALUATION INITIALE</p>
         <h1>Diagnostic de départ</h1>
         <p className="authIntro">Avant de mesurer ton niveau, nous vérifions que la banque de questions couvre suffisamment chaque chapitre de ta voie de concours.</p>
-        {loading ? <p>Vérification de la couverture pédagogique…</p> : error ? <p role="alert" className="errorMessage">{error}</p> : data ? (
+        {loading ? <p>Vérification de la couverture pédagogique…</p> : error ? <p role="alert" className="authError">{error}</p> : data ? (
           <>
             <div className="diagnosticSummary">
               <strong>{data.coveragePercent}%</strong>
               <span>des chapitres disposent d'au moins {data.minimumQuestionsPerChapter} questions publiées.</span>
               <small>{data.readyChapters} / {data.totalChapters} chapitres couverts · {data.totalPublishedQuestions} questions publiées · catalogue {data.catalogVersion}</small>
             </div>
-            <p className={data.ready ? "successMessage" : "warningMessage"} role="status">
+            <p className={data.ready ? "diagnosticStatus diagnosticStatusReady" : "diagnosticStatus diagnosticStatusBlocked"} role="status">
               {data.ready
                 ? "La couverture minimale est atteinte. Le lancement du diagnostic interactif reste à activer."
                 : "Le diagnostic n'est pas encore lançable : la banque de questions doit être complétée et validée avant de mesurer ton niveau."}
