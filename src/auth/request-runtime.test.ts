@@ -23,7 +23,8 @@ vi.mock("./neon-editorial-service", () => ({
 }));
 vi.mock("./neon-candidate-service", () => ({
   neonCandidateQcmService: { marker: "node-candidate" },
-  neonCandidateAccountService: { marker: "node-candidate-account" }
+  neonCandidateAccountService: { marker: "node-candidate-account" },
+  neonCandidateDiagnosticService: { marker: "node-candidate-diagnostic" }
 }));
 
 import { getRequestServices } from "./request-runtime";
@@ -39,7 +40,7 @@ describe("API request service runtime", () => {
       BETTER_AUTH_SECRET: "test-secret-with-at-least-thirty-two-characters",
       BETTER_AUTH_URL: "https://caporal.example.test"
     };
-    const services = { candidateQcmService: { marker: "cloudflare-candidate" }, candidateAccountService: { marker: "cloudflare-candidate-account" } };
+    const services = { candidateQcmService: { marker: "cloudflare-candidate" }, candidateAccountService: { marker: "cloudflare-candidate-account" }, candidateDiagnosticService: { marker: "cloudflare-candidate-diagnostic" } };
     mocks.getCloudflareContext.mockReturnValue({ env });
     mocks.createServicesFromCloudflareBindings.mockReturnValue(services);
 
@@ -66,8 +67,8 @@ describe("API request service runtime", () => {
       BETTER_AUTH_SECRET: "another-test-secret-with-at-least-thirty-two-characters",
       BETTER_AUTH_URL: "https://b.caporal.example.test"
     };
-    const servicesA = { candidateQcmService: { marker: "request-A" }, candidateAccountService: { marker: "account-A" } };
-    const servicesB = { candidateQcmService: { marker: "request-B" }, candidateAccountService: { marker: "account-B" } };
+    const servicesA = { candidateQcmService: { marker: "request-A" }, candidateAccountService: { marker: "account-A" }, candidateDiagnosticService: { marker: "diagnostic-A" } };
+    const servicesB = { candidateQcmService: { marker: "request-B" }, candidateAccountService: { marker: "account-B" }, candidateDiagnosticService: { marker: "diagnostic-B" } };
     mocks.getCloudflareContext
       .mockReturnValueOnce({ env: envA })
       .mockReturnValueOnce({ env: envB });
@@ -88,6 +89,8 @@ describe("API request service runtime", () => {
     expect(second.candidateQcmService).toBe(servicesB.candidateQcmService);
     expect(first.candidateAccountService).toBe(servicesA.candidateAccountService);
     expect(second.candidateAccountService).toBe(servicesB.candidateAccountService);
+    expect(first.candidateDiagnosticService).toBe(servicesA.candidateDiagnosticService);
+    expect(second.candidateDiagnosticService).toBe(servicesB.candidateDiagnosticService);
     const getHeadersA = mocks.createServicesFromCloudflareBindings.mock.calls[0][1] as () => Promise<Headers>;
     const getHeadersB = mocks.createServicesFromCloudflareBindings.mock.calls[1][1] as () => Promise<Headers>;
     expect(mocks.createServicesFromCloudflareBindings.mock.calls[0][0]).toBe(envA);
@@ -112,6 +115,7 @@ describe("API request service runtime", () => {
     expect(editorial.editorialQcmService).toEqual({ marker: "node-editorial" });
     expect(candidate.candidateQcmService).toEqual({ marker: "node-candidate" });
     expect(candidate.candidateAccountService).toEqual({ marker: "node-candidate-account" });
+    expect(candidate.candidateDiagnosticService).toEqual({ marker: "node-candidate-diagnostic" });
     expect(mocks.createServicesFromCloudflareBindings).not.toHaveBeenCalled();
   });
 
