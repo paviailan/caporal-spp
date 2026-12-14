@@ -2,9 +2,11 @@ import { authPool } from "./auth";
 import { betterAuthServerAuthProvider } from "./server-auth-provider";
 import { createNeonCandidatePracticeRepository } from "./neon-candidate-practice-repository";
 import { createNeonCandidateQcmService } from "../planning/neon-candidate-qcm-service";
-
-/** Server-only singleton candidate QCM service backed by Neon and Better Auth. */
+import { createNeonCandidateAccountRepository } from "./neon-candidate-account-repository";
+import { createNeonCandidateAccountService } from "../planning/neon-candidate-account-service";
 export const neonCandidateQcmService = createNeonCandidateQcmService({
-  authenticator: betterAuthServerAuthProvider,
-  repository: createNeonCandidatePracticeRepository(authPool)
+  authenticator: betterAuthServerAuthProvider, repository: createNeonCandidatePracticeRepository(authPool)
+});
+export const neonCandidateAccountService = createNeonCandidateAccountService({
+  authenticator: betterAuthServerAuthProvider, repository: createNeonCandidateAccountRepository(authPool)
 });
