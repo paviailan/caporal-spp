@@ -4,7 +4,26 @@ declare
   candidate uuid := '10000000-0000-4000-8000-000000000001';
   other_candidate uuid := '10000000-0000-4000-8000-000000000002';
   program uuid := '40000000-0000-4000-8000-000000000002';
+  proposed_program uuid := '40000000-0000-4000-8000-000000000005';
 begin
+  insert into app_private.candidate_programs
+    (id, candidate_id, preparation_id, diagnostic_id, track, plan_version,
+     catalog_version, start_date, target_exam_date, status, program_payload)
+  select proposed_program, candidate, preparation_id, diagnostic_id, track, 3,
+    catalog_version, '2026-12-14', '2027-06-20', 'proposed',
+    jsonb_build_object('track', track, 'startDate', '2026-12-14', 'examDate', '2027-06-20', 'weeks', '[]'::jsonb)
+  from app_private.candidate_programs where id = program;
+
+  begin
+    insert into app_private.candidate_program_session_states
+      (program_id, candidate_id, session_id, original_date, scheduled_date, title, session_type, duration_minutes)
+    values
+      (proposed_program, candidate, 'SESSION-PROPOSED-01', '2026-12-15', '2026-12-15', 'Non approuvée', 'learning', 45);
+    raise exception 'expected proposed programme to reject session states';
+  exception when raise_exception then
+    if sqlerrm = 'expected proposed programme to reject session states' then raise; end if;
+  end;
+
   insert into app_private.candidate_program_session_states
     (program_id, candidate_id, session_id, original_date, scheduled_date, title, session_type, duration_minutes)
   values
