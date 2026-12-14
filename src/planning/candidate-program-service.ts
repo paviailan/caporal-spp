@@ -123,11 +123,8 @@ export function createCandidateProgramService(input: {
           const existingProposal = await transaction.getProposedProgram(preparation.id);
           if (existingProposal) throw new Error("Candidate already has a proposed programme");
           const history = await transaction.listProgramHistory(preparation.id);
-          const targetExamDate = preparation.targetExamDate ?? (record.targetExamDate as string | undefined) ?? history[0]?.targetExamDate;
+          const targetExamDate = (record.targetExamDate as string | undefined) ?? preparation.targetExamDate ?? history[0]?.targetExamDate;
           if (!targetExamDate) throw new Error("A target exam date is required before generating a programme");
-          if (preparation.targetExamDate && record.targetExamDate && record.targetExamDate !== preparation.targetExamDate) {
-            throw new Error("targetExamDate cannot override the preparation target date");
-          }
           if (targetExamDate <= startDate) throw new Error("targetExamDate must be after the programme start date");
           const diagnostic = await transaction.getLatestCompletedDiagnostic(preparation.id);
           if (!diagnostic) throw new Error("A completed diagnostic is required before generating a programme");
