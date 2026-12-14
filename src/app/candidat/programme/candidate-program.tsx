@@ -171,9 +171,9 @@ export function CandidateProgram() {
               <p className="eyebrow">{data.approved ? "ÉVOLUTION DU PROGRAMME" : "PROCHAINE ÉTAPE"}</p>
               <h2>{data.approved ? "Faire une nouvelle proposition" : "Générer ton premier programme"}</h2>
               <p>La génération est possible après un auto-positionnement complet. Une date cible est nécessaire pour construire les semaines jusqu'au concours.</p>
-              <label htmlFor="candidate-program-date">Date prévisionnelle du concours</label>
-              <input id="candidate-program-date" type="date" value={targetDate} min={new Date().toISOString().slice(0,10)} onChange={event => setTargetDate(event.target.value)} disabled={Boolean(data.targetExamDate)} />
-              {data.targetExamDate && <p className="onboardingHint">Date enregistrée dans ta préparation ou dans ton dernier programme.</p>}
+              <label htmlFor="candidate-program-date">Date cible de ce programme</label>
+              <input id="candidate-program-date" type="date" value={targetDate} min={new Date().toISOString().slice(0,10)} onChange={event => setTargetDate(event.target.value)}  />
+              {data.targetExamDate && <p className="onboardingHint">Tu peux ajuster cette date avant chaque nouvelle proposition. La date de ton profil n’est pas modifiée.</p>}
               <button className="primaryLink" type="button" disabled={busy || !targetDate} onClick={generate}>{busy ? "Génération…" : "Générer une proposition"}</button>
             </section>
           )}
