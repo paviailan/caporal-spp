@@ -25,6 +25,7 @@ L'application doit accompagner le candidat de son diagnostic initial jusqu'aux r
 ## Fonctionnalités présentes dans le dépôt
 - Création de compte candidat et connexion par e-mail avec Better Auth.
 - Onboarding candidat : voie de concours, date cible facultative et disponibilités sauvegardées dans Neon.
+- Auto-positionnement initial par chapitre, distinct des résultats mesurés en QCM, avec sauvegarde et historique Neon.
 - Parcours QCM candidat : démarrage, reprise, réponse, correction, clôture et signalement d'une question.
 - Historique des séances et indicateurs de progression issus des réponses enregistrées.
 - API candidat et API d'administration éditoriale avec contrôles d'accès.
