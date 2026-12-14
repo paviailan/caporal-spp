@@ -21,10 +21,10 @@ vi.mock("./neon-editorial-admin-service", () => ({
 vi.mock("./neon-editorial-service", () => ({
   neonEditorialQcmService: { marker: "node-editorial" }
 }));
-vi.mock("./neon-candidate-diagnostic-service", () => ({ neonCandidateDiagnosticService: { marker: "node-candidate-diagnostic" } }));
 vi.mock("./neon-candidate-service", () => ({
   neonCandidateQcmService: { marker: "node-candidate" },
-  neonCandidateAccountService: { marker: "node-candidate-account" }
+  neonCandidateAccountService: { marker: "node-candidate-account" },
+  neonCandidateDiagnosticService: { marker: "node-candidate-diagnostic" }
 }));
 
 import { getRequestServices } from "./request-runtime";
