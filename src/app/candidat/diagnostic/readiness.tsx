@@ -23,6 +23,8 @@ type Data = {
   totalPublishedQuestions: number;
   coveragePercent: number;
   ready: boolean;
+  chapterReadinessReady: boolean;
+  objectiveReadinessReady: boolean;
   domains: { domainId: string; label: string; totalChapters: number; readyChapters: number; chapters: Chapter[] }[];
   notice: string;
 };
@@ -70,7 +72,7 @@ export function CandidateDiagnosticReadiness() {
             </div>
             <p className={data.ready ? "diagnosticStatus diagnosticStatusReady" : "diagnosticStatus diagnosticStatusBlocked"} role="status">
               {data.ready
-                ? "La couverture minimale est atteinte. Le lancement du diagnostic interactif reste à activer."
+                ? "La couverture minimale des chapitres et des objectifs est atteinte. Le lancement du diagnostic interactif reste à activer."
                 : "Le diagnostic n'est pas encore lançable : la banque de questions doit être complétée et validée avant de mesurer ton niveau."}
             </p>
             {data.domains.map(domain => (
