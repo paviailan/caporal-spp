@@ -330,6 +330,10 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
       "update app_private.questions set status = 'published' where id = $1",
       [questionId]
     );
+    await expect(candidateRepository.startSession(candidateId, "external-spv"))
+      .rejects.toThrow("Requested QCM track does not match the candidate active preparation");
+    await expect(candidateRepository.startSession(editorId, "external-classic"))
+      .rejects.toThrow("Candidate must complete an active preparation before starting QCM practice");
     const session = await candidateRepository.startSession(candidateId, "external-classic");
     expect(session).toMatchObject({ track: "external-classic", status: "active" });
 
