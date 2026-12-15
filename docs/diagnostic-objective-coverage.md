@@ -16,12 +16,10 @@ Cette règle est une règle de qualité éditoriale interne. Elle n'est ni une e
 
 ## État de livraison
 
-Le calcul pur et ses tests unitaires sont ajoutés dans `src/planning/diagnostic-blueprint.ts`. Cette brique n'est pas encore reliée à la requête SQL de couverture ni à l'écran candidat. Le contrôle actuel par chapitre reste donc le seul contrôle exécuté par l'API tant que l'intégration n'a pas été livrée et validée.
+Le calcul pur et ses tests unitaires sont ajoutés dans `src/planning/diagnostic-blueprint.ts`. La brique est maintenant reliée à la requête de couverture Neon et à l'écran candidat sur la branche d'intégration. L'API retourne les deux niveaux : couverture par chapitre et par objectif. La validation CI de cette intégration reste nécessaire avant de la considérer livrée.
 
 ## Prochaine intégration
 
-1. Agréger les questions publiées par `learning_objective_id` dans le repository Neon.
-2. Exécuter le blueprint sur le catalogue correspondant à la préparation active.
-3. Afficher les objectifs manquants dans l'écran diagnostic.
-4. Ajouter des tests PostgreSQL vérifiant le filtrage sur la version courante, le statut publié et la voie.
-5. Conserver un blocage du diagnostic si un objectif est sans couverture.
+1. Ajouter des tests PostgreSQL vérifiant le filtrage sur la version courante, le statut publié et la voie.
+2. Ajouter un véritable questionnaire diagnostique persistant après validation éditoriale de la banque.
+3. Conserver un blocage du diagnostic si un objectif est sans couverture.
