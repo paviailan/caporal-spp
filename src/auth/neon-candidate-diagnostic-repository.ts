@@ -5,12 +5,27 @@ type Row = Record<string, unknown>;
 export interface CandidateDiagnosticSnapshot {
   activePreparationTrack: ExamTrack | null;
   publishedQuestionCounts: Record<string, number>;
+  publishedQuestionCountsByObjective: Record<string, number>;
 }
 export interface CandidateDiagnosticRepository {
   getSnapshot(candidateId: string, track: ExamTrack): Promise<CandidateDiagnosticSnapshot>;
 }
 function validTrack(value: unknown): ExamTrack | null {
   return value === "external-classic" || value === "external-spv" ? value : null;
+}
+function readCounts(rows: Row[], key: "chapter_id" | "learning_objective_id"): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const row of rows) {
+    if (typeof row[key] !== "string" || !row[key].trim()) {
+      throw new Error("Database returned an invalid diagnostic coverage ID");
+    }
+    const count = Number(row.published_count);
+    if (!Number.isSafeInteger(count) || count < 0) {
+      throw new Error("Database returned an invalid published question count");
+    }
+    counts[row[key] as string] = count;
+  }
+  return counts;
 }
 export function createNeonCandidateDiagnosticRepository(pool: Pick<Pool, "query">): CandidateDiagnosticRepository {
   return {
@@ -29,18 +44,20 @@ export function createNeonCandidateDiagnosticRepository(pool: Pick<Pool, "query"
           group by q.chapter_id`,
         [track]
       );
-      const publishedQuestionCounts: Record<string, number> = {};
-      for (const row of coverage.rows as Row[]) {
-        if (typeof row.chapter_id !== "string" || !row.chapter_id.trim()) {
-          throw new Error("Database returned an invalid diagnostic chapter ID");
-        }
-        const count = Number(row.published_count);
-        if (!Number.isSafeInteger(count) || count < 0) {
-          throw new Error("Database returned an invalid published question count");
-        }
-        publishedQuestionCounts[row.chapter_id] = count;
-      }
-      return { activePreparationTrack, publishedQuestionCounts };
+      const objectiveCoverage = await pool.query(
+        `select q.learning_objective_id, count(distinct q.id)::int as published_count
+           from app_private.questions q
+           join app_private.question_versions qv
+             on qv.question_id = q.id and qv.version = q.current_version
+          where q.track_id = $1 and q.status = 'published'
+          group by q.learning_objective_id`,
+        [track]
+      );
+      return {
+        activePreparationTrack,
+        publishedQuestionCounts: readCounts(coverage.rows as Row[], "chapter_id"),
+        publishedQuestionCountsByObjective: readCounts(objectiveCoverage.rows as Row[], "learning_objective_id")
+      };
     }
   };
 }
