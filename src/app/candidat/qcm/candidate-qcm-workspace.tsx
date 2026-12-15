@@ -64,6 +64,8 @@ async function requestJson<T>(url: string, init: RequestInit): Promise<T> {
 export function CandidateQcmWorkspace() {
   const { data: session, isPending, error: sessionError } = authClient.useSession();
   const [track, setTrack] = useState<Track>("external-classic");
+  const [preparationLoaded, setPreparationLoaded] = useState(false);
+  const [preparationError, setPreparationError] = useState("");
   const preparationTrackLoaded = useRef(false);
   const [sessionId, setSessionId] = useState("");
   const [issued, setIssued] = useState<IssuedQuestion | null>(null);
@@ -105,13 +107,18 @@ export function CandidateQcmWorkspace() {
     fetch("/api/candidate/onboarding", { credentials: "same-origin" })
       .then(async response => {
         const payload = await response.json();
-        if (!active || !response.ok) return;
+        if (!response.ok) throw new Error(payload?.error?.message || "Impossible de charger ta préparation.");
+        if (!active) return;
         const preparationTrack = payload?.data?.activePreparation?.track;
-        if (preparationTrack === "external-classic" || preparationTrack === "external-spv") {
-          setTrack(preparationTrack);
+        if (preparationTrack !== "external-classic" && preparationTrack !== "external-spv") {
+          throw new Error("Configure une préparation active avant de commencer tes séances QCM.");
         }
+        setTrack(preparationTrack);
       })
-      .catch(() => { /* The QCM overview reports its own loading errors. */ });
+      .catch(caught => {
+        if (active) setPreparationError(caught instanceof Error ? caught.message : "Impossible de charger ta préparation.");
+      })
+      .finally(() => { if (active) setPreparationLoaded(true); });
     return () => { active = false; };
   }, [session]);
 
@@ -264,11 +271,15 @@ export function CandidateQcmWorkspace() {
       {!sessionId ? (
         <section className="qcmCard">
           <h2>Démarrer une séance</h2>
-          <p className="qcmTrackSummary">
-            Ton parcours actif : <strong>{track === "external-classic" ? "Concours externe classique" : "Concours externe réservé aux SPV"}</strong>
-          </p>
-          <p className="onboardingHint">Le parcours utilisé pour les séances correspond à ta préparation active. Pour changer de voie, modifie d'abord ta préparation.</p>
-          <button className="primaryLink qcmAction" type="button" onClick={startSession} disabled={loading}>{loading ? "Préparation…" : "Commencer"}</button>
+          {preparationError ? <p className="qcmError" role="alert">{preparationError}</p> : (
+            <>
+              <p className="qcmTrackSummary">
+                Ton parcours actif : <strong>{track === "external-classic" ? "Concours externe classique" : "Concours externe réservé aux SPV"}</strong>
+              </p>
+              <p className="onboardingHint">Le parcours utilisé pour les séances correspond à ta préparation active. Pour changer de voie, modifie d'abord ta préparation.</p>
+            </>
+          )}
+          <button className="primaryLink qcmAction" type="button" onClick={startSession} disabled={loading || !preparationLoaded || Boolean(preparationError)}>{!preparationLoaded ? "Chargement de ta préparation…" : loading ? "Préparation…" : "Commencer"}</button>
         </section>
       ) : (
         <section className="qcmCard">
