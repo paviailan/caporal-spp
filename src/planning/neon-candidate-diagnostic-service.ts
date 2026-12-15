@@ -1,11 +1,14 @@
 import { createServerAuthContext, type ServerAuthProvider } from "./server-auth";
 import { getTrackPedagogicalCatalog } from "./catalog";
 import { buildDiagnosticReadiness } from "./diagnostic-readiness";
+import { buildDiagnosticBlueprint } from "./diagnostic-blueprint";
 import type { CandidateDiagnosticRepository } from "../auth/neon-candidate-diagnostic-repository";
 import type { ExamTrack } from "./types";
 
+type Readiness = ReturnType<typeof buildDiagnosticReadiness>;
+type Blueprint = ReturnType<typeof buildDiagnosticBlueprint>;
 type Response =
-  | { status: 200; body: { data: ReturnType<typeof buildDiagnosticReadiness> } }
+  | { status: 200; body: { data: Readiness & { objectiveBlueprint: Blueprint } } }
   | { status: 400 | 401 | 409 | 500; body: { error: { code: string; message: string } } };
 function failure(status: 400 | 401 | 409 | 500, code: string, message: string): Response {
   return { status, body: { error: { code, message } } };
@@ -31,8 +34,10 @@ export function createNeonCandidateDiagnosticService(input: {
         if (snapshot.activePreparationTrack !== track) {
           return failure(409, "track_mismatch", "Le diagnostic doit correspondre à votre préparation active.");
         }
-        const readiness = buildDiagnosticReadiness(getTrackPedagogicalCatalog(track), snapshot.publishedQuestionCounts);
-        return { status: 200, body: { data: readiness } };
+        const catalog = getTrackPedagogicalCatalog(track);
+        const readiness = buildDiagnosticReadiness(catalog, snapshot.publishedQuestionCounts);
+        const objectiveBlueprint = buildDiagnosticBlueprint(catalog, snapshot.publishedQuestionCountsByObjective);
+        return { status: 200, body: { data: { ...readiness, objectiveBlueprint } } };
       } catch {
         return failure(500, "internal_error", "Impossible de vérifier la couverture du diagnostic pour le moment.");
       }

@@ -3,7 +3,18 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 
 type Chapter = { chapterId: string; title: string; publishedQuestionCount: number; requiredQuestionCount: number; ready: boolean; missingQuestionCount: number };
+type Objective = { objectiveId: string; title: string; publishedQuestionCount: number; requiredQuestionCount: number; ready: boolean };
+type ObjectiveBlueprint = {
+  coveragePercent: number;
+  totalObjectives: number;
+  readyObjectives: number;
+  ready: boolean;
+  blockingObjectiveIds: string[];
+  notice: string;
+  domains: { domainId: string; label: string; chapters: { chapterId: string; title: string; objectives: Objective[] }[] }[];
+};
 type Data = {
+  objectiveBlueprint: ObjectiveBlueprint;
   track: "external-classic" | "external-spv";
   catalogVersion: string;
   minimumQuestionsPerChapter: number;
@@ -75,6 +86,34 @@ export function CandidateDiagnosticReadiness() {
                 </ul>
               </section>
             ))}
+            <section className="diagnosticDomain">
+              <div className="diagnosticDomainHeader">
+                <h2>Couverture des objectifs pédagogiques</h2>
+                <span>{data.objectiveBlueprint.readyObjectives}/{data.objectiveBlueprint.totalObjectives}</span>
+              </div>
+              <p className="authIntro">
+                {data.objectiveBlueprint.coveragePercent}% des objectifs disposent d'au moins une question publiée.
+              </p>
+              {data.objectiveBlueprint.domains.map(domain => (
+                <section key={domain.domainId} className="diagnosticObjectiveDomain">
+                  <h3>{domain.label}</h3>
+                  {domain.chapters.map(chapter => (
+                    <div key={chapter.chapterId} className="diagnosticObjectiveChapter">
+                      <strong>{chapter.title}</strong>
+                      <ul>
+                        {chapter.objectives.map(objective => (
+                          <li key={objective.objectiveId}>
+                            <span>{objective.title}</span>
+                            <small>{objective.publishedQuestionCount}/{objective.requiredQuestionCount} · {objective.ready ? "Couvert" : "À compléter"}</small>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </section>
+              ))}
+              <p className="onboardingHint">{data.objectiveBlueprint.notice}</p>
+            </section>
             <p className="onboardingHint">{data.notice}</p>
           </>
         ) : null}
