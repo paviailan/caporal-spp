@@ -264,11 +264,10 @@ export function CandidateQcmWorkspace() {
       {!sessionId ? (
         <section className="qcmCard">
           <h2>Démarrer une séance</h2>
-          <label htmlFor="qcm-track">Ton parcours</label>
-          <select id="qcm-track" value={track} onChange={event => setTrack(event.target.value as Track)}>
-            <option value="external-classic">Concours externe classique</option>
-            <option value="external-spv">Concours externe réservé aux SPV</option>
-          </select>
+          <p className="qcmTrackSummary">
+            Ton parcours actif : <strong>{track === "external-classic" ? "Concours externe classique" : "Concours externe réservé aux SPV"}</strong>
+          </p>
+          <p className="onboardingHint">Le parcours utilisé pour les séances correspond à ta préparation active. Pour changer de voie, modifie d'abord ta préparation.</p>
           <button className="primaryLink qcmAction" type="button" onClick={startSession} disabled={loading}>{loading ? "Préparation…" : "Commencer"}</button>
         </section>
       ) : (
