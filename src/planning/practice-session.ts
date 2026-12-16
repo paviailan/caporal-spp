@@ -1,7 +1,7 @@
 import type { LearningErrorCategory } from "./assessment";
 import type { ExamTrack } from "./types";
 export interface PublishedPracticeQuestion { id:string; version:number; track:ExamTrack; chapterId:string; difficulty:1|2|3|4; status:"published"|"draft"|"suspended"|"archived"; options:{id:string;text:string}[]; correctOptionId:string; explanation:string; }
-export interface PracticeAttempt { id:string; questionId:string; questionVersion:number; track:ExamTrack; chapterId:string; difficulty:1|2|3|4; sessionId:string; selectedOptionId:string; correct:boolean; answeredAt:string; errorCategory?:LearningErrorCategory; invalidated?:boolean; technicalInterruption?:boolean; }
+export interface PracticeAttempt { id:string; questionId:string; questionVersion:number; track:ExamTrack; chapterId:string; learningObjectiveId?:string; difficulty:1|2|3|4; sessionId:string; selectedOptionId:string; correct:boolean; answeredAt:string; errorCategory?:LearningErrorCategory; invalidated?:boolean; technicalInterruption?:boolean; }
 export function recordPracticeAnswer(q:PublishedPracticeQuestion,selectedOptionId:string,answeredAt:string,attemptId:string,sessionId:string,errorCategory?:LearningErrorCategory):PracticeAttempt {
  if(!q||typeof q!=="object")throw new Error("A question is required");if(q.status!=="published")throw new Error("Only published questions can be used in practice");
  if(!q.id.trim()||!Number.isInteger(q.version)||q.version<1)throw new Error("Question identity and version are invalid");
