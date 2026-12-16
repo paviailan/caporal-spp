@@ -92,10 +92,9 @@ export function buildDiagnosticQuestionSet(
   const ids = new Set<string>();
   const eligible = candidates.filter(question => {
     validateQuestion(question);
-    if (question.track !== track) return false;
     if (ids.has(question.id)) throw new Error("Diagnostic question IDs must be unique");
     ids.add(question.id);
-    return true;
+    return question.track === track;
   });
   const grouped = new Map<string, DiagnosticQuestionCandidate[]>();
   for (const question of eligible) {
