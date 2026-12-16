@@ -68,6 +68,10 @@ function repositoryMock() {
         submittedAt: "2026-12-09T12:02:00.000Z"
       } satisfies CandidateQuestionReport;
     },
+    async listOwnReports(...args) {
+      calls.push({ method: "listOwnReports", args });
+      return [{ id: "20000000-0000-4000-8000-000000000022", questionId: "20000000-0000-4000-8000-000000000020", questionVersion: 3, category: "incorrect-answer", description: "La réponse est incorrecte.", promptSnapshot: "Combien font 2 + 2 ?", status: "open", submittedAt: "2026-12-09T12:02:00.000Z" }];
+    },
     async listSessions(...args) {
       calls.push({ method: "listSessions", args });
       return [{
@@ -158,6 +162,14 @@ describe("Neon candidate QCM service", () => {
         selectedOptionId: optionId, idempotencyKey
       }]
     });
+  });
+
+  it("lists only the authenticated candidate's own reports", async () => {
+    const db = repositoryMock();
+    const service = createNeonCandidateQcmService({ repository: db.repository, authenticator: { async getAuthenticatedUserId() { return candidateId; } } });
+    const result = await service.listOwnReports();
+    expect(result).toMatchObject({ status: 200, body: { data: [{ status: "open", questionVersion: 3 }] } });
+    expect(db.calls).toEqual([{ method: "listOwnReports", args: [candidateId] }]);
   });
 
   it("lists only the authenticated candidate's sessions", async () => {
