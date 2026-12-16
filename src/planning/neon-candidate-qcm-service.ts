@@ -162,6 +162,10 @@ export function createNeonCandidateQcmService(dependencies: {
       });
     },
 
+    listOwnReports(): Promise<NeonCandidateQcmResponse> {
+      return execute(async candidateId => ({ status: 200, data: await repository.listOwnReports(candidateId) }));
+    },
+
     listSessions(input: { track?: unknown } = {}): Promise<NeonCandidateQcmResponse> {
       return execute(async candidateId => {
         const examTrack = input.track === undefined ? undefined : parseTrack(input.track);

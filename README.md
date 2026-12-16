@@ -45,6 +45,7 @@ La présence d'une brique métier ou d'une API ne signifie pas que le parcours p
 - [Génération du programme initial](docs/initial-program-generation.md)
 - [Contrat backend QCM et signalements](docs/qcm-backend-contract.md)
 - [Signalement d'une erreur QCM](docs/question-reporting.md)
+- [Suivi candidat par objectif d'apprentissage](docs/candidate-objective-progress.md)
 - [Autorisations éditoriales et matrice des rôles](docs/editorial-authorization.md)
 - [Contrats et validation des requêtes API candidat](docs/candidate-api-contract.md)
 - [Handlers applicatifs QCM candidat](docs/qcm-api-handlers.md)

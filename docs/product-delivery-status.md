@@ -1,6 +1,6 @@
 # État de livraison produit — Caporal SPP
 
-Dernière revue : 14 décembre 2026.
+Dernière revue : 16 décembre 2026 (branche de travail de la PR #48 ; non fusionnée et non déployée).
 
 Ce document distingue les briques présentes dans le dépôt des parcours réellement reliés. « Implémenté » signifie que du code existe et qu'il est couvert par des tests appropriés ; cela ne signifie pas que le service distant est provisionné ni que la fonction est ouverte au public.
 
@@ -13,7 +13,7 @@ Ce document distingue les briques présentes dans le dépôt des parcours réell
 | Diagnostic initial | Moteur de règles et modèles d'évaluation présents | Pas de parcours candidat complet avec sauvegarde des réponses de diagnostic |
 | QCM | API et interface candidate implémentées | Le contenu publié réellement disponible est insuffisant pour un usage complet |
 | Correction et explication | Présentes dans le flux QCM | Dépendent de questions publiées et validées |
-| Progression | Calcul métier, API et affichage dans l'espace QCM | Pas encore de tableau de bord candidat global indépendant |
+| Progression | Calcul métier, API et affichage dans l'espace QCM ; suivi par chapitre et par objectif pédagogique, avec nombre de réponses, diversité des questions, précision, date de pratique et confiance de l'indicateur | Pas encore de tableau de bord candidat global indépendant ; seuils de maîtrise provisoires, à valider pédagogiquement |
 | Reprise de séance | Présente dans le flux QCM | À tester sur une base Neon de staging |
 | Programme initial | Générateur déterministe et tests présents | Pas encore relié à la préparation persistée, au diagnostic et à l'approbation dans un parcours complet |
 | Examens blancs | Modèle de session et règles de notation présents | Pas encore un parcours complet de bout en bout dans l'interface candidat |
@@ -26,7 +26,7 @@ Ce document distingue les briques présentes dans le dépôt des parcours réell
 | Interface d'administration éditoriale | Présente |
 | Gestion des questions et versions | API et interface présentes |
 | Revue pédagogique / experte et publication | Workflow et contrôles d'accès présents |
-| Signalements candidats | API et interface présentes |
+| Signalements candidats | API et interface présentes ; le candidat retrouve l'historique de ses propres signalements avec l'instantané de l'énoncé et la décision éditoriale |
 | Catalogue pédagogique | Les deux voies sont structurées et séparées |
 | Banque de questions de démonstration | Six questions originales de mathématiques MATH-01 dans le dépôt, en statut brouillon |
 | Banque SPV publiée | Pas de volume de questions publiées suffisant à ce stade |
@@ -42,6 +42,15 @@ Les six questions pilotes ne sont pas publiées automatiquement. Elles ne doiven
 - Le projet n'a pas encore d'environnement Cloudflare + Hyperdrive + Neon de staging validé de bout en bout.
 - Aucun test de charge réel à 500 candidats n'a été exécuté.
 - Aucun déploiement de production ni migration sur une base réelle n'a été effectué.
+
+
+## État des contrôles — 16/12/2026
+
+- La PR #48 regroupe l'historique des signalements candidat et l'évolution du suivi pédagogique par objectif. Elle est encore en brouillon, ouverte et non fusionnée.
+- Sur son dernier commit contrôlé, les jobs CI qualité et base PostgreSQL jetable sont réussis : TypeScript, tests unitaires, build de production, migrations Neon sur base jetable, tests de schéma/transactions/RLS et cycle de vie Better Auth.
+- La preuve de compilation OpenNext pour Cloudflare Workers et la validation du bundle en mode dry-run sont réussies. Aucun déploiement n'a été exécuté.
+- Le suivi par objectif utilise les affectations éditoriales `learning_objective_id` des questions et le catalogue pédagogique. Les réponses invalidées ou interrompues ne contribuent pas aux indicateurs. Les seuils « à renforcer / en progression / consolidé » sont des règles produit provisoires, pas une certification de maîtrise.
+- Ces contrôles ne remplacent pas un test E2E sur une base Neon de staging ni une validation des parcours avec des candidats réels.
 
 ## Ordre de livraison retenu
 

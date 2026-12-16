@@ -35,6 +35,7 @@ function progress(items: ChapterAssessment[] = [assessment()]): LearningProgress
     correctAttempts: 4,
     accuracyPercent: 50,
     chapterAssessments: items,
+    objectiveAssessments: [],
     sessions: [],
     trend: "insufficient-data",
     errorCounts: { "knowledge-gap": 0, confusion: 0, calculation: 2, misreading: 0, reasoning: 0, rushed: 0 },
