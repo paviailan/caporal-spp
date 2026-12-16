@@ -47,6 +47,16 @@ describe("buildLearningProgress", () => {
     }]);
   });
 
+  it("uses the latest calendar date even when answers arrive out of order", () => {
+    const objective = { objectiveId: "MATH-01-OBJ-01", chapterId: "MATH-01", title: "Comparer des nombres" };
+    const attempts = [
+      { ...answer("newer", "S2", "2026-12-03", true), learningObjectiveId: objective.objectiveId },
+      { ...answer("older", "S1", "2026-12-01", false), learningObjectiveId: objective.objectiveId }
+    ];
+    const result = buildLearningProgress("external-classic", attempts, [chapters[0]], "2026-12-04", [objective]);
+    expect(result.objectiveAssessments[0].lastPracticedOn).toBe("2026-12-03");
+  });
+
   it("requires repeated evidence across questions and sessions before consolidating an objective", () => {
     const objective = { objectiveId: "MATH-01-OBJ-01", chapterId: "MATH-01", title: "Comparer des nombres" };
     const attempts = [
