@@ -209,7 +209,7 @@ export function buildLearningProgress(
       lastPracticedOn: evidence.length ? evidence[evidence.length - 1].answeredAt.slice(0, 10) : null
     };
   }).sort((a, b) => {
-    const rank = { "needs-work": 0, developing: 1, "not-evaluated": 2, consolidated: 3 };
+    const rank = { "needs-work": 0, developing: 1, consolidated: 2, "not-evaluated": 3 };
     return rank[a.status] - rank[b.status] || a.accuracyPercent - b.accuracyPercent || a.objectiveId.localeCompare(b.objectiveId);
   });
 
