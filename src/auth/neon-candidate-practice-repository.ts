@@ -529,7 +529,7 @@ export function createNeonCandidatePracticeRepository(pool: NeonCandidatePool): 
       try {
         const result = await client.query(
           `select pa.id, pa.question_id, pa.question_version, q.track_id, q.chapter_id,
-                  qv.difficulty, pa.session_id, pa.selected_option_id, pa.is_correct,
+                  q.learning_objective_id, qv.difficulty, pa.session_id, pa.selected_option_id, pa.is_correct,
                   pa.answered_at, pa.error_category
              from app_private.practice_attempts pa
              join app_private.questions q on q.id = pa.question_id
@@ -554,6 +554,7 @@ export function createNeonCandidatePracticeRepository(pool: NeonCandidatePool): 
             questionVersion: requiredNumber(row, "question_version"),
             track: track(requiredString(row, "track_id")),
             chapterId: requiredString(row, "chapter_id"),
+            learningObjectiveId: requiredString(row, "learning_objective_id"),
             difficulty: requiredNumber(row, "difficulty") as 1 | 2 | 3 | 4,
             sessionId: requiredString(row, "session_id"),
             selectedOptionId: requiredString(row, "selected_option_id"),
@@ -566,7 +567,14 @@ export function createNeonCandidatePracticeRepository(pool: NeonCandidatePool): 
         const chapters = catalog.domains.flatMap(domain =>
           domain.chapters.map(chapter => ({ chapterId: chapter.id, importance: chapter.importance }))
         );
-        return buildLearningProgress(examTrack, attempts, chapters, today);
+        const objectives = catalog.domains.flatMap(domain =>
+          domain.chapters.flatMap(chapter => chapter.learningObjectives.map((title, index) => ({
+            objectiveId: chapter.learningObjectiveIds[index],
+            chapterId: chapter.id,
+            title
+          })))
+        );
+        return buildLearningProgress(examTrack, attempts, chapters, today, objectives);
       } finally {
         client.release();
       }
