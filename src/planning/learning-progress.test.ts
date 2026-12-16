@@ -33,6 +33,27 @@ describe("buildLearningProgress", () => {
     expect(result.trend).toBe("insufficient-data");
   });
 
+  it("calculates objective-level evidence without treating sparse answers as mastery", () => {
+    const objective = { objectiveId: "MATH-01-OBJ-01", chapterId: "MATH-01", title: "Comparer des nombres" };
+    const attempts = [
+      { ...answer("o1", "OS1", "2026-12-01", false, "OQ1"), learningObjectiveId: objective.objectiveId },
+      { ...answer("o2", "OS1", "2026-12-01", true, "OQ2"), learningObjectiveId: objective.objectiveId },
+      { ...answer("o3", "OS2", "2026-12-02", false, "OQ3"), learningObjectiveId: objective.objectiveId }
+    ];
+    const result = buildLearningProgress("external-classic", attempts, [chapters[0]], "2026-12-04", [objective]);
+    expect(result.objectiveAssessments).toMatchObject([{
+      objectiveId: objective.objectiveId, status: "needs-work", confidence: "medium",
+      validAttemptCount: 3, distinctQuestionCount: 3, accuracyPercent: 33
+    }]);
+  });
+
+  it("rejects attempts linked to an unknown or mismatched learning objective", () => {
+    const item = { ...answer("1", "S", "2026-12-01", true), learningObjectiveId: "UNKNOWN" };
+    expect(() => buildLearningProgress("external-classic", [item], [chapters[0]], "2026-12-04", [
+      { objectiveId: "KNOWN", chapterId: "MATH-01", title: "Objectif connu" }
+    ])).toThrow(/Unknown or mismatched learning objective/);
+  });
+
   it("detects a declining trend across six valid sessions", () => {
     const scores = [100, 100, 100, 50, 50, 50];
     const attempts = scores.flatMap((score, index) => [
