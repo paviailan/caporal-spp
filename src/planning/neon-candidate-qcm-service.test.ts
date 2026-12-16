@@ -164,6 +164,14 @@ describe("Neon candidate QCM service", () => {
     });
   });
 
+  it("does not list candidate reports without a server session", async () => {
+    const db = repositoryMock();
+    const service = createNeonCandidateQcmService({ repository: db.repository, authenticator: { async getAuthenticatedUserId() { return null; } } });
+    const result = await service.listOwnReports();
+    expect(result).toMatchObject({ status: 401, body: { error: { code: "unauthenticated" } } });
+    expect(db.calls).toHaveLength(0);
+  });
+
   it("lists only the authenticated candidate's own reports", async () => {
     const db = repositoryMock();
     const service = createNeonCandidateQcmService({ repository: db.repository, authenticator: { async getAuthenticatedUserId() { return candidateId; } } });
