@@ -65,5 +65,11 @@ describe("candidate initial diagnostic engine", () => {
     expect(() => buildDiagnosticQuestionSet("external-classic", [question("A1", "OBJ-A")], 0)).toThrow(/1 to 100/);
     expect(() => buildDiagnosticQuestionSet("external-classic", [{ ...question("A1", "OBJ-A"), correctOptionId: "missing" }], 1)).toThrow(/correct option/);
     expect(() => buildDiagnosticQuestionSet("external-classic", [{ ...question("A1", "OBJ-A"), options: [] }], 1)).toThrow(/between two and four/);
+    expect(() => buildDiagnosticQuestionSet("external-classic", [
+      question("A1", "OBJ-A"), { ...question("A2", "OBJ-A"), chapterId: "MATH-02" }
+    ], 2)).toThrow(/multiple chapters/);
+    expect(() => buildDiagnosticQuestionSet("external-classic", [
+      { ...question("A1", "OBJ-A"), id: null as unknown as string }
+    ], 1)).toThrow(/metadata/);
   });
 });
