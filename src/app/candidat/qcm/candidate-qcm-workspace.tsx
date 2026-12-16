@@ -28,6 +28,12 @@ type CandidateReport = { id:string; questionId:string; questionVersion:number; p
 type CandidateProgress = {
   totalAttempts: number; correctAttempts: number; accuracyPercent: number;
   trend: string;
+  objectiveAssessments: {
+    objectiveId: string; chapterId: string; title: string;
+    status: "not-evaluated" | "needs-work" | "developing" | "consolidated";
+    confidence: "low" | "medium" | "high"; validAttemptCount: number;
+    distinctQuestionCount: number; accuracyPercent: number; lastPracticedOn: string | null;
+  }[];
   chapterAssessments: {
     chapterId: string; status: string; masteryPercent: number;
     accuracyPercent: number; priorityScore: number; nextReviewOn: string;
@@ -371,6 +377,16 @@ export function CandidateQcmWorkspace() {
                   </div>
                 ))}
               </div>
+            </div>
+            <div className="qcmOverviewPanel" style={{marginTop:16}}>
+              <h3>Objectifs d’apprentissage</h3>
+              <p className="qcmEmptyText">Indicateurs calculés à partir de tes réponses enregistrées. Un objectif n’est considéré comme consolidé qu’avec plusieurs questions et plusieurs séances ; ces indicateurs restent des repères de travail, pas une validation officielle.</p>
+              {progress.objectiveAssessments.length === 0 ? <p className="qcmEmptyText">Aucun objectif détaillé n’est encore disponible pour ce parcours.</p> : progress.objectiveAssessments.slice(0,8).map(item => (
+                <div className="qcmChapterRow" key={item.objectiveId}>
+                  <div><strong>{item.title}</strong><span>{item.status === "not-evaluated" ? "Non évalué" : item.status === "needs-work" ? "À renforcer" : item.status === "consolidated" ? "Consolidé" : "En progression"} · {item.validAttemptCount} réponse(s) · confiance {item.confidence === "low" ? "faible" : item.confidence === "medium" ? "moyenne" : "élevée"}</span></div>
+                  <b>{item.validAttemptCount ? `${item.accuracyPercent}%` : "—"}</b>
+                </div>
+              ))}
             </div>
           </>
         )}
