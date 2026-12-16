@@ -206,7 +206,7 @@ export function buildLearningProgress(
         : validAttemptCount >= 2 && accuracyPercent < 60 ? "needs-work" : "developing";
     return {
       ...objective, status, confidence, validAttemptCount, distinctQuestionCount, accuracyPercent,
-      lastPracticedOn: evidence.length ? evidence[evidence.length - 1].answeredAt.slice(0, 10) : null
+      lastPracticedOn: evidence.reduce<string | null>((latest, attempt) => { const date = attempt.answeredAt.slice(0, 10); return latest === null || date > latest ? date : latest; }, null)
     };
   }).sort((a, b) => {
     const rank = { "needs-work": 0, developing: 1, consolidated: 2, "not-evaluated": 3 };
