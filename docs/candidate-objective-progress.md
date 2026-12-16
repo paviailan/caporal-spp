@@ -1,35 +1,33 @@
-# Candidate progress by learning objective
+# Suivi candidat par objectif d’apprentissage
 
-## Purpose
+## Objectif
 
-The candidate progress response exposes an objective-level view in addition to the existing chapter-level assessment. It is intended to help a candidate identify what to practise next, not to certify competence or predict exam success.
+En complément de l’évaluation par chapitre, l’espace candidat présente un état de progression pour chaque objectif pédagogique. Ces indicateurs servent à orienter les révisions ; ils ne certifient pas une compétence et ne prédisent pas la réussite au concours.
 
-## Data source
+## Source des données
 
-- Practice answers are loaded only for the authenticated candidate and the active exam track requested by the server.
-- Each attempt is joined to the exact question record and its issued question version.
-- The objective identifier comes from the question's editorially assigned `learning_objective_id`.
-- Objective titles and chapter relationships come from the versioned pedagogical catalogue in `src/planning/catalog.ts`.
-- Invalidated and technical-interruption attempts are excluded from objective statistics, consistently with the chapter-level progress calculation.
-- Historical attempts remain in the answer history; the objective roll-up uses the objective assignment attached to the question record.
+- Les réponses sont chargées uniquement pour le candidat authentifié et la voie de concours demandée côté serveur.
+- Chaque tentative est reliée à la question correspondante et à la version effectivement délivrée.
+- L’identifiant de l’objectif provient de l’affectation éditoriale `learning_objective_id` de la question.
+- Les intitulés et rattachements aux chapitres proviennent du catalogue pédagogique de `src/planning/catalog.ts`.
+- Les réponses invalidées et les interruptions techniques sont conservées dans l’historique, mais exclues des statistiques, comme pour le suivi par chapitre.
+- La date de dernière pratique est calculée à partir de la date la plus récente, indépendamment de l’ordre de retour des lignes de la base.
 
-## Indicators
+## Indicateurs et règles provisoires
 
-Each objective reports its answer count, distinct question count, accuracy, last practice date, evidence confidence and a practice status.
+Chaque objectif expose le nombre de réponses valides, le nombre de questions distinctes, le taux de réussite, la date de dernière pratique, un niveau de confiance et un statut de travail.
 
-The current internal product rules are:
+- **Non évalué :** aucune réponse valide pour cet objectif.
+- **À renforcer :** au moins deux réponses valides et un taux de réussite inférieur à 60 %.
+- **Consolidé :** au moins cinq réponses valides, quatre questions distinctes, deux séances distinctes et un taux de réussite d’au moins 80 %.
+- **En progression :** tout autre objectif avec au moins une réponse valide.
 
-- **Not evaluated:** no valid answers for the objective.
-- **Needs work:** at least two valid answers and accuracy below 60%.
-- **Consolidated:** at least five valid answers, four distinct questions, two distinct sessions and accuracy of at least 80%.
-- **Developing:** any other objective with at least one valid answer.
+Le niveau de confiance est faible par défaut, moyen à partir de trois réponses sur trois questions distinctes, et élevé à partir de six réponses sur cinq questions distinctes et deux séances.
 
-Evidence confidence is low by default, medium from three answers on three distinct questions, and high from six answers on five distinct questions and two sessions.
+Ces seuils sont des règles produit provisoires. Ils ne constituent ni des exigences réglementaires, ni des seuils psychométriques validés, ni une validation officielle de maîtrise. Un taux élevé obtenu sur un petit nombre de questions répétitives ne doit jamais être présenté comme une preuve de maîtrise.
 
-These are provisional product thresholds. They are not regulatory requirements, validated psychometric cut-offs, or a substitute for expert review. In particular, a high percentage on a small or repetitive question sample must not be presented as proof of mastery.
+## Sécurité et intégrité
 
-## Security and integrity
+L’identité du candidat provient de la session serveur. L’API n’accepte aucun identifiant candidat fourni par le navigateur. La requête filtre les réponses par candidat et par voie de concours. L’interface ne reçoit ni corrigé, ni commentaire éditorial interne, ni donnée relative aux autres candidats.
 
-The API derives the candidate identity from the server session. It does not accept a candidate identifier from the client. The query filters by candidate and track. The candidate UI receives aggregate objective evidence and does not receive answer keys or editorial-only fields.
-
-Changes to the objective catalogue or question assignments should be reviewed as editorial changes. A question with a missing or inconsistent objective assignment should be corrected in the editorial workflow rather than silently attributed to another objective.
+Toute modification du catalogue ou de l’affectation d’une question à un objectif doit suivre le processus éditorial. Une question dont l’affectation est absente ou incohérente doit être corrigée dans ce processus, et non attribuée silencieusement à un autre objectif.
