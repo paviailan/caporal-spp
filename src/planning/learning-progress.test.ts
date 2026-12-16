@@ -47,6 +47,26 @@ describe("buildLearningProgress", () => {
     }]);
   });
 
+  it("requires repeated evidence across questions and sessions before consolidating an objective", () => {
+    const objective = { objectiveId: "MATH-01-OBJ-01", chapterId: "MATH-01", title: "Comparer des nombres" };
+    const attempts = [
+      { ...answer("c1", "CS1", "2026-12-01", true, "CQ1"), learningObjectiveId: objective.objectiveId },
+      { ...answer("c2", "CS1", "2026-12-01", true, "CQ2"), learningObjectiveId: objective.objectiveId },
+      { ...answer("c3", "CS1", "2026-12-01", true, "CQ3"), learningObjectiveId: objective.objectiveId },
+      { ...answer("c4", "CS2", "2026-12-02", true, "CQ4"), learningObjectiveId: objective.objectiveId },
+      { ...answer("c5", "CS2", "2026-12-02", false, "CQ5"), learningObjectiveId: objective.objectiveId },
+      { ...answer("c6", "CS2", "2026-12-02", false, "CQ6"), learningObjectiveId: objective.objectiveId, invalidated: true }
+    ];
+    const result = buildLearningProgress("external-classic", attempts, [chapters[0]], "2026-12-04", [
+      objective,
+      { objectiveId: "MATH-01-OBJ-02", chapterId: "MATH-01", title: "Ordonner des nombres" }
+    ]);
+    expect(result.objectiveAssessments).toMatchObject([
+      { objectiveId: objective.objectiveId, status: "consolidated", validAttemptCount: 5, distinctQuestionCount: 5, accuracyPercent: 80 },
+      { objectiveId: "MATH-01-OBJ-02", status: "not-evaluated", validAttemptCount: 0 }
+    ]);
+  });
+
   it("rejects attempts linked to an unknown or mismatched learning objective", () => {
     const item = { ...answer("1", "S", "2026-12-01", true), learningObjectiveId: "UNKNOWN" };
     expect(() => buildLearningProgress("external-classic", [item], [chapters[0]], "2026-12-04", [
