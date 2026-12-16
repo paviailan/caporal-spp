@@ -64,7 +64,7 @@ function repositoryMock() {
         id: "20000000-0000-4000-8000-000000000022",
         questionId: "20000000-0000-4000-8000-000000000020",
         questionVersion: 3, category: "incorrect-answer",
-        description: "La réponse est incorrecte.", status: "open",
+        description: "La réponse est incorrecte.", promptSnapshot: "Combien font 2 + 2 ?", status: "open",
         submittedAt: "2026-12-09T12:02:00.000Z"
       } satisfies CandidateQuestionReport;
     },
