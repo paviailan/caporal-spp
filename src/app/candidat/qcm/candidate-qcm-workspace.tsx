@@ -24,6 +24,7 @@ type SessionSummary = {
   startedAt: string; completedAt?: string; totalAttempts: number;
   correctAttempts: number; accuracyPercent: number; lastActivityAt?: string;
 };
+type CandidateReport = { id:string; questionId:string; questionVersion:number; promptSnapshot:string; category:string; description:string; status:"open"|"in-review"|"resolved"; decision?:string; submittedAt:string };
 type CandidateProgress = {
   totalAttempts: number; correctAttempts: number; accuracyPercent: number;
   trend: string;
@@ -80,6 +81,7 @@ export function CandidateQcmWorkspace() {
   const [reportSent, setReportSent] = useState(false);
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [progress, setProgress] = useState<CandidateProgress | null>(null);
+  const [candidateReports, setCandidateReports] = useState<CandidateReport[]>([]);
   const [overviewLoading, setOverviewLoading] = useState(false);
   const [overviewError, setOverviewError] = useState("");
 
@@ -87,12 +89,14 @@ export function CandidateQcmWorkspace() {
     setOverviewLoading(true);
     setOverviewError("");
     try {
-      const [sessionRows, progressData] = await Promise.all([
+      const [sessionRows, progressData, reportRows] = await Promise.all([
         requestJson<SessionSummary[]>(`/api/practice-sessions?track=${track}`, { method: "GET" }),
-        requestJson<CandidateProgress>(`/api/candidate/progress?track=${track}`, { method: "GET" })
+        requestJson<CandidateProgress>(`/api/candidate/progress?track=${track}`, { method: "GET" }),
+        requestJson<CandidateReport[]>(`/api/candidate/question-reports`, { method: "GET" })
       ]);
       setSessions(sessionRows);
       setProgress(progressData);
+      setCandidateReports(reportRows);
     } catch (caught) {
       setOverviewError(caught instanceof Error ? caught.message : "Impossible de charger ton bilan.");
     } finally {
@@ -127,11 +131,12 @@ export function CandidateQcmWorkspace() {
     let cancelled = false;
     async function load() {
       try {
-        const [sessionRows, progressData] = await Promise.all([
+        const [sessionRows, progressData, reportRows] = await Promise.all([
           requestJson<SessionSummary[]>(`/api/practice-sessions?track=${track}`, { method: "GET" }),
-          requestJson<CandidateProgress>(`/api/candidate/progress?track=${track}`, { method: "GET" })
+          requestJson<CandidateProgress>(`/api/candidate/progress?track=${track}`, { method: "GET" }),
+          requestJson<CandidateReport[]>(`/api/candidate/question-reports`, { method: "GET" })
         ]);
-        if (!cancelled) { setSessions(sessionRows); setProgress(progressData); setOverviewError(""); }
+        if (!cancelled) { setSessions(sessionRows); setProgress(progressData); setCandidateReports(reportRows); setOverviewError(""); }
       } catch (caught) {
         if (!cancelled) setOverviewError(caught instanceof Error ? caught.message : "Impossible de charger ton bilan.");
       }
@@ -368,6 +373,12 @@ export function CandidateQcmWorkspace() {
             </div>
           </>
         )}
+      </section>
+      <section className="qcmOverviewPanel" style={{marginTop:16}}>
+        <h3>Mes signalements</h3>
+        {candidateReports.length===0 ? <p className="qcmEmptyText">Tu n’as pas encore envoyé de signalement.</p> : candidateReports.slice(0,10).map(report=><div className="qcmSessionRow" key={report.id}>
+          <div><strong>{new Date(report.submittedAt).toLocaleDateString("fr-FR")} · version {report.questionVersion}</strong><span>{report.category.replaceAll("-"," ")} · {report.status==="open"?"À examiner":report.status==="in-review"?"En cours d’examen":"Traité"}{report.decision? " · "+report.decision.replaceAll("-"," "):""}</span><small>{report.promptSnapshot}</small><small>{report.description}</small></div>
+        </div>)}
       </section>
       <p className="authFinePrint">Tes réponses sont enregistrées dans ta session. Le signalement est examiné par l’équipe pédagogique ; seul un éditeur habilité peut modifier une question.</p>
     </main>
