@@ -236,6 +236,7 @@ export function CandidateQcmWorkspace() {
         })
       });
       setReportSent(true);
+      await refreshOverview();
     } catch (caught) {
       setMessage(caught instanceof Error ? caught.message : "Impossible d'envoyer le signalement.");
     } finally { setLoading(false); }
