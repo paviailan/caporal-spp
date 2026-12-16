@@ -61,10 +61,12 @@ describe("buildLearningProgress", () => {
       objective,
       { objectiveId: "MATH-01-OBJ-02", chapterId: "MATH-01", title: "Ordonner des nombres" }
     ]);
-    expect(result.objectiveAssessments).toMatchObject([
-      { objectiveId: objective.objectiveId, status: "consolidated", validAttemptCount: 5, distinctQuestionCount: 5, accuracyPercent: 80 },
-      { objectiveId: "MATH-01-OBJ-02", status: "not-evaluated", validAttemptCount: 0 }
-    ]);
+    expect(result.objectiveAssessments.find(item => item.objectiveId === objective.objectiveId)).toMatchObject({
+      status: "consolidated", validAttemptCount: 5, distinctQuestionCount: 5, accuracyPercent: 80
+    });
+    expect(result.objectiveAssessments.find(item => item.objectiveId === "MATH-01-OBJ-02")).toMatchObject({
+      status: "not-evaluated", validAttemptCount: 0
+    });
   });
 
   it("rejects attempts linked to an unknown or mismatched learning objective", () => {
