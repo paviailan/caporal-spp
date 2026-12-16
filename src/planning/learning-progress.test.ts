@@ -86,6 +86,18 @@ describe("buildLearningProgress", () => {
     ])).toThrow(/Unknown or mismatched learning objective/);
   });
 
+  it("rejects duplicate or malformed learning objective catalogue entries", () => {
+    const objective = { objectiveId: "MATH-01-OBJ-01", chapterId: "MATH-01", title: "Comparer des nombres" };
+    expect(() => buildLearningProgress("external-classic", [], [chapters[0]], "2026-12-04", [objective, objective]))
+      .toThrow(/unique/);
+    expect(() => buildLearningProgress("external-classic", [], [chapters[0]], "2026-12-04", [
+      { ...objective, chapterId: "UNKNOWN" }
+    ])).toThrow(/Unknown chapter/);
+    expect(() => buildLearningProgress("external-classic", [], [chapters[0]], "2026-12-04", [
+      { ...objective, title: "  " }
+    ])).toThrow(/title/);
+  });
+
   it("detects a declining trend across six valid sessions", () => {
     const scores = [100, 100, 100, 50, 50, 50];
     const attempts = scores.flatMap((score, index) => [
