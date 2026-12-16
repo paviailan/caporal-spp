@@ -444,6 +444,10 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
       description: "Deuxième signalement."
     })).rejects.toThrow("A report already exists for this question delivery");
 
+    const ownReports = await candidateRepository.listOwnReports(candidateId);
+    expect(ownReports).toMatchObject([{ id: report.id, questionVersion: 2, promptSnapshot: "Combien font 2 + 2 ?", status: "open" }]);
+    expect(await candidateRepository.listOwnReports(secondCandidateId)).toEqual([]);
+
     const sessions = await candidateRepository.listSessions(candidateId, "external-classic");
     expect(sessions.some(item => item.id === session.id && item.status === "active")).toBe(true);
     expect(sessions.reduce((total, item) => total + item.totalAttempts, 0)).toBe(2);
