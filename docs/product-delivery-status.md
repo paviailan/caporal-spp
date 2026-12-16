@@ -10,7 +10,7 @@ Ce document distingue les briques présentes dans le dépôt des parcours réell
 |---|---|---|
 | Inscription / connexion | Implémenté avec Better Auth ; écran dédié d'inscription ajouté | À vérifier sur un environnement Neon/Worker réel |
 | Onboarding profil et préparation | Code ajouté : profil, voie, date cible et disponibilités sauvegardés ensemble dans Neon | Migration 0006 et parcours API/UI prêts dans une PR ; restent à appliquer et tester sur un Neon de staging réel |
-| Diagnostic initial | Moteur de règles et modèles d'évaluation présents | Pas de parcours candidat complet avec sauvegarde des réponses de diagnostic |
+| Diagnostic initial | Contrôle de couverture par chapitre et objectif ; moteur métier isolé pour sélectionner les questions de façon équilibrée et calculer un bilan par objectif | Pas encore de sessions diagnostiques persistées, de parcours interactif ni de raccordement au programme initial |
 | QCM | API et interface candidate implémentées | Le contenu publié réellement disponible est insuffisant pour un usage complet |
 | Correction et explication | Présentes dans le flux QCM | Dépendent de questions publiées et validées |
 | Progression | Calcul métier, API et affichage dans l'espace QCM ; suivi par chapitre et par objectif pédagogique, avec nombre de réponses, diversité des questions, précision, date de pratique et confiance de l'indicateur | Pas encore de tableau de bord candidat global indépendant ; seuils de maîtrise provisoires, à valider pédagogiquement |
@@ -78,3 +78,12 @@ Les étapes nécessitant des ressources externes (compte Cloudflare, base Neon d
 - Le seuil de deux questions par chapitre est une règle interne provisoire, pas une règle officielle ni une validation psychométrique.
 - Page candidat : `/candidat/diagnostic`. Elle affiche la couverture et les chapitres manquants sans prétendre réaliser déjà une évaluation.
 - Le questionnaire interactif, le rapport de niveau initial et son raccordement au générateur de programme restent à construire ; la banque de questions doit aussi être enrichie et validée.
+
+
+## Moteur de diagnostic — évolution du 16/12/2026
+
+- La branche de travail de la PR #49 ajoute un moteur métier autonome : sélection déterministe, répartition des questions par objectif, contrôle strict de la voie de concours et calcul des résultats par objectif.
+- Les livraisons candidat excluent explicitement le corrigé et l'explication ; l'évaluation utilise l'instantané complet côté serveur.
+- Le diagnostic dispose d'un modèle de résultat séparé des tentatives de QCM ordinaires : ses réponses ne doivent pas polluer les séances ni les indicateurs de pratique.
+- Les tests couvrent la répartition, la déterminisme, l'isolation de voie, l'absence de corrigé dans la livraison, le score partiel, les réponses invalides et les métadonnées incorrectes.
+- Limite : cette PR n'ajoute pas encore la persistance SQL, les routes de session ou l'interface interactive. Elle livre le moteur métier, pas le parcours candidat complet.
