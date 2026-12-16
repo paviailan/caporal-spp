@@ -272,7 +272,7 @@ export function createNeonCandidatePracticeRepository(pool: NeonCandidatePool): 
              from app_private.questions q
             where iq.question_id = q.id
               and iq.session_id = $1::uuid and iq.candidate_id = $2::uuid
-              and iq.consumed_at is null and q.status in ('suspended','archived')`,
+              and iq.consumed_at is null and q.status <> 'published'`,
           [sessionId, candidateId]
         );
         const pending = await client.query(
@@ -284,7 +284,7 @@ export function createNeonCandidatePracticeRepository(pool: NeonCandidatePool): 
              join app_private.question_versions qv
                on qv.question_id = iq.question_id and qv.version = iq.question_version
             where iq.session_id = $1::uuid and iq.candidate_id = $2::uuid
-              and iq.consumed_at is null
+              and iq.consumed_at is null and q.status = 'published'
             order by iq.issued_at desc
             limit 1
             for update of iq`,
@@ -400,8 +400,8 @@ export function createNeonCandidatePracticeRepository(pool: NeonCandidatePool): 
         const delivery = deliveryResult.rows[0];
         if (!delivery) throw new CandidatePracticeNotFoundError("Issued question does not belong to this candidate session");
         if (delivery.consumed_at) throw new CandidatePracticeConflictError("Question delivery has already been consumed");
-        if (delivery.question_status === "suspended" || delivery.question_status === "archived") {
-          throw new CandidatePracticeConflictError("Suspended or archived question cannot be answered");
+        if (delivery.question_status !== "published") {
+          throw new CandidatePracticeConflictError("Question is no longer published and cannot be answered");
         }
 
         const versionResult = await client.query(
