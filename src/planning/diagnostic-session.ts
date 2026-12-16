@@ -53,11 +53,16 @@ function assertTrack(track: unknown): asserts track is ExamTrack {
 }
 
 function validateQuestion(question: DiagnosticQuestionCandidate): void {
-  if (!question || typeof question !== "object" || !question.id.trim()
+  if (!question || typeof question !== "object"
+    || typeof question.id !== "string" || !question.id.trim()
     || !Number.isSafeInteger(question.version) || question.version < 1
-    || !question.chapterId.trim() || !question.objectiveId.trim()
+    || (question.track !== "external-classic" && question.track !== "external-spv")
+    || typeof question.chapterId !== "string" || !question.chapterId.trim()
+    || typeof question.objectiveId !== "string" || !question.objectiveId.trim()
+    || ![1, 2, 3, 4].includes(question.difficulty)
     || typeof question.prompt !== "string" || !question.prompt.trim()
-    || typeof question.explanation !== "string" || !question.explanation.trim()) {
+    || typeof question.explanation !== "string" || !question.explanation.trim()
+    || typeof question.correctOptionId !== "string" || !question.correctOptionId.trim()) {
     throw new Error("Diagnostic question metadata is invalid");
   }
   if (!Array.isArray(question.options) || question.options.length < 2 || question.options.length > 4) {
@@ -65,12 +70,24 @@ function validateQuestion(question: DiagnosticQuestionCandidate): void {
   }
   const optionIds = new Set<string>();
   for (const option of question.options) {
-    if (!option.id.trim() || !option.text.trim() || optionIds.has(option.id)) {
+    if (!option || typeof option.id !== "string" || !option.id.trim()
+      || typeof option.text !== "string" || !option.text.trim() || optionIds.has(option.id)) {
       throw new Error("Diagnostic question options must have unique IDs and non-empty text");
     }
     optionIds.add(option.id);
   }
   if (!optionIds.has(question.correctOptionId)) throw new Error("Diagnostic correct option must belong to the question");
+}
+
+function assertObjectiveChapterConsistency(questions: DiagnosticQuestionCandidate[]): void {
+  const chapters = new Map<string, string>();
+  for (const question of questions) {
+    const knownChapter = chapters.get(question.objectiveId);
+    if (knownChapter && knownChapter !== question.chapterId) {
+      throw new Error("A diagnostic objective cannot belong to multiple chapters");
+    }
+    chapters.set(question.objectiveId, question.chapterId);
+  }
 }
 
 /**
@@ -96,6 +113,7 @@ export function buildDiagnosticQuestionSet(
     ids.add(question.id);
     return question.track === track;
   });
+  assertObjectiveChapterConsistency(eligible);
   const grouped = new Map<string, DiagnosticQuestionCandidate[]>();
   for (const question of eligible) {
     const group = grouped.get(question.objectiveId) ?? [];
@@ -145,6 +163,7 @@ export function scoreDiagnostic(
     if (question.track !== track || questions.has(question.id)) throw new Error("Diagnostic question set is invalid");
     questions.set(question.id, question);
   }
+  assertObjectiveChapterConsistency(questionSet);
   const answerByQuestion = new Map<string, string>();
   for (const answer of answers) {
     if (!answer || !questions.has(answer.questionId) || answerByQuestion.has(answer.questionId)) {
