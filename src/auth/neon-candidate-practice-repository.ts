@@ -60,8 +60,10 @@ export interface CandidateQuestionReport {
   questionVersion: number;
   category: QuestionReportCategory;
   description: string;
+  promptSnapshot: string;
   suggestedAnswer?: string;
   status: "open" | "in-review" | "resolved";
+  decision?: "confirmed-no-change" | "corrected" | "suspended" | "rejected" | "duplicate";
   submittedAt: string;
 }
 
@@ -191,8 +193,10 @@ function mapReport(row: Row): CandidateQuestionReport {
     questionVersion: requiredNumber(row, "question_version"),
     category: categoryFromDb(requiredString(row, "category")),
     description: requiredString(row, "description"),
+    promptSnapshot: requiredString(row, "prompt_snapshot"),
     ...(typeof suggested === "string" ? { suggestedAnswer: suggested } : {}),
     status: statusFromDb(requiredString(row, "status")),
+    ...(typeof row.decision === "string" ? { decision: row.decision.replaceAll("_", "-") as CandidateQuestionReport["decision"] } : {}),
     submittedAt: iso(row.created_at)
   };
 }
@@ -208,6 +212,7 @@ export interface CandidatePracticeRepository {
     candidateId: string; sessionId: string; deliveryToken: string;
     category: QuestionReportCategory; description: string; suggestedAnswer?: string;
   }): Promise<CandidateQuestionReport>;
+  listOwnReports(candidateId: string): Promise<CandidateQuestionReport[]>;
   listSessions(candidateId: string, examTrack?: ExamTrack): Promise<CandidatePracticeSessionSummary[]>;
   closeSession(candidateId: string, sessionId: string, status: "completed" | "abandoned"): Promise<CandidatePracticeSession>;
   getProgress(candidateId: string, examTrack: ExamTrack, today: string): Promise<LearningProgress>;
@@ -606,8 +611,8 @@ export function createNeonCandidatePracticeRepository(pool: NeonCandidatePool): 
             (issued_question_id, reporter_id, question_id, question_version,
              prompt_snapshot, category, description, suggested_answer, status)
            values ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, $8, 'open')
-           returning id, question_id, question_version, category, description,
-                     suggested_answer, status, created_at`,
+           returning id, question_id, question_version, prompt_snapshot, category, description,
+                     suggested_answer, status, decision, created_at`,
           [delivery.id, input.candidateId, delivery.question_id, delivery.question_version,
            delivery.prompt, toDb(input.category), input.description, input.suggestedAnswer ?? null]
         );
@@ -619,6 +624,24 @@ export function createNeonCandidatePracticeRepository(pool: NeonCandidatePool): 
         );
         return mapReport(inserted.rows[0]);
       });
+    },
+
+    async listOwnReports(candidateId: string): Promise<CandidateQuestionReport[]> {
+      const client = await pool.connect();
+      try {
+        const result = await client.query(
+          `select id, question_id, question_version, prompt_snapshot, category,
+                  description, suggested_answer, status, decision, created_at
+             from app_private.question_reports
+            where reporter_id = $1::uuid
+            order by created_at desc, id desc
+            limit 100`,
+          [candidateId]
+        );
+        return result.rows.map(mapReport);
+      } finally {
+        client.release();
+      }
     }
   };
 }
