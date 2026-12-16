@@ -30,7 +30,7 @@ L'application doit accompagner le candidat de son diagnostic initial jusqu'aux r
 - API candidat et API d'administration éditoriale avec contrôles d'accès.
 - Workflow éditorial de questions : revue, validation, publication et traitement des signalements.
 - Catalogue pédagogique distinct pour les voies classique et SPV.
-- Moteur déterministe de génération de programme et briques de diagnostic / maîtrise, couvertes par des tests unitaires.
+- Moteur déterministe de génération de programme ; moteur métier isolé du diagnostic initial avec sélection équilibrée par objectif et calcul des résultats, couvert par des tests unitaires.
 - Démonstrations candidat et administration utilisant des données fictives.
 
 La présence d'une brique métier ou d'une API ne signifie pas que le parcours produit complet est déjà relié ou disponible en production. Voir [l'état de livraison détaillé](docs/product-delivery-status.md).
@@ -46,6 +46,7 @@ La présence d'une brique métier ou d'une API ne signifie pas que le parcours p
 - [Contrat backend QCM et signalements](docs/qcm-backend-contract.md)
 - [Signalement d'une erreur QCM](docs/question-reporting.md)
 - [Suivi candidat par objectif d'apprentissage](docs/candidate-objective-progress.md)
+- [Moteur métier du diagnostic initial](docs/candidate-initial-diagnostic-engine.md)
 - [Autorisations éditoriales et matrice des rôles](docs/editorial-authorization.md)
 - [Contrats et validation des requêtes API candidat](docs/candidate-api-contract.md)
 - [Handlers applicatifs QCM candidat](docs/qcm-api-handlers.md)
