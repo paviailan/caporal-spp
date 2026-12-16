@@ -202,6 +202,20 @@ describe("Neon candidate QCM service", () => {
     expect(db.calls).toHaveLength(0);
   });
 
+  it("loads objective and chapter progress only for the authenticated candidate track", async () => {
+    const db = repositoryMock();
+    const service = createNeonCandidateQcmService({
+      repository: db.repository,
+      authenticator: { async getAuthenticatedUserId() { return candidateId; } }
+    });
+    const result = await service.getProgress({ track: "external-classic" });
+    expect(result).toMatchObject({ status: 200, body: { data: { totalAttempts: 0 } } });
+    expect(db.calls).toHaveLength(1);
+    expect(db.calls[0].method).toBe("getProgress");
+    expect(db.calls[0].args[0]).toBe(candidateId);
+    expect(db.calls[0].args[1]).toBe("external-classic");
+  });
+
   it("closes a candidate-owned session through the server identity", async () => {
     const db = repositoryMock();
     const service = createNeonCandidateQcmService({
