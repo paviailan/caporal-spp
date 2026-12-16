@@ -6,12 +6,26 @@ export interface ChapterImportance { chapterId: string; importance: 1 | 2 | 3 | 
 export interface PracticeSessionSummary { sessionId: string; date: string; total: number; correct: number; accuracyPercent: number }
 export type ProgressTrend = "improving" | "stable" | "declining" | "insufficient-data";
 export interface PracticeHistoryEntry extends LearningAttempt { chapterId: string; questionVersion: number; selectedOptionId: string }
+export interface LearningObjectiveDefinition {
+  objectiveId: string;
+  chapterId: string;
+  title: string;
+}
+export interface LearningObjectiveAssessment extends LearningObjectiveDefinition {
+  status: "not-evaluated" | "needs-work" | "developing" | "consolidated";
+  confidence: "low" | "medium" | "high";
+  validAttemptCount: number;
+  distinctQuestionCount: number;
+  accuracyPercent: number;
+  lastPracticedOn: string | null;
+}
 export interface LearningProgress {
   track: ExamTrack;
   totalAttempts: number;
   correctAttempts: number;
   accuracyPercent: number;
   chapterAssessments: ChapterAssessment[];
+  objectiveAssessments: LearningObjectiveAssessment[];
   sessions: PracticeSessionSummary[];
   trend: ProgressTrend;
   errorCounts: Record<LearningErrorCategory, number>;
@@ -76,7 +90,8 @@ export function buildLearningProgress(
   track: ExamTrack,
   attempts: PracticeAttempt[],
   chapters: ChapterImportance[],
-  today: string
+  today: string,
+  objectives: LearningObjectiveDefinition[] = []
 ): LearningProgress {
   if (track !== "external-classic" && track !== "external-spv") throw new Error("Unsupported exam track");
   if (!validDate(today)) throw new Error("today must be a real YYYY-MM-DD date");
@@ -92,6 +107,17 @@ export function buildLearningProgress(
     chapterMap.set(chapter.chapterId, chapter);
   }
 
+  const objectiveMap = new Map<string, LearningObjectiveDefinition>();
+  for (const objective of objectives) {
+    if (!objective || typeof objective.objectiveId !== "string" || !objective.objectiveId.trim()
+      || objective.objectiveId !== objective.objectiveId.trim() || objectiveMap.has(objective.objectiveId)) {
+      throw new Error("Learning objective IDs must be unique, non-empty and trimmed");
+    }
+    if (!chapterMap.has(objective.chapterId)) throw new Error(`Unknown chapter ${objective.chapterId} for learning objective`);
+    if (typeof objective.title !== "string" || !objective.title.trim()) throw new Error("Learning objective title must be non-empty");
+    objectiveMap.set(objective.objectiveId, objective);
+  }
+
   const attemptIds = new Set<string>();
   const sessionDates = new Map<string, string>();
   const attemptsByChapter = new Map<string, LearningAttempt[]>();
@@ -105,6 +131,12 @@ export function buildLearningProgress(
     if (attemptIds.has(attempt.id)) throw new Error("Attempt IDs must be unique, non-empty and trimmed");
     attemptIds.add(attempt.id);
     if (!chapterMap.has(attempt.chapterId)) throw new Error(`Unknown chapter ${attempt.chapterId} for this progress report`);
+    if (attempt.learningObjectiveId !== undefined) {
+      const objective = objectiveMap.get(attempt.learningObjectiveId);
+      if (objectives.length && (!objective || objective.chapterId !== attempt.chapterId)) {
+        throw new Error(`Unknown or mismatched learning objective ${attempt.learningObjectiveId}`);
+      }
+    }
 
     const date = attempt.answeredAt.slice(0, 10);
     const previousDate = sessionDates.get(attempt.sessionId);
@@ -158,9 +190,32 @@ export function buildLearningProgress(
     ...(attempt.technicalInterruption ? { technicalInterruption: true } : {})
   })).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
 
+  const objectiveAssessments: LearningObjectiveAssessment[] = objectives.map(objective => {
+    const evidence = validAttempts.filter(attempt => attempt.learningObjectiveId === objective.objectiveId);
+    const validAttemptCount = evidence.length;
+    const correctCount = evidence.filter(attempt => attempt.correct).length;
+    const accuracyPercent = validAttemptCount ? Math.round(correctCount / validAttemptCount * 100) : 0;
+    const distinctQuestionCount = new Set(evidence.map(attempt => attempt.questionId)).size;
+    const sessionCount = new Set(evidence.map(attempt => attempt.sessionId)).size;
+    const confidence: LearningObjectiveAssessment["confidence"] =
+      validAttemptCount >= 6 && distinctQuestionCount >= 5 && sessionCount >= 2 ? "high"
+        : validAttemptCount >= 3 && distinctQuestionCount >= 3 ? "medium" : "low";
+    const status: LearningObjectiveAssessment["status"] = validAttemptCount === 0 ? "not-evaluated"
+      : validAttemptCount >= 5 && distinctQuestionCount >= 4 && sessionCount >= 2 && accuracyPercent >= 80
+        ? "consolidated"
+        : validAttemptCount >= 2 && accuracyPercent < 60 ? "needs-work" : "developing";
+    return {
+      ...objective, status, confidence, validAttemptCount, distinctQuestionCount, accuracyPercent,
+      lastPracticedOn: evidence.length ? evidence[evidence.length - 1].answeredAt.slice(0, 10) : null
+    };
+  }).sort((a, b) => {
+    const rank = { "needs-work": 0, developing: 1, "not-evaluated": 2, consolidated: 3 };
+    return rank[a.status] - rank[b.status] || a.accuracyPercent - b.accuracyPercent || a.objectiveId.localeCompare(b.objectiveId);
+  });
+
   return {
     track, totalAttempts: validAttempts.length, correctAttempts,
     accuracyPercent: validAttempts.length ? Math.round(correctAttempts / validAttempts.length * 100) : 0,
-    chapterAssessments, sessions, trend: trendOf(sessions), errorCounts, history
+    chapterAssessments, objectiveAssessments, sessions, trend: trendOf(sessions), errorCounts, history
   };
 }
