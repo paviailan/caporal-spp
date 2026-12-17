@@ -1,6 +1,6 @@
 # État de livraison produit — Caporal SPP
 
-Dernière revue : 17 décembre 2026 (PR #50 en brouillon ; non fusionnée et non déployée).
+Dernière revue : 17 décembre 2026 (PR #51 en brouillon ; non fusionnée et non déployée).
 
 Ce document distingue les briques présentes dans le dépôt des parcours réellement reliés. « Implémenté » signifie que du code existe et qu'il est couvert par des tests appropriés ; cela ne signifie pas que le service distant est provisionné ni que la fonction est ouverte au public.
 
@@ -10,7 +10,7 @@ Ce document distingue les briques présentes dans le dépôt des parcours réell
 |---|---|---|
 | Inscription / connexion | Implémenté avec Better Auth ; écran dédié d'inscription ajouté | À vérifier sur un environnement Neon/Worker réel |
 | Onboarding profil et préparation | Code ajouté : profil, voie, date cible et disponibilités sauvegardés ensemble dans Neon | Migration 0006 et parcours API/UI prêts dans une PR ; restent à appliquer et tester sur un Neon de staging réel |
-| Diagnostic initial | Contrôle de couverture, moteur déterministe, schéma Neon et dépôt serveur pour persister sessions/réponses dans des tables dédiées | Routes de session, interface interactive, bilan visible et raccordement au programme encore à construire ; migration à appliquer sur staging après revue |
+| Diagnostic initial | Couverture, moteur déterministe, persistance Neon, routes authentifiées démarrer/reprendre/répondre/terminer/abandonner, écran interactif et bilan par objectif | Parcours programme personnalisé non relié ; tests staging réels et migration à appliquer après revue |
 | QCM | API et interface candidate implémentées | Le contenu publié réellement disponible est insuffisant pour un usage complet |
 | Correction et explication | Présentes dans le flux QCM | Dépendent de questions publiées et validées |
 | Progression | Calcul métier, API et affichage dans l'espace QCM ; suivi par chapitre et par objectif pédagogique, avec nombre de réponses, diversité des questions, précision, date de pratique et confiance de l'indicateur | Pas encore de tableau de bord candidat global indépendant ; seuils de maîtrise provisoires, à valider pédagogiquement |
@@ -97,3 +97,13 @@ Les étapes nécessitant des ressources externes (compte Cloudflare, base Neon d
 - La finalisation calcule et persiste le résultat par objectif côté serveur. Les réponses diagnostiques ne sont jamais insérées dans les tentatives QCM.
 - Des tests unitaires du dépôt et un smoke test PostgreSQL sont ajoutés. Leur passage doit être confirmé par la CI de cette PR.
 - Limite : les routes HTTP démarrer/reprendre/répondre/terminer et l'interface candidate ne sont pas encore reliées. Le stockage n'est pas activé en production ; migration manuelle uniquement.
+
+
+## Parcours interactif de diagnostic — évolution du 17/12/2026
+
+- PR #51 : service serveur authentifié, sélection de questions publiées sur la version courante, routes API de session et écran candidat avec sauvegarde automatique.
+- Lancement bloqué si la couverture des chapitres ou objectifs est insuffisante ; démarrage idempotent qui retrouve une session déjà active.
+- Réponses liées à l'utilisateur Better Auth, sans identifiant candidat fourni par le navigateur. Les corrigés ne sortent pas du serveur.
+- Finalisation refusée tant que toutes les questions n'ont pas reçu de réponse ; résultats globaux et par objectif affichés après finalisation.
+- Tests unitaires et tests de routes ajoutés. La CI de PR #51 doit encore confirmer TypeScript, tests, PostgreSQL et build.
+- Limite : aucune génération de programme n'est encore déclenchée depuis le résultat. Pas de déploiement, et aucune migration réelle appliquée.
