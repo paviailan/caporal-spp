@@ -43,7 +43,7 @@ describe("Neon candidate diagnostic session repository", () => {
     expect(result.questions[0]).not.toHaveProperty("correctOptionId");
     expect(result.questions[0]).not.toHaveProperty("explanation");
     expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining("candidate_preparations"), [candidateId]);
-    expect(query.mock.calls[3][1]).toEqual([candidateId, "external-classic", JSON.stringify([question])]);
+    expect(query.mock.calls[2][1]).toEqual([candidateId, "external-classic", JSON.stringify([question])]);
     expect(client.release).toHaveBeenCalledOnce();
   });
 
@@ -52,7 +52,7 @@ describe("Neon candidate diagnostic session repository", () => {
     await expect(createNeonCandidateDiagnosticSessionRepository(pool)
       .startSession(candidateId, "external-classic", [question]))
       .rejects.toBeInstanceOf(CandidateDiagnosticConflictError);
-    expect(query).toHaveBeenCalledTimes(4); // begin, preparation, rollback; release is not a query
+    expect(query).toHaveBeenCalledTimes(3); // begin, preparation, rollback
     expect(query.mock.calls.some(call => String(call[0]).includes("insert into app_private.candidate_diagnostic_sessions"))).toBe(false);
   });
 
@@ -95,7 +95,7 @@ describe("Neon candidate diagnostic session repository", () => {
     const { pool, query } = poolWith([[]]);
     await expect(createNeonCandidateDiagnosticSessionRepository(pool).getSession(candidateId, sessionId))
       .rejects.toThrow("Diagnostic introuvable.");
-    expect(query.mock.calls[1][0]).toContain("candidate_id = $2::uuid");
-    expect(query.mock.calls[1][1]).toEqual([sessionId, candidateId]);
+    expect(query.mock.calls[0][0]).toContain("candidate_id = $2::uuid");
+    expect(query.mock.calls[0][1]).toEqual([sessionId, candidateId]);
   });
 });
