@@ -1,5 +1,6 @@
 import type { ChapterAssessment } from "./assessment";
 import type { ExamTrack } from "./types";
+import type { DiagnosticResult } from "./diagnostic-session";
 
 export interface ProgramChapter {
   id: string;
@@ -95,6 +96,8 @@ export interface InitialProgramInput {
   weeklyTargetMinutes?: number;
   chapters: ProgramChapter[];
   assessments?: ChapterAssessment[];
+  /** One-off initial diagnostic; used only when no longitudinal mastery assessment exists. */
+  initialDiagnostic?: DiagnosticResult;
   mockExamPolicy?: MockExamPolicy;
   oralPreparationPolicy?: OralPreparationPolicy;
 }
@@ -248,10 +251,48 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
     assessmentByChapter.set(assessment.chapterId, assessment);
   }
 
+  const diagnosticPriorityByChapter = new Map<string, number>();
+  if (input.initialDiagnostic !== undefined) {
+    const diagnostic = input.initialDiagnostic;
+    if (diagnostic.track !== input.track || !Array.isArray(diagnostic.objectives)) {
+      throw new Error("Initial diagnostic must match the programme track and contain objective results");
+    }
+    const knownObjectiveIds = new Set<string>();
+    for (const objective of diagnostic.objectives) {
+      if (!objective || typeof objective.objectiveId !== "string" || !objective.objectiveId.trim()
+        || typeof objective.chapterId !== "string" || !chapterIds.has(objective.chapterId)
+        || !Number.isInteger(objective.questionCount) || objective.questionCount < 1
+        || !Number.isInteger(objective.answeredCount) || objective.answeredCount < 0
+        || objective.answeredCount > objective.questionCount
+        || !Number.isInteger(objective.correctCount) || objective.correctCount < 0
+        || objective.correctCount > objective.answeredCount
+        || !Number.isFinite(objective.accuracyPercent) || objective.accuracyPercent < 0 || objective.accuracyPercent > 100
+        || (objective.evidence !== "initial" && objective.evidence !== "insufficient")) {
+        throw new Error("Initial diagnostic contains an invalid objective result");
+      }
+      if (knownObjectiveIds.has(objective.objectiveId)) throw new Error("Initial diagnostic objective IDs must be unique");
+      knownObjectiveIds.add(objective.objectiveId);
+      const group = diagnosticPriorityByChapter.get(objective.chapterId) ?? { weightedCorrect: 0, answered: 0 };
+      group.weightedCorrect += objective.correctCount;
+      group.answered += objective.answeredCount;
+      diagnosticPriorityByChapter.set(objective.chapterId, group);
+    }
+    for (const [chapterId, evidence] of diagnosticPriorityByChapter) {
+      if (evidence.answered > 0) {
+        diagnosticPriorityByChapter.set(chapterId, 100 * (1 - evidence.weightedCorrect / evidence.answered));
+      }
+    }
+  }
+
   const priorities = new Map<string, number>();
   for (const chapter of input.chapters) {
     const assessment = assessmentByChapter.get(chapter.id);
-    const priority = assessment ? assessment.priorityScore : chapter.importance * 12;
+    const diagnosticPriority = diagnosticPriorityByChapter.get(chapter.id);
+    // Repeated QCM evidence outranks the one-off diagnostic; otherwise the initial
+    // diagnostic prioritizes weaker chapters without declaring them mastered.
+    const priority = assessment ? assessment.priorityScore
+      : typeof diagnosticPriority === "number" ? diagnosticPriority
+        : chapter.importance * 12;
     priorities.set(chapter.id, Math.max(0, Math.min(100, priority)));
   }
   const orderedChapters = orderChapters(input.chapters, priorities);
