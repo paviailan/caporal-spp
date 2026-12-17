@@ -29,6 +29,14 @@ export interface CandidateDiagnosticSession {
 export class CandidateDiagnosticNotFoundError extends Error {}
 export class CandidateDiagnosticConflictError extends Error {}
 export class CandidateDiagnosticValidationError extends Error {}
+export interface CandidateDiagnosticSessionRepository {
+  startSession(candidateId: string, track: ExamTrack, questions: DiagnosticQuestionCandidate[]): Promise<CandidateDiagnosticSession>;
+  getActiveSession(candidateId: string): Promise<CandidateDiagnosticSession | null>;
+  getSession(candidateId: string, sessionId: string): Promise<CandidateDiagnosticSession>;
+  submitAnswer(input: { candidateId: string; sessionId: string; questionId: string; selectedOptionId: string }): Promise<{ answeredCount: number; totalQuestions: number }>;
+  completeSession(candidateId: string, sessionId: string): Promise<DiagnosticResult>;
+  abandonSession(candidateId: string, sessionId: string): Promise<void>;
+}
 
 function iso(value: unknown): string {
   const date = value instanceof Date ? value : new Date(String(value));
