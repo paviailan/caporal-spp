@@ -1,6 +1,6 @@
 import { createServerAuthContext, type ServerAuthProvider } from "./server-auth";
 import type { CandidateAccountRepository } from "./candidate-account-service";
-import type { CandidateProgramProposalRepository } from "../auth/neon-candidate-program-proposal-repository";
+import { CandidateProgramProposalConflictError, CandidateProgramProposalNotFoundError, type CandidateProgramProposalRepository } from "../auth/neon-candidate-program-proposal-repository";
 import { getProgramChapters } from "./catalog";
 import { generateInitialProgram } from "./program";
 
@@ -14,8 +14,8 @@ function isUuid(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 function mapError(error: unknown): Response {
-  if (error instanceof Error && error.name === "CandidateProgramProposalNotFoundError") return failure(404, "not_found", error.message);
-  if (error instanceof Error && error.name === "CandidateProgramProposalConflictError") return failure(409, "conflict", error.message);
+  if (error instanceof CandidateProgramProposalNotFoundError) return failure(404, "not_found", error.message);
+  if (error instanceof CandidateProgramProposalConflictError) return failure(409, "conflict", error.message);
   return failure(500, "internal_error", "Impossible de traiter votre programme pour le moment.");
 }
 export function createCandidateProgramProposalService(input: {
