@@ -99,14 +99,15 @@ describe("Neon candidate diagnostic session repository", () => {
   });
 
   it("finds the active diagnostic for resume using the authenticated candidate ID", async () => {
-    const { pool, query } = poolWith([
-      [{
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{
         id: sessionId, track_id: "external-classic", status: "active",
         question_snapshot: [question], result_snapshot: null,
         started_at: new Date("2026-12-17T06:00:00.000Z"), completed_at: null
-      }],
-      [{ question_id: questionId, selected_option_id: optionB }]
-    ]);
+      }], rowCount: 1 })
+      .mockResolvedValueOnce({ rows: [{ question_id: questionId, selected_option_id: optionB }], rowCount: 1 });
+    const client = { query, release: vi.fn() };
+    const pool = { connect: vi.fn().mockResolvedValue(client) } as unknown as DiagnosticPool;
     const result = await createNeonCandidateDiagnosticSessionRepository(pool).getActiveSession(candidateId);
     expect(result?.id).toBe(sessionId);
     expect(result?.answers).toEqual([{ questionId, selectedOptionId: optionB }]);
