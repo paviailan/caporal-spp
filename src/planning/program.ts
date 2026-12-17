@@ -284,9 +284,6 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
       diagnosticPriorityByChapter.set(chapterId, 100 * (1 - evidence.weightedCorrect / evidence.answered));
     }
   }
-  if (input.initialDiagnostic !== undefined) {
-  }
-
   const priorities = new Map<string, number>();
   for (const chapter of input.chapters) {
     const assessment = assessmentByChapter.get(chapter.id);
