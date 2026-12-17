@@ -98,6 +98,30 @@ describe("Neon candidate diagnostic session repository", () => {
     })).rejects.toBeInstanceOf(CandidateDiagnosticConflictError);
   });
 
+  it("finds the active diagnostic for resume using the authenticated candidate ID", async () => {
+    const { pool, query } = poolWith([
+      [{
+        id: sessionId, track_id: "external-classic", status: "active",
+        question_snapshot: [question], result_snapshot: null,
+        started_at: new Date("2026-12-17T06:00:00.000Z"), completed_at: null
+      }],
+      [{ question_id: questionId, selected_option_id: optionB }]
+    ]);
+    const result = await createNeonCandidateDiagnosticSessionRepository(pool).getActiveSession(candidateId);
+    expect(result?.id).toBe(sessionId);
+    expect(result?.answers).toEqual([{ questionId, selectedOptionId: optionB }]);
+    expect(query.mock.calls[0][0]).toContain("candidate_id = $1::uuid");
+    expect(query.mock.calls[0][1]).toEqual([candidateId]);
+  });
+
+  it("abandons only an active session owned by the candidate", async () => {
+    const { pool, query } = poolWith([[{ id: sessionId }]]);
+    await createNeonCandidateDiagnosticSessionRepository(pool).abandonSession(candidateId, sessionId);
+    expect(query.mock.calls[1][0]).toContain("candidate_id = $2::uuid");
+    expect(query.mock.calls[1][1]).toEqual([sessionId, candidateId]);
+    expect(query.mock.calls[1][0]).toContain("status = 'active'");
+  });
+
   it("uses candidate ownership in every session lookup", async () => {
     const { pool, query } = poolWith([[]]);
     await expect(createNeonCandidateDiagnosticSessionRepository(pool).getSession(candidateId, sessionId))
