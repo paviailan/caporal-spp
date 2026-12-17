@@ -11,7 +11,7 @@ const question: DiagnosticQuestionCandidate = {
   options: [{ id: option, text: "Réponse" }, { id: "30000000-0000-4000-8000-000000000002", text: "Autre" }],
   correctOptionId: option, explanation: "Explication privée."
 };
-function fixture(authenticated = userId, ready = true) {
+function fixture(authenticated: string | null = userId, ready = true) {
   const calls = { start: vi.fn(), active: vi.fn(), get: vi.fn(), answer: vi.fn(), complete: vi.fn(), abandon: vi.fn(), bank: vi.fn() };
   calls.start.mockResolvedValue({ id: "session" });
   calls.active.mockResolvedValue(null);
