@@ -66,6 +66,7 @@ export function createCandidateProgramProposalService(input: {
         const proposal = await input.proposalRepository.createProposal({
           candidateId,
           preparationId: preparation.id,
+          preparationVersion: preparation.version,
           diagnosticSessionId: diagnostic.id,
           track: preparation.track,
           program
