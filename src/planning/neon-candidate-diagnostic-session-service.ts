@@ -20,7 +20,7 @@ function parseAnswer(body: unknown): { questionId: string; selectedOptionId: str
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
   const value = body as Record<string, unknown>;
   if (Object.keys(value).some(key => !["questionId", "selectedOptionId"].includes(key))) return null;
-  if (typeof value.questionId !== "string" || !/^[0-9a-f-]{36}$/i.test(value.questionId)
+  if (typeof value.questionId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.questionId)
     || typeof value.selectedOptionId !== "string" || !/^[0-9a-f-]{36}$/i.test(value.selectedOptionId)) return null;
   return { questionId: value.questionId, selectedOptionId: value.selectedOptionId };
 }
@@ -30,14 +30,6 @@ function mapError(error: unknown): Result {
   if (name === "CandidateDiagnosticNotFoundError") return fail(404, "not_found", "Diagnostic introuvable.");
   if (name === "CandidateDiagnosticConflictError" || (error && typeof error === "object" && "code" in error && (error as { code?: unknown }).code === "23505")) return fail(409, "conflict", name === "CandidateDiagnosticConflictError" ? (error as Error).message : "Un diagnostic est déjà actif pour ce compte.");
   return fail(500, "internal_error", "Impossible de traiter le diagnostic pour le moment.");
-}
-export interface CandidateDiagnosticSessionRepository {
-  startSession(candidateId: string, track: ExamTrack, questions: import("./diagnostic-session").DiagnosticQuestionCandidate[]): Promise<unknown>;
-  getActiveSession(candidateId: string): Promise<unknown | null>;
-  getSession(candidateId: string, sessionId: string): Promise<unknown>;
-  submitAnswer(input: { candidateId: string; sessionId: string; questionId: string; selectedOptionId: string }): Promise<unknown>;
-  completeSession(candidateId: string, sessionId: string): Promise<unknown>;
-  abandonSession(candidateId: string, sessionId: string): Promise<void>;
 }
 export function createNeonCandidateDiagnosticSessionService(input: {
   authenticator: ServerAuthProvider;
