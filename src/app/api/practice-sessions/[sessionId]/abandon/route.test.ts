@@ -4,7 +4,8 @@ const mocks = vi.hoisted(() => ({ abandon: vi.fn() }));
 vi.mock("@/auth/neon-candidate-service", () => ({
   neonCandidateQcmService: { abandonSession: mocks.abandon },
   neonCandidateAccountService: {},
-  neonCandidateDiagnosticService: {}
+  neonCandidateDiagnosticService: {},
+  neonCandidateDiagnosticSessionService: {}
 }));
 
 import { POST } from "./route";
