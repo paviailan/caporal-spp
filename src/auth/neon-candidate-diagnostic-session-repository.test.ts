@@ -123,6 +123,22 @@ describe("Neon candidate diagnostic session repository", () => {
     expect(query.mock.calls[1][0]).toContain("status = 'active'");
   });
 
+  it("refuses to complete a diagnostic while unanswered questions remain", async () => {
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [], rowCount: null })
+      .mockResolvedValueOnce({ rows: [{
+        id: sessionId, track_id: "external-classic", status: "active",
+        question_snapshot: [question], result_snapshot: null
+      }], rowCount: 1 })
+      .mockResolvedValueOnce({ rows: [], rowCount: 0 })
+      .mockResolvedValueOnce({ rows: [], rowCount: null });
+    const client = { query, release: vi.fn() };
+    const pool = { connect: vi.fn().mockResolvedValue(client) } as unknown as DiagnosticPool;
+    await expect(createNeonCandidateDiagnosticSessionRepository(pool).completeSession(candidateId, sessionId))
+      .rejects.toBeInstanceOf(CandidateDiagnosticValidationError);
+    expect(query.mock.calls.some(call => String(call[0]).includes("update app_private.candidate_diagnostic_sessions"))).toBe(false);
+  });
+
   it("uses candidate ownership in every session lookup", async () => {
     const { pool, query } = poolWith([[]]);
     await expect(createNeonCandidateDiagnosticSessionRepository(pool).getSession(candidateId, sessionId))
