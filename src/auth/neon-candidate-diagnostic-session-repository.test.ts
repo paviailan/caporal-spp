@@ -47,6 +47,13 @@ describe("Neon candidate diagnostic session repository", () => {
     expect(client.release).toHaveBeenCalledOnce();
   });
 
+  it("rejects question snapshots containing another exam track", async () => {
+    const { pool } = poolWith([]);
+    await expect(createNeonCandidateDiagnosticSessionRepository(pool)
+      .startSession(candidateId, "external-classic", [{ ...question, track: "external-spv" }]))
+      .rejects.toBeInstanceOf(CandidateDiagnosticValidationError);
+  });
+
   it("rejects a diagnostic bank that does not match the candidate preparation before inserting", async () => {
     const { pool, query } = poolWith([[{ track: "external-spv" }]]);
     await expect(createNeonCandidateDiagnosticSessionRepository(pool)
