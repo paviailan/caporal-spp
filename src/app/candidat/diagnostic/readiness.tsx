@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { CandidateDiagnosticRunner } from "./runner";
 
 type Chapter = { chapterId: string; title: string; publishedQuestionCount: number; requiredQuestionCount: number; ready: boolean; missingQuestionCount: number };
 type Objective = { objectiveId: string; title: string; publishedQuestionCount: number; requiredQuestionCount: number; ready: boolean };
@@ -72,9 +73,10 @@ export function CandidateDiagnosticReadiness() {
             </div>
             <p className={data.ready ? "diagnosticStatus diagnosticStatusReady" : "diagnosticStatus diagnosticStatusBlocked"} role="status">
               {data.ready
-                ? "La couverture minimale des chapitres et des objectifs est atteinte. Le lancement du diagnostic interactif reste à activer."
+                ? "La couverture minimale des chapitres et des objectifs est atteinte. Tu peux commencer ton diagnostic interactif."
                 : "Le diagnostic n'est pas encore lançable : la banque de questions doit être complétée et validée avant de mesurer ton niveau."}
             </p>
+            <CandidateDiagnosticRunner track={data.track} enabled={data.ready} />
             {data.domains.map(domain => (
               <section className="diagnosticDomain" key={domain.domainId}>
                 <div className="diagnosticDomainHeader"><h2>{domain.label}</h2><span>{domain.readyChapters}/{domain.totalChapters}</span></div>

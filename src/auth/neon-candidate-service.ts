@@ -6,6 +6,9 @@ import { createNeonCandidateAccountRepository } from "./neon-candidate-account-r
 import { createNeonCandidateAccountService } from "../planning/neon-candidate-account-service";
 import { createNeonCandidateDiagnosticRepository } from "./neon-candidate-diagnostic-repository";
 import { createNeonCandidateDiagnosticService } from "../planning/neon-candidate-diagnostic-service";
+import { createNeonCandidateDiagnosticBankRepository } from "./neon-candidate-diagnostic-bank-repository";
+import { createNeonCandidateDiagnosticSessionRepository } from "./neon-candidate-diagnostic-session-repository";
+import { createNeonCandidateDiagnosticSessionService } from "../planning/neon-candidate-diagnostic-session-service";
 export const neonCandidateQcmService = createNeonCandidateQcmService({
   authenticator: betterAuthServerAuthProvider, repository: createNeonCandidatePracticeRepository(authPool)
 });
@@ -15,4 +18,11 @@ export const neonCandidateAccountService = createNeonCandidateAccountService({
 
 export const neonCandidateDiagnosticService = createNeonCandidateDiagnosticService({
   authenticator: betterAuthServerAuthProvider, repository: createNeonCandidateDiagnosticRepository(authPool)
+});
+
+export const neonCandidateDiagnosticSessionService = createNeonCandidateDiagnosticSessionService({
+  authenticator: betterAuthServerAuthProvider,
+  readinessService: neonCandidateDiagnosticService,
+  bankRepository: createNeonCandidateDiagnosticBankRepository(authPool),
+  sessionRepository: createNeonCandidateDiagnosticSessionRepository(authPool)
 });

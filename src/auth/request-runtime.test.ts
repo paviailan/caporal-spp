@@ -24,7 +24,8 @@ vi.mock("./neon-editorial-service", () => ({
 vi.mock("./neon-candidate-service", () => ({
   neonCandidateQcmService: { marker: "node-candidate" },
   neonCandidateAccountService: { marker: "node-candidate-account" },
-  neonCandidateDiagnosticService: { marker: "node-candidate-diagnostic" }
+  neonCandidateDiagnosticService: { marker: "node-candidate-diagnostic" },
+  neonCandidateDiagnosticSessionService: { marker: "node-candidate-diagnostic-session" }
 }));
 
 import { getRequestServices } from "./request-runtime";
@@ -40,7 +41,7 @@ describe("API request service runtime", () => {
       BETTER_AUTH_SECRET: "test-secret-with-at-least-thirty-two-characters",
       BETTER_AUTH_URL: "https://caporal.example.test"
     };
-    const services = { candidateQcmService: { marker: "cloudflare-candidate" }, candidateAccountService: { marker: "cloudflare-candidate-account" }, candidateDiagnosticService: { marker: "cloudflare-candidate-diagnostic" } };
+    const services = { candidateQcmService: { marker: "cloudflare-candidate" }, candidateAccountService: { marker: "cloudflare-candidate-account" }, candidateDiagnosticService: { marker: "cloudflare-candidate-diagnostic" }, candidateDiagnosticSessionService: { marker: "cloudflare-candidate-diagnostic-session" } };
     mocks.getCloudflareContext.mockReturnValue({ env });
     mocks.createServicesFromCloudflareBindings.mockReturnValue(services);
 
@@ -67,8 +68,8 @@ describe("API request service runtime", () => {
       BETTER_AUTH_SECRET: "another-test-secret-with-at-least-thirty-two-characters",
       BETTER_AUTH_URL: "https://b.caporal.example.test"
     };
-    const servicesA = { candidateQcmService: { marker: "request-A" }, candidateAccountService: { marker: "account-A" }, candidateDiagnosticService: { marker: "diagnostic-A" } };
-    const servicesB = { candidateQcmService: { marker: "request-B" }, candidateAccountService: { marker: "account-B" }, candidateDiagnosticService: { marker: "diagnostic-B" } };
+    const servicesA = { candidateQcmService: { marker: "request-A" }, candidateAccountService: { marker: "account-A" }, candidateDiagnosticService: { marker: "diagnostic-A" }, candidateDiagnosticSessionService: { marker: "diagnostic-session-A" } };
+    const servicesB = { candidateQcmService: { marker: "request-B" }, candidateAccountService: { marker: "account-B" }, candidateDiagnosticService: { marker: "diagnostic-B" }, candidateDiagnosticSessionService: { marker: "diagnostic-session-B" } };
     mocks.getCloudflareContext
       .mockReturnValueOnce({ env: envA })
       .mockReturnValueOnce({ env: envB });
@@ -90,7 +91,9 @@ describe("API request service runtime", () => {
     expect(first.candidateAccountService).toBe(servicesA.candidateAccountService);
     expect(second.candidateAccountService).toBe(servicesB.candidateAccountService);
     expect(first.candidateDiagnosticService).toBe(servicesA.candidateDiagnosticService);
+    expect(first.candidateDiagnosticSessionService).toBe(servicesA.candidateDiagnosticSessionService);
     expect(second.candidateDiagnosticService).toBe(servicesB.candidateDiagnosticService);
+    expect(second.candidateDiagnosticSessionService).toBe(servicesB.candidateDiagnosticSessionService);
     const getHeadersA = mocks.createServicesFromCloudflareBindings.mock.calls[0][1] as () => Promise<Headers>;
     const getHeadersB = mocks.createServicesFromCloudflareBindings.mock.calls[1][1] as () => Promise<Headers>;
     expect(mocks.createServicesFromCloudflareBindings.mock.calls[0][0]).toBe(envA);
@@ -116,6 +119,7 @@ describe("API request service runtime", () => {
     expect(candidate.candidateQcmService).toEqual({ marker: "node-candidate" });
     expect(candidate.candidateAccountService).toEqual({ marker: "node-candidate-account" });
     expect(candidate.candidateDiagnosticService).toEqual({ marker: "node-candidate-diagnostic" });
+    expect(candidate.candidateDiagnosticSessionService).toEqual({ marker: "node-candidate-diagnostic-session" });
     expect(mocks.createServicesFromCloudflareBindings).not.toHaveBeenCalled();
   });
 

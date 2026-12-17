@@ -337,3 +337,20 @@ footer { border-top:1px solid var(--line); padding-top:22px; color:var(--muted);
 .diagnosticStatusBlocked { background:#fff3ed; color:#8d341e; }
 .diagnosticStatusReady { background:#edf7ef; color:#235b36; }
 @media(max-width:700px) { .diagnosticPanel { padding:18px; } .diagnosticDomain li { align-items:flex-start; } }
+
+
+/* Interactive initial diagnostic */
+.diagnosticAnswerList { display: grid; gap: .65rem; margin: 1.25rem 0; }
+.diagnosticAnswer, .diagnosticAnswerSelected {
+  display: flex; align-items: flex-start; gap: .75rem; width: 100%; padding: 1rem;
+  border: 1px solid var(--border, #d8d8d8); border-radius: 12px; text-align: left;
+  background: var(--surface, #fff); color: inherit; cursor: pointer;
+}
+.diagnosticAnswerSelected { border: 2px solid var(--accent, #f97316); background: color-mix(in srgb, var(--accent, #f97316) 8%, white); }
+.diagnosticAnswer:disabled, .diagnosticAnswerSelected:disabled { cursor: default; opacity: .8; }
+.diagnosticRunnerActions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+.diagnosticRunnerActions button {
+  border: 1px solid var(--border, #d8d8d8); border-radius: 999px; padding: .65rem 1rem;
+  background: var(--surface, #fff); color: inherit; cursor: pointer;
+}
+.diagnosticRunnerActions button:disabled { cursor: not-allowed; opacity: .45; }
