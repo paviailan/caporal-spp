@@ -96,6 +96,12 @@ export function CandidateProgramWorkspace() {
                 </article>
               ))}
             </div>
+            {proposal.status === "approved" ? (
+              <div className="programApproval">
+                <p>Ton programme est validé. Si tes objectifs ou tes disponibilités ont changé, tu peux générer une nouvelle proposition ; elle ne remplacera ce programme qu'après une nouvelle validation.</p>
+                <div className="programActions"><button type="button" className="secondaryButton" disabled={busy} onClick={() => void generate()}>{busy ? "Génération…" : "Générer une nouvelle proposition"}</button></div>
+              </div>
+            ) : null}
             {proposal.status === "pending_approval" ? (
               <div className="programApproval">
                 <p>Ce planning est une proposition. En le validant, tu confirmes qu'il correspond à tes disponibilités et à ton objectif de concours.</p>
