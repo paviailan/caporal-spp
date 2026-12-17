@@ -273,7 +273,11 @@ export function createNeonCandidateDiagnosticSessionRepository(pool: DiagnosticP
             where session_id = $1::uuid and candidate_id = $2::uuid`,
           [sessionId, candidateId]
         );
-        const result = scoreDiagnostic(parseTrack(session.track_id), parseSnapshot(session.question_snapshot), parseAnswers(answersResult.rows));
+        const snapshot = parseSnapshot(session.question_snapshot);
+        if (answersResult.rows.length !== snapshot.length) {
+          throw new CandidateDiagnosticValidationError("Toutes les questions doivent recevoir une réponse avant la finalisation.");
+        }
+        const result = scoreDiagnostic(parseTrack(session.track_id), snapshot, parseAnswers(answersResult.rows));
         await client.query(
           `update app_private.candidate_diagnostic_sessions
               set status = 'completed', result_snapshot = $1::jsonb, completed_at = now()
