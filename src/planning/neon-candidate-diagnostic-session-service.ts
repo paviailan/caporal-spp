@@ -28,7 +28,7 @@ function mapError(error: unknown): Result {
   const name = error instanceof Error ? error.constructor.name : "";
   if (name === "CandidateDiagnosticValidationError") return fail(400, "invalid_request", (error as Error).message);
   if (name === "CandidateDiagnosticNotFoundError") return fail(404, "not_found", "Diagnostic introuvable.");
-  if (name === "CandidateDiagnosticConflictError") return fail(409, "conflict", (error as Error).message);
+  if (name === "CandidateDiagnosticConflictError" || (error && typeof error === "object" && "code" in error && (error as { code?: unknown }).code === "23505")) return fail(409, "conflict", name === "CandidateDiagnosticConflictError" ? (error as Error).message : "Un diagnostic est déjà actif pour ce compte.");
   return fail(500, "internal_error", "Impossible de traiter le diagnostic pour le moment.");
 }
 export interface CandidateDiagnosticSessionRepository {
@@ -66,6 +66,8 @@ export function createNeonCandidateDiagnosticSessionService(input: {
       const examTrack = track(trackValue);
       if (!examTrack) return fail(400, "invalid_track", "La voie de concours est invalide.");
       return execute(async candidateId => {
+        const active = await input.sessionRepository.getActiveSession(candidateId);
+        if (active) return { status: 200, data: active };
         const readiness = await input.readinessService.getReadiness(examTrack);
         if (readiness.status !== 200 || !readiness.body.data?.ready) {
           throw Object.assign(new Error(readiness.body.error?.message ?? "La banque de questions n'est pas encore suffisamment complète pour lancer le diagnostic."), { name: "CandidateDiagnosticConflictError" });
