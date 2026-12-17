@@ -4,7 +4,8 @@ const mocks = vi.hoisted(() => ({ start: vi.fn(), list: vi.fn() }));
 vi.mock("@/auth/neon-candidate-service", () => ({
   neonCandidateQcmService: { startSession: mocks.start, listSessions: mocks.list },
   neonCandidateAccountService: {},
-  neonCandidateDiagnosticService: {}
+  neonCandidateDiagnosticService: {},
+  neonCandidateDiagnosticSessionService: {}
 }));
 
 import { GET, POST } from "./route";
