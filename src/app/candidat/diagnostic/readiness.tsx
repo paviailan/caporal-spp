@@ -73,7 +73,7 @@ export function CandidateDiagnosticReadiness() {
             </div>
             <p className={data.ready ? "diagnosticStatus diagnosticStatusReady" : "diagnosticStatus diagnosticStatusBlocked"} role="status">
               {data.ready
-                ? "La couverture minimale des chapitres et des objectifs est atteinte. Le lancement du diagnostic interactif reste à activer."
+                ? "La couverture minimale des chapitres et des objectifs est atteinte. Tu peux commencer ton diagnostic interactif."
                 : "Le diagnostic n'est pas encore lançable : la banque de questions doit être complétée et validée avant de mesurer ton niveau."}
             </p>
             <CandidateDiagnosticRunner track={data.track} enabled={data.ready} />
