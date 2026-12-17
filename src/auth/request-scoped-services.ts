@@ -11,6 +11,8 @@ import { createNeonCandidateQcmService } from "../planning/neon-candidate-qcm-se
 import { createNeonCandidateAccountService } from "../planning/neon-candidate-account-service";
 import { createNeonCandidateDiagnosticService } from "../planning/neon-candidate-diagnostic-service";
 import { createNeonCandidateDiagnosticSessionService } from "../planning/neon-candidate-diagnostic-session-service";
+import { createNeonCandidateProgramProposalRepository } from "./neon-candidate-program-proposal-repository";
+import { createCandidateProgramProposalService } from "../planning/candidate-program-proposal-service";
 import { createNeonEditorialQcmService } from "../planning/editorial-qcm-service";
 import { createNeonEditorialAdminService } from "./neon-editorial-admin-service-factory";
 export function createRequestScopedServices(input: { pool: Pool; auth: BetterAuthConfiguration; getRequestHeaders?: RequestHeadersProvider }) {
@@ -21,7 +23,8 @@ export function createRequestScopedServices(input: { pool: Pool; auth: BetterAut
   const candidateDiagnosticRepository = createNeonCandidateDiagnosticRepository(input.pool);
   const candidateDiagnosticService = createNeonCandidateDiagnosticService({ authenticator, repository: candidateDiagnosticRepository });
   const candidateDiagnosticSessionService = createNeonCandidateDiagnosticSessionService({ authenticator, readinessService: candidateDiagnosticService, bankRepository: createNeonCandidateDiagnosticBankRepository(input.pool), sessionRepository: createNeonCandidateDiagnosticSessionRepository(input.pool) });
+  const candidateProgramProposalService = createCandidateProgramProposalService({ authenticator, accountRepository: createNeonCandidateAccountRepository(input.pool), proposalRepository: createNeonCandidateProgramProposalRepository(input.pool) });
   const editorialAdminService = createNeonEditorialAdminService(input.pool, authenticator);
   const editorialQcmService = createNeonEditorialQcmService({ authenticator, repository: createNeonEditorialReportRepository(input.pool) });
-  return Object.freeze({ auth, authenticator, candidateQcmService, candidateAccountService, candidateDiagnosticService, candidateDiagnosticSessionService, editorialQcmService, editorialAdminService });
+  return Object.freeze({ auth, authenticator, candidateQcmService, candidateAccountService, candidateDiagnosticService, candidateDiagnosticSessionService, candidateProgramProposalService, editorialQcmService, editorialAdminService });
 }

@@ -109,3 +109,13 @@ Les étapes nécessitant des ressources externes (compte Cloudflare, base Neon d
 - Le générateur initial accepte maintenant un résultat diagnostique en entrée : il agrège les réussites par chapitre et donne la priorité aux chapitres les plus fragiles. Les évaluations longitudinales issues des entraînements QCM conservent la priorité lorsqu'elles existent ; un diagnostic ponctuel ne déclare jamais un chapitre maîtrisé.
 - L'interface reprend automatiquement une session active à son chargement. Le message de couverture a été actualisé pour indiquer que le diagnostic est lançable lorsque les conditions sont réunies.
 - Limite : le résultat persisté n'est pas encore transmis automatiquement au générateur depuis le parcours candidat. La collecte des disponibilités, la persistance de la proposition et son approbation explicite restent à raccorder. Pas de déploiement, et aucune migration réelle appliquée.
+
+
+## Proposition de programme candidat — évolution du 17/12/2026
+
+- La branche `product/candidate-program-proposals` ajoute une proposition persistée à partir de la préparation active, de la date prévisionnelle, des disponibilités, du volume hebdomadaire et du diagnostic terminé de la même voie.
+- Le programme est stocké comme un instantané JSON immuable avec un statut `pending_approval`, `approved` ou `superseded`. Il ne devient pas actif à la génération.
+- Le candidat dispose d'un écran de revue semaine par semaine et d'une action explicite d'approbation. L'approbation est refusée si la préparation n'est plus active.
+- Les routes sont limitées à l'utilisateur Better Auth côté serveur ; le navigateur ne fournit aucun identifiant de candidat.
+- Migration Neon 0008 et smoke test PostgreSQL ajoutés. Ils doivent être exécutés en CI puis sur un staging Neon avant validation fonctionnelle.
+- Limites : aucune modification manuelle des séances, replanification ou validation pédagogique experte n'est incluse. Pas de déploiement ni de migration réelle appliquée.

@@ -5,7 +5,8 @@ vi.mock("@/auth/neon-candidate-service", () => ({
   neonCandidateQcmService: { submitReport: mocks.report },
   neonCandidateAccountService: {},
   neonCandidateDiagnosticService: {},
-  neonCandidateDiagnosticSessionService: {}
+  neonCandidateDiagnosticSessionService: {},
+  neonCandidateProgramProposalService: {}
 }));
 
 import { POST } from "./route";

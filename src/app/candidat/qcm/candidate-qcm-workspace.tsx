@@ -278,7 +278,7 @@ export function CandidateQcmWorkspace() {
         <p className="eyebrow">ESPACE CANDIDAT · ENTRAÎNEMENT</p>
         <h1>À toi de jouer.</h1>
         <p>Les questions sont sélectionnées dans la banque publiée correspondant à ton parcours. Le corrigé reste caché jusqu'à la validation de ta réponse.</p>
-        <div className="heroActions"><Link className="secondaryLink" href="/candidat/diagnostic">Consulter le diagnostic de départ</Link></div>
+        <div className="heroActions"><Link className="secondaryLink" href="/candidat/diagnostic">Consulter le diagnostic de départ</Link><Link className="secondaryLink" href="/candidat/programme">Mon programme personnalisé</Link></div>
       </section>
       {!sessionId ? (
         <section className="qcmCard">

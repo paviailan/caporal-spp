@@ -25,7 +25,8 @@ vi.mock("./neon-candidate-service", () => ({
   neonCandidateQcmService: { marker: "node-candidate" },
   neonCandidateAccountService: { marker: "node-candidate-account" },
   neonCandidateDiagnosticService: { marker: "node-candidate-diagnostic" },
-  neonCandidateDiagnosticSessionService: { marker: "node-candidate-diagnostic-session" }
+  neonCandidateDiagnosticSessionService: { marker: "node-candidate-diagnostic-session" },
+  neonCandidateProgramProposalService: { marker: "node-candidate-program-proposal" }
 }));
 
 import { getRequestServices } from "./request-runtime";
