@@ -2,7 +2,7 @@
 
 ## Contrat V1
 
-Le générateur initial reçoit un parcours, une date de début, une date de concours, un catalogue de chapitres validé, des disponibilités hebdomadaires et, si disponibles, les évaluations de maîtrise par chapitre. Le catalogue versionné est fourni par `getTrackPedagogicalCatalog(track)` et son adaptateur `getProgramChapters(track)` dans `src/planning/catalog.ts`. Il produit un programme candidat déterministe découpé par semaines et séances.
+Le générateur initial reçoit un parcours, une date de début, une date de concours, un catalogue de chapitres validé, des disponibilités hebdomadaires et, si disponibles, les évaluations de maîtrise par chapitre et le résultat du diagnostic initial. Le catalogue versionné est fourni par `getTrackPedagogicalCatalog(track)` et son adaptateur `getProgramChapters(track)` dans `src/planning/catalog.ts`. Il produit un programme candidat déterministe découpé par semaines et séances.
 
 ### Phases pédagogiques
 
@@ -29,7 +29,7 @@ Le générateur reçoit une politique d’examen blanc propre au parcours : sema
 
 ### Limites connues de cette première version
 
-Le générateur répartit les temps pédagogiques estimés du catalogue, attribue une phase indicative à chaque semaine, ajoute des révisions espacées et peut planifier les examens blancs et la préparation orale à partir de politiques versionnées. Le module de préparation physique n'est pas encore planifié. Le générateur n'est pas encore raccordé à la persistance, au parcours d'onboarding, au diagnostic de l'interface ni au moteur hebdomadaire. Les durées, priorités et seuils pédagogiques du catalogue devront être calibrés avec des formateurs et experts.
+Le générateur répartit les temps pédagogiques estimés du catalogue, attribue une phase indicative à chaque semaine, ajoute des révisions espacées et peut planifier les examens blancs et la préparation orale à partir de politiques versionnées. Le module de préparation physique n'est pas encore planifié. Le générateur accepte désormais le résultat du diagnostic initial comme signal de priorisation pur et déterministe. Le raccordement de bout en bout entre la session diagnostique persistée, la collecte des disponibilités, la création d'une proposition persistée et sa validation explicite par le candidat reste à réaliser. Les durées, priorités et seuils pédagogiques du catalogue devront être calibrés avec des formateurs et experts.
 
 ## Référentiel réglementaire des examens blancs
 
@@ -40,7 +40,7 @@ Le module `official-exam-policy.ts` conserve une politique versionnée et sourc�
 Les durées et intitulés sont reliés au décret n° 2020-1474, article 2, et les programmes de la seconde épreuve à l'arrêté du 30 novembre 2020, articles 1 et 2. Les références, dates de publication, dates d'effet, URLs et date de vérification sont conservées dans le code. L'arrêté d'ouverture et les consignes propres à chaque session doivent toutefois être contrôlés avant utilisation réelle : le référentiel national ne remplace pas les précisions de l'autorité organisatrice.
 
 - À partir de quatre semaines, la répartition des phases garantit une phase de fondations, d'application, de consolidation puis de révision finale. Sur les périodes plus courtes, seules les phases compatibles avec la durée sont affichées.
-- Lorsqu'un bilan de maîtrise existe, le score de priorité calculé à partir des résultats, erreurs récurrentes et de l'importance du chapitre pilote l'ordre de programmation. Sans bilan, le moteur utilise l'importance éditoriale du catalogue.
+- Lorsqu'un bilan de maîtrise existe, le score de priorité calculé à partir des résultats, erreurs récurrentes et de l'importance du chapitre pilote l'ordre de programmation. À défaut, le résultat du diagnostic initial peut classer les chapitres selon le taux de réussite agrégé de leurs objectifs : les chapitres les moins réussis passent en priorité. Le diagnostic reste une mesure ponctuelle et ne déclare jamais un chapitre maîtrisé ; les évaluations longitudinales issues des entraînements QCM restent prioritaires. Sans aucune de ces données, le moteur utilise l'importance éditoriale du catalogue.
 
 ## Préparation orale (optionnelle)
 
