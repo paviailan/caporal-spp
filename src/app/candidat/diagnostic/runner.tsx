@@ -30,6 +30,8 @@ export function CandidateDiagnosticRunner({ track, enabled }: { track: "external
   const [error, setError] = useState("");
   const [initialized, setInitialized] = useState(false);
   const answers = useMemo(() => new Map((session?.answers ?? []).map(answer => [answer.questionId, answer.selectedOptionId])), [session]);
+  const currentQuestion = session?.questions[index];
+  const selected = currentQuestion ? answers.get(currentQuestion.questionId) : undefined;
   async function loadActive() {
     setLoading(true); setError("");
     try {
@@ -86,8 +88,6 @@ export function CandidateDiagnosticRunner({ track, enabled }: { track: "external
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible d'abandonner le diagnostic."); }
     finally { setBusy(false); }
   }
-  const currentQuestion = session?.questions[index];
-  const selected = currentQuestion ? answers.get(currentQuestion.questionId) : undefined;
   if (!enabled) return null;
   return (
     <section className="diagnosticDomain" aria-labelledby="diagnosticRunnerTitle">
