@@ -5,7 +5,8 @@ vi.mock("@/auth/neon-candidate-service", () => ({
   neonCandidateQcmService: { getProgress: mocks.progress },
   neonCandidateAccountService: {},
   neonCandidateDiagnosticService: {},
-  neonCandidateDiagnosticSessionService: {}
+  neonCandidateDiagnosticSessionService: {},
+  neonCandidateProgramProposalService: {}
 }));
 
 import { GET } from "./route";
