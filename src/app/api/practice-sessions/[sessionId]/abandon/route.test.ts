@@ -5,7 +5,8 @@ vi.mock("@/auth/neon-candidate-service", () => ({
   neonCandidateQcmService: { abandonSession: mocks.abandon },
   neonCandidateAccountService: {},
   neonCandidateDiagnosticService: {},
-  neonCandidateDiagnosticSessionService: {}
+  neonCandidateDiagnosticSessionService: {},
+  neonCandidateProgramProposalService: {}
 }));
 
 import { POST } from "./route";
