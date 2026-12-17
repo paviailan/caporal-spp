@@ -33,7 +33,7 @@ function fixture(authenticated = userId, ready = true) {
 }
 describe("candidate initial diagnostic session service", () => {
   it("requires authentication and never accepts a candidate ID from input", async () => {
-    const f = fixture(undefined);
+    const f = fixture(null);
     expect((await f.service.startSession("external-classic")).status).toBe(401);
     expect(f.calls.start).not.toHaveBeenCalled();
   });
