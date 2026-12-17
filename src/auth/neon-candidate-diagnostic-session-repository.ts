@@ -112,6 +112,9 @@ export function createNeonCandidateDiagnosticSessionRepository(pool: DiagnosticP
         throw new CandidateDiagnosticValidationError("Le diagnostic doit contenir entre 1 et 100 questions.");
       }
       // Validate metadata and track before any database write.
+      if (questions.some(question => question.track !== track)) {
+        throw new CandidateDiagnosticValidationError("Toutes les questions doivent appartenir à la voie active du candidat.");
+      }
       buildDiagnosticQuestionSet(track, questions, questions.length);
       return transaction(pool, async client => {
         const preparation = await client.query(
