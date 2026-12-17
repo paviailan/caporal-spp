@@ -17,7 +17,8 @@ create table app_private.candidate_program_proposals (
     references app_private.candidate_diagnostic_sessions(id, candidate_id, track_id) on delete restrict,
   constraint candidate_program_approval_consistency check (
     (status = 'approved' and approved_at is not null)
-    or (status <> 'approved' and approved_at is null)
+    or (status = 'pending_approval' and approved_at is null)
+    or status = 'superseded'
   )
 );
 
