@@ -21,7 +21,7 @@ function parseAnswer(body: unknown): { questionId: string; selectedOptionId: str
   const value = body as Record<string, unknown>;
   if (Object.keys(value).some(key => !["questionId", "selectedOptionId"].includes(key))) return null;
   if (typeof value.questionId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.questionId)
-    || typeof value.selectedOptionId !== "string" || !/^[0-9a-f-]{36}$/i.test(value.selectedOptionId)) return null;
+    || typeof value.selectedOptionId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.selectedOptionId)) return null;
   return { questionId: value.questionId, selectedOptionId: value.selectedOptionId };
 }
 function mapError(error: unknown): Result {
@@ -59,7 +59,12 @@ export function createNeonCandidateDiagnosticSessionService(input: {
       if (!examTrack) return fail(400, "invalid_track", "La voie de concours est invalide.");
       return execute(async candidateId => {
         const active = await input.sessionRepository.getActiveSession(candidateId);
-        if (active) return { status: 200, data: active };
+        if (active) {
+          if (active.track !== examTrack) {
+            throw Object.assign(new Error("Une session de diagnostic active existe pour une autre voie. Terminez-la ou abandonnez-la avant de changer de préparation."), { name: "CandidateDiagnosticConflictError" });
+          }
+          return { status: 200, data: active };
+        }
         const readiness = await input.readinessService.getReadiness(examTrack);
         if (readiness.status !== 200 || !readiness.body.data?.ready) {
           throw Object.assign(new Error(readiness.body.error?.message ?? "La banque de questions n'est pas encore suffisamment complète pour lancer le diagnostic."), { name: "CandidateDiagnosticConflictError" });
