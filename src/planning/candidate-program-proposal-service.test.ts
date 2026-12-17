@@ -64,7 +64,7 @@ describe("candidate programme proposal service", () => {
     expect(f.calls.create).toHaveBeenCalledOnce();
     const input = f.calls.create.mock.calls[0][0];
     expect(input).toMatchObject({
-      candidateId, preparationId: preparation.id, diagnosticSessionId: diagnosticId,
+      candidateId, preparationId: preparation.id, preparationVersion: preparation.version, diagnosticSessionId: diagnosticId,
       track: "external-classic",
       program: { track: "external-classic", startDate: "2026-12-17", examDate: "2027-06-30" }
     });
