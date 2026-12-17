@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 type Option = { id: string; text: string };
 type Question = {
@@ -32,7 +32,7 @@ export function CandidateDiagnosticRunner({ track, enabled }: { track: "external
   const answers = useMemo(() => new Map((session?.answers ?? []).map(answer => [answer.questionId, answer.selectedOptionId])), [session]);
   const currentQuestion = session?.questions[index];
   const selected = currentQuestion ? answers.get(currentQuestion.questionId) : undefined;
-  async function loadActive() {
+  const loadActive = useCallback(async () => {
     setLoading(true); setError("");
     try {
       const data = await readJson(await fetch("/api/candidate/diagnostic", { credentials: "same-origin", cache: "no-store" }));
@@ -40,7 +40,8 @@ export function CandidateDiagnosticRunner({ track, enabled }: { track: "external
       setIndex(0);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible de charger le diagnostic."); }
     finally { setLoading(false); setInitialized(true); }
-  }
+  }, []);
+  useEffect(() => { if (enabled) void loadActive(); }, [enabled, loadActive]);
   async function start() {
     setBusy(true); setError("");
     try {
@@ -92,7 +93,7 @@ export function CandidateDiagnosticRunner({ track, enabled }: { track: "external
   return (
     <section className="diagnosticDomain" aria-labelledby="diagnosticRunnerTitle">
       <div className="diagnosticDomainHeader"><h2 id="diagnosticRunnerTitle">Ton évaluation initiale</h2><span>{session ? `${session.answers.length}/${session.questions.length}` : "Prêt"}</span></div>
-      {!initialized ? <button type="button" className="primaryButton" disabled={loading} onClick={() => void loadActive()}>{loading ? "Chargement…" : "Vérifier mon diagnostic en cours"}</button> : null}
+      {!initialized ? <p className="onboardingHint" role="status">{loading ? "Recherche d’un diagnostic en cours…" : "Chargement du diagnostic…"}</p> : null}
       {error ? <p role="alert" className="authError">{error}</p> : null}
       {initialized && !session ? (
         <div>
