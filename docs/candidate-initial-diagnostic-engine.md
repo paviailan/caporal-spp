@@ -39,3 +39,20 @@ Le résultat restitue le nombre de questions prévues et répondues, le nombre d
 
 ## Limites et sécurité
 Le stockage du corrigé dans la base n'autorise jamais son exposition au candidat avant la finalisation. Les seuils de niveau sont indicatifs et devront être validés pédagogiquement. Les migrations sont versionnées mais doivent être appliquées manuellement après revue ; aucune donnée de production ou session réelle n'a été créée.
+
+
+## Parcours HTTP et interface — PR API candidate
+
+La PR de parcours API ajoute :
+- `GET /api/candidate/diagnostic` : retrouver le diagnostic actif du candidat authentifié ;
+- `POST /api/candidate/diagnostic` : démarrer ou retrouver un diagnostic actif, après contrôle de la couverture pédagogique ;
+- `GET /api/candidate/diagnostic/:sessionId` : relire une session appartenant au candidat ;
+- `POST /api/candidate/diagnostic/:sessionId/answers` : enregistrer une réponse ;
+- `POST /api/candidate/diagnostic/:sessionId/complete` : calculer le bilan lorsque toutes les questions ont une réponse ;
+- `POST /api/candidate/diagnostic/:sessionId/abandon` : abandonner la session active.
+
+La banque de questions est lue uniquement depuis les questions publiées et leur version courante. L'instantané complet (dont le corrigé) reste interne au serveur ; la réponse API expose uniquement la projection sans corrigé. L'identité candidat est obtenue via Better Auth côté serveur, jamais depuis le JSON client.
+
+L'écran de diagnostic permet de démarrer, reprendre, répondre avec sauvegarde automatique, naviguer entre questions, terminer et consulter le résultat par objectif. Le diagnostic reste bloqué tant que les couvertures chapitre et objectif ne sont pas prêtes.
+
+Tests ajoutés pour le service authentifié, la route de démarrage, la lecture de banque et les cas de finalisation incomplète. Les contrôles CI doivent confirmer la compilation et les tests avant toute validation. Le parcours de génération/validation du programme personnalisé n'est pas encore relié.
