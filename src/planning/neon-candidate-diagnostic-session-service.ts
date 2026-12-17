@@ -25,7 +25,7 @@ function parseAnswer(body: unknown): { questionId: string; selectedOptionId: str
   return { questionId: value.questionId, selectedOptionId: value.selectedOptionId };
 }
 function mapError(error: unknown): Result {
-  const name = error instanceof Error ? error.constructor.name : "";
+  const name = error instanceof Error ? error.name : "";
   if (name === "CandidateDiagnosticValidationError") return fail(400, "invalid_request", (error as Error).message);
   if (name === "CandidateDiagnosticNotFoundError") return fail(404, "not_found", "Diagnostic introuvable.");
   if (name === "CandidateDiagnosticConflictError" || (error && typeof error === "object" && "code" in error && (error as { code?: unknown }).code === "23505")) return fail(409, "conflict", name === "CandidateDiagnosticConflictError" ? (error as Error).message : "Un diagnostic est déjà actif pour ce compte.");
