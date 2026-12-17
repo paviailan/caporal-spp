@@ -37,6 +37,13 @@ describe("candidate initial diagnostic session service", () => {
     expect((await f.service.startSession("external-classic")).status).toBe(401);
     expect(f.calls.start).not.toHaveBeenCalled();
   });
+  it("does not resume an active diagnostic from another exam track", async () => {
+    const f = fixture();
+    f.calls.active.mockResolvedValue({ id: "session", track: "external-spv" });
+    expect((await f.service.startSession("external-classic")).status).toBe(409);
+    expect(f.calls.bank).not.toHaveBeenCalled();
+    expect(f.calls.start).not.toHaveBeenCalled();
+  });
   it("blocks starting when the editorial bank is not ready", async () => {
     const f = fixture(userId, false);
     expect((await f.service.startSession("external-classic")).status).toBe(409);
@@ -56,6 +63,7 @@ describe("candidate initial diagnostic session service", () => {
     const f = fixture();
     expect((await f.service.startSession("internal")).status).toBe(400);
     expect((await f.service.submitAnswer("bad-id", {})).status).toBe(400);
+    expect((await f.service.submitAnswer("40000000-0000-4000-8000-000000000001", { questionId: qid, selectedOptionId: "------------------------------------" })).status).toBe(400);
     expect(f.calls.answer).not.toHaveBeenCalled();
   });
   it("scopes answer, retrieval, completion and abandonment to authenticated user", async () => {
