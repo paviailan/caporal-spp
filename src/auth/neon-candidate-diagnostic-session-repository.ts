@@ -135,6 +135,31 @@ export function createNeonCandidateDiagnosticSessionRepository(pool: DiagnosticP
       });
     },
 
+    async getActiveSession(candidateId: string): Promise<CandidateDiagnosticSession | null> {
+      const client = await pool.connect();
+      try {
+        const session = await client.query(
+          `select id, track_id, status, question_snapshot, result_snapshot, started_at, completed_at
+             from app_private.candidate_diagnostic_sessions
+            where candidate_id = $1::uuid and status = 'active'
+            order by started_at desc, id desc
+            limit 1`,
+          [candidateId]
+        );
+        if (!session.rows[0]) return null;
+        const answers = await client.query(
+          `select question_id, selected_option_id
+             from app_private.candidate_diagnostic_answers
+            where session_id = $1::uuid and candidate_id = $2::uuid
+            order by answered_at, id`,
+          [session.rows[0].id, candidateId]
+        );
+        return mapSession(session.rows[0], parseAnswers(answers.rows));
+      } finally {
+        client.release();
+      }
+    },
+
     async getSession(candidateId: string, sessionId: string): Promise<CandidateDiagnosticSession> {
       const client = await pool.connect();
       try {
@@ -200,6 +225,29 @@ export function createNeonCandidateDiagnosticSessionRepository(pool: DiagnosticP
           [input.sessionId, input.candidateId]
         );
         return { answeredCount: Number(count.rows[0]?.answered_count ?? 0), totalQuestions: snapshot.length };
+      });
+    },
+
+    async abandonSession(candidateId: string, sessionId: string): Promise<void> {
+      return transaction(pool, async client => {
+        const updated = await client.query(
+          `update app_private.candidate_diagnostic_sessions
+              set status = 'abandoned', completed_at = now()
+            where id = $1::uuid and candidate_id = $2::uuid and status = 'active'
+            returning id`,
+          [sessionId, candidateId]
+        );
+        if (updated.rows[0]) return;
+        const existing = await client.query(
+          `select status from app_private.candidate_diagnostic_sessions
+            where id = $1::uuid and candidate_id = $2::uuid
+            for share`,
+          [sessionId, candidateId]
+        );
+        if (!existing.rows[0]) throw new CandidateDiagnosticNotFoundError("Diagnostic introuvable.");
+        if (existing.rows[0].status !== "abandoned") {
+          throw new CandidateDiagnosticConflictError("Un diagnostic terminé ne peut pas être abandonné.");
+        }
       });
     },
 
