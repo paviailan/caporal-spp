@@ -138,6 +138,7 @@ export function CandidateDiagnosticRunner({ track, enabled }: { track: "external
             </li>
           ))}</ul>
           <p className="onboardingHint">{session.result.notice}</p>
+          <a className="primaryButton" href="/candidat/programme">Construire mon programme personnalisé</a>
         </div>
       ) : null}
     </section>
