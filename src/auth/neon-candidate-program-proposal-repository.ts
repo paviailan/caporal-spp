@@ -157,6 +157,14 @@ export function createNeonCandidateProgramProposalRepository(pool: NeonCandidate
           if (!exists.rows[0]) throw new CandidateProgramProposalNotFoundError("Proposition de programme introuvable.");
           throw new CandidateProgramProposalConflictError("Cette proposition n'est plus en attente de validation.");
         }
+        const activePreparation = await client.query(
+          `select id from app_private.candidate_preparations
+            where id = $1::uuid and candidate_id = $2::uuid and status = 'active'`,
+          [selected.rows[0].preparation_id, candidateId]
+        );
+        if (!activePreparation.rows[0]) {
+          throw new CandidateProgramProposalConflictError("Cette préparation n'est plus active. Générez un nouveau programme depuis votre préparation actuelle.");
+        }
         await client.query(
           `update app_private.candidate_program_proposals set status = 'superseded'
             where preparation_id = $1::uuid and candidate_id = $2::uuid and status = 'approved'`,
