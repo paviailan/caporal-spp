@@ -354,3 +354,40 @@ footer { border-top:1px solid var(--line); padding-top:22px; color:var(--muted);
   background: var(--surface, #fff); color: inherit; cursor: pointer;
 }
 .diagnosticRunnerActions button:disabled { cursor: not-allowed; opacity: .45; }
+
+/* Candidate programme proposal review */
+.programPanel { width:min(920px,100%); margin:30px auto; }
+.programEmpty { margin-top:24px; padding:22px; border:1px solid var(--line); border-radius:14px; background:#fffef9; }
+.programEmpty h2 { margin:0 0 8px; font-size:18px; }
+.programEmpty p,.programApproval p { color:var(--muted); font-size:12px; line-height:1.6; }
+.programStatus { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:24px; padding:15px 17px; border-radius:12px; background:#f7f6ef; }
+.programStatus span { font-size:12px; font-weight:800; }
+.programStatus strong { font-size:13px; }
+.programKpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:14px 0 20px; }
+.programKpis>div { padding:13px; border:1px solid var(--line); border-radius:11px; }
+.programKpis small,.programKpis strong { display:block; }
+.programKpis small { color:var(--muted); font-size:10px; }
+.programKpis strong { margin-top:6px; font-size:13px; }
+.programWarnings { margin:14px 0; padding:14px; border:1px solid #e8c7a8; border-radius:11px; background:#fff8f1; font-size:12px; }
+.programWarnings p { margin:7px 0 0; color:#79543d; }
+.programWeeks { display:grid; gap:12px; margin-top:18px; }
+.programWeek { border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+.programWeek>header { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:13px 15px; background:#f7f6ef; }
+.programWeek>header div,.programSession>div { display:grid; gap:4px; }
+.programWeek>header small,.programSession small { color:var(--muted); font-size:10px; }
+.programWeek>header strong { font-size:12px; }
+.programWeek>header>b { white-space:nowrap; font-size:11px; }
+.programSession { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 15px; border-top:1px solid var(--line); }
+.programSession strong { font-size:12px; }
+.programSession>b { white-space:nowrap; font-size:11px; }
+.programApproval { margin-top:20px; padding-top:16px; border-top:1px solid var(--line); }
+.programActions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:12px; }
+.programActions .secondaryButton { min-height:42px; padding:10px 15px; border:1px solid var(--line); border-radius:10px; background:white; color:var(--wine); font:inherit; font-size:12px; font-weight:800; cursor:pointer; }
+.programActions button:disabled { opacity:.5; cursor:not-allowed; }
+@media(max-width:700px) {
+  .programPanel { margin-top:42px; padding:20px; }
+  .programKpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .programWeek>header { align-items:flex-start; flex-direction:column; }
+  .programActions { align-items:stretch; flex-direction:column; }
+  .programActions>* { width:100%; text-align:center; }
+}
