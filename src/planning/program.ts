@@ -251,7 +251,7 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
     assessmentByChapter.set(assessment.chapterId, assessment);
   }
 
-  const diagnosticPriorityByChapter = new Map<string, number>();
+  const diagnosticEvidenceByChapter = new Map<string, { weightedCorrect: number; answered: number }>();
   if (input.initialDiagnostic !== undefined) {
     const diagnostic = input.initialDiagnostic;
     if (diagnostic.track !== input.track || !Array.isArray(diagnostic.objectives)) {
@@ -272,16 +272,19 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
       }
       if (knownObjectiveIds.has(objective.objectiveId)) throw new Error("Initial diagnostic objective IDs must be unique");
       knownObjectiveIds.add(objective.objectiveId);
-      const group = diagnosticPriorityByChapter.get(objective.chapterId) ?? { weightedCorrect: 0, answered: 0 };
+      const group = diagnosticEvidenceByChapter.get(objective.chapterId) ?? { weightedCorrect: 0, answered: 0 };
       group.weightedCorrect += objective.correctCount;
       group.answered += objective.answeredCount;
-      diagnosticPriorityByChapter.set(objective.chapterId, group);
+      diagnosticEvidenceByChapter.set(objective.chapterId, group);
     }
-    for (const [chapterId, evidence] of diagnosticPriorityByChapter) {
-      if (evidence.answered > 0) {
-        diagnosticPriorityByChapter.set(chapterId, 100 * (1 - evidence.weightedCorrect / evidence.answered));
-      }
+  }
+  const diagnosticPriorityByChapter = new Map<string, number>();
+  for (const [chapterId, evidence] of diagnosticEvidenceByChapter) {
+    if (evidence.answered > 0) {
+      diagnosticPriorityByChapter.set(chapterId, 100 * (1 - evidence.weightedCorrect / evidence.answered));
     }
+  }
+  if (input.initialDiagnostic !== undefined) {
   }
 
   const priorities = new Map<string, number>();
