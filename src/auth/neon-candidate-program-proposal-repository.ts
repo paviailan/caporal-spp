@@ -23,7 +23,7 @@ export class CandidateProgramProposalNotFoundError extends Error {}
 export class CandidateProgramProposalConflictError extends Error {}
 export interface CandidateProgramProposalRepository {
   getLatestCompletedDiagnostic(candidateId: string, track: ExamTrack): Promise<CompletedDiagnosticForProgram | null>;
-  createProposal(input: { candidateId: string; preparationId: string; diagnosticSessionId: string; track: ExamTrack; program: InitialProgram }): Promise<CandidateProgramProposal>;
+  createProposal(input: { candidateId: string; preparationId: string; preparationVersion: number; diagnosticSessionId: string; track: ExamTrack; program: InitialProgram }): Promise<CandidateProgramProposal>;
   getLatestProposal(candidateId: string): Promise<CandidateProgramProposal | null>;
   approveProposal(candidateId: string, proposalId: string): Promise<CandidateProgramProposal>;
 }
@@ -101,9 +101,9 @@ export function createNeonCandidateProgramProposalRepository(pool: NeonCandidate
         if (!owner.rows[0]) throw new CandidateProgramProposalNotFoundError("Profil candidat introuvable.");
         const preparation = await client.query(
           `select id from app_private.candidate_preparations
-            where id = $1::uuid and candidate_id = $2::uuid and track = $3 and status = 'active'
+            where id = $1::uuid and candidate_id = $2::uuid and track = $3 and version = $4 and status = 'active'
             for share`,
-          [input.preparationId, input.candidateId, input.track]
+          [input.preparationId, input.candidateId, input.track, input.preparationVersion]
         );
         if (!preparation.rows[0]) throw new CandidateProgramProposalConflictError("La préparation active a changé. Rechargez votre espace.");
         const diagnostic = await client.query(
