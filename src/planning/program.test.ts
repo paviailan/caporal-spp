@@ -116,6 +116,56 @@ describe("generateInitialProgram", () => {
     expect(firstLearning?.chapterId).toBe("Z");
   });
 
+  it("uses initial diagnostic accuracy to prioritize weaker chapters without overriding longitudinal assessments", () => {
+    const diagnostic = {
+      track: "external-classic" as const,
+      totalQuestions: 4, answeredQuestions: 4, correctAnswers: 3, accuracyPercent: 75,
+      notice: "Résultat initial.",
+      objectives: [
+        { objectiveId: "A-OBJ", chapterId: "A", questionCount: 2, answeredCount: 2, correctCount: 2, accuracyPercent: 100, evidence: "initial" as const },
+        { objectiveId: "Z-OBJ", chapterId: "Z", questionCount: 2, answeredCount: 2, correctCount: 1, accuracyPercent: 50, evidence: "initial" as const }
+      ]
+    };
+    const generated = generateInitialProgram({
+      ...base,
+      examDate: "2026-12-13",
+      availability: [{ weekday: 1, minutes: 60 }],
+      chapters: [
+        { id: "A", track: "external-classic", domain: "maths", title: "Chapitre A", estimatedMinutes: 20, importance: 5 },
+        { id: "Z", track: "external-classic", domain: "maths", title: "Chapitre Z", estimatedMinutes: 20, importance: 1 }
+      ],
+      initialDiagnostic: diagnostic
+    });
+    const first = generated.weeks.flatMap(week => week.sessions).find(session => session.chapterId);
+    expect(first?.chapterId).toBe("Z");
+
+    const overridden = generateInitialProgram({
+      ...base,
+      examDate: "2026-12-13",
+      availability: [{ weekday: 1, minutes: 60 }],
+      chapters: [
+        { id: "A", track: "external-classic", domain: "maths", title: "Chapitre A", estimatedMinutes: 20, importance: 5 },
+        { id: "Z", track: "external-classic", domain: "maths", title: "Chapitre Z", estimatedMinutes: 20, importance: 1 }
+      ],
+      initialDiagnostic: diagnostic,
+      assessments: [
+        { track: "external-classic", chapterId: "A", status: "in-progress", priorityScore: 90 },
+        { track: "external-classic", chapterId: "Z", status: "in-progress", priorityScore: 10 }
+      ] as ChapterAssessment[]
+    });
+    const firstWithLongitudinalEvidence = overridden.weeks.flatMap(week => week.sessions).find(session => session.chapterId);
+    expect(firstWithLongitudinalEvidence?.chapterId).toBe("A");
+  });
+
+  it("rejects initial diagnostic results from another track or unknown chapters", () => {
+    const invalid = {
+      track: "external-spv" as const, totalQuestions: 1, answeredQuestions: 1, correctAnswers: 0,
+      accuracyPercent: 0, notice: "x",
+      objectives: [{ objectiveId: "X", chapterId: "MATH-01", questionCount: 1, answeredCount: 1, correctCount: 0, accuracyPercent: 0, evidence: "initial" as const }]
+    };
+    expect(() => generateInitialProgram({ ...base, initialDiagnostic: invalid })).toThrow(/match the programme track/);
+  });
+
   it("preserves prerequisite order when dependent chapters share a day", () => {
     const program = generateInitialProgram({
       ...base,
