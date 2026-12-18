@@ -135,7 +135,7 @@ describe("rescheduleProgramSession", () => {
       session("other-1", "2027-01-11", 60),
       session("other-2", "2027-01-11", 60)
     ]);
-    expect(() => move({ program, newDate: "2027-01-11", availability: [{ weekday: 1, minutes: 90 }, { weekday: 3, minutes: 600 }, { weekday: 6, minutes: 90 }] }))
+    expect(() => move({ program, newDate: "2027-01-11", availability: [{ weekday: 1, minutes: 600 }, { weekday: 3, minutes: 600 }, { weekday: 6, minutes: 90 }] }))
       .toThrow(expect.objectContaining<Partial<ProgramReschedulingError>>({ code: "weekly_capacity_exceeded" }));
   });
 
