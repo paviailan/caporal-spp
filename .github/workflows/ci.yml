@@ -54,6 +54,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm ci
       - name: Bootstrap minimal Supabase Auth schema
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/bootstrap.sql
       - name: Apply QCM migrations to disposable PostgreSQL
@@ -64,3 +70,7 @@ jobs:
           done
       - name: Run QCM schema, transaction and RLS smoke tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/qcm_schema_smoke.sql
+      - name: Run Better Auth PostgreSQL lifecycle integration tests
+        run: npm run test:auth-integration
+        env:
+          AUTH_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
