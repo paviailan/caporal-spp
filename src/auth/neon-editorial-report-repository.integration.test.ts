@@ -42,9 +42,13 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
     const candidatePracticeMigration = await readFile(
       new URL("../../database/neon/migrations/0003_candidate_practice.sql", import.meta.url), "utf8"
     );
+    const pendingDeliveryMigration = await readFile(
+      new URL("../../database/neon/migrations/0004_one_pending_candidate_delivery.sql", import.meta.url), "utf8"
+    );
     await pool.query(roleMigration);
     await pool.query(qcmMigration);
     await pool.query(candidatePracticeMigration);
+    await pool.query(pendingDeliveryMigration);
 
     await pool.query('insert into auth."user" (id) values ($1), ($2)', [editorId, candidateId]);
     await pool.query(
@@ -262,10 +266,13 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
 
     const issued = await candidateRepository.issueNextQuestion(candidateId, session.id);
     expect(issued).not.toBeNull();
+    if (!issued) throw new Error("Expected a published question to be issued");
+    const resumedDelivery = await candidateRepository.issueNextQuestion(candidateId, session.id);
+    expect(resumedDelivery?.deliveryToken).toBe(issued.deliveryToken);
+    expect(resumedDelivery?.question.id).toBe(issued.question.id);
     expect(JSON.stringify(issued)).not.toContain("correctOptionId");
     expect(JSON.stringify(issued)).not.toContain("explanation");
-    expect(issued?.question.options).toHaveLength(4);
-    if (!issued) throw new Error("Expected a published question to be issued");
+    expect(issued.question.options).toHaveLength(4);
 
     const wrongOption = optionIds[1];
     const idempotencyKey = "20000000-0000-4000-8000-000000000030";
