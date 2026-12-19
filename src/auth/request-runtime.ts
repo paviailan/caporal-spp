@@ -8,7 +8,7 @@ type ScopedServices = {
   admin: Pick<RuntimeServices, "editorialAdminService">;
   editorial: Pick<RuntimeServices, "editorialQcmService">;
   candidate: Pick<RuntimeServices, "candidateQcmService" | "candidateAccountService">;
-  diagnostic: Pick<RuntimeServices, "candidateDiagnosticService">;
+  diagnostic: Pick<RuntimeServices, "candidateDiagnosticService" | "candidateDiagnosticReadinessService">;
   program: Pick<RuntimeServices, "candidateProgramService">;
 };
 
@@ -39,7 +39,7 @@ async function getNodeRequestServices<S extends ServiceScope>(scope: S): Promise
     }
     case "diagnostic": {
       const module = await import("./neon-candidate-diagnostic-service");
-      return { candidateDiagnosticService: module.neonCandidateDiagnosticService } as ScopedServices[S];
+      return { candidateDiagnosticService: module.neonCandidateDiagnosticService, candidateDiagnosticReadinessService: module.neonCandidateDiagnosticReadinessService } as ScopedServices[S];
     }
     case "program": {
       const module = await import("./neon-candidate-program-service");

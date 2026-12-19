@@ -26,6 +26,7 @@ L'application doit accompagner le candidat de son diagnostic initial jusqu'aux r
 - Création de compte candidat et connexion par e-mail avec Better Auth.
 - Onboarding candidat : voie de concours, date cible facultative et disponibilités sauvegardées dans Neon.
 - Auto-positionnement initial par chapitre, distinct des résultats mesurés en QCM, avec sauvegarde et historique Neon.
+- Contrôle de couverture de la banque QCM publiée, par voie et par chapitre, pour préparer un futur diagnostic objectif sans confondre couverture et évaluation.
 - Générateur initial adapté à l'auto-positionnement : les déclarations orientent les priorités, sans être transformées en maîtrise mesurée.
 - Proposition de programme persistée dans Neon, revue par le candidat, approbation explicite et historique des versions.
 - Parcours QCM candidat : démarrage, reprise, réponse, correction, clôture et signalement d'une question.

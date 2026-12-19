@@ -1,8 +1,17 @@
 import type { CandidateDiagnosticRepository, CandidateDiagnosticTransaction, CandidateDiagnosticRecord } from "../planning/candidate-diagnostic-service";
 import type { CandidateDiagnosticResponse } from "../planning/candidate-diagnostic";
+import type { ExamTrack } from "../planning/types";
 import type { NeonCandidateClient, NeonCandidatePool } from "./neon-candidate-practice-repository";
 
 type Row = Record<string, unknown>;
+
+export interface CandidateDiagnosticReadinessSnapshot {
+  activePreparationTrack: ExamTrack | null;
+  publishedQuestionCounts: Record<string, number>;
+}
+export interface CandidateDiagnosticReadinessRepository {
+  getSnapshot(candidateId: string, track: ExamTrack): Promise<CandidateDiagnosticReadinessSnapshot>;
+}
 function requiredString(row: Row, key: string): string {
   const value = row[key];
   if (typeof value !== "string" || !value) throw new Error("PostgreSQL returned invalid " + key);
@@ -54,6 +63,37 @@ async function withTransaction<T>(
     }
     throw error;
   } finally { client.release(); }
+}
+
+
+async function withReadinessTransaction<T>(
+  pool: NeonCandidatePool,
+  candidateId: string,
+  operation: (client: NeonCandidateClient) => Promise<T>
+): Promise<T> {
+  const client = await pool.connect();
+  let active = false;
+  try {
+    await client.query("begin");
+    active = true;
+    const owner = await client.query('select id from auth."user" where id = $1::uuid for share', [candidateId]);
+    if (!owner.rows[0]) throw new Error("Authenticated candidate account was not found");
+    const result = await operation(client);
+    await client.query("commit");
+    active = false;
+    return result;
+  } catch (error) {
+    if (active) {
+      try { await client.query("rollback"); } catch { /* preserve original failure */ }
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+function validReadinessTrack(value: unknown): ExamTrack | null {
+  return value === "external-classic" || value === "external-spv" ? value : null;
 }
 
 function createTransaction(client: NeonCandidateClient, candidateId: string): CandidateDiagnosticTransaction {
@@ -132,10 +172,42 @@ function createTransaction(client: NeonCandidateClient, candidateId: string): Ca
   };
 }
 
-export function createNeonCandidateDiagnosticRepository(pool: NeonCandidatePool): CandidateDiagnosticRepository {
+export function createNeonCandidateDiagnosticRepository(
+  pool: NeonCandidatePool
+): CandidateDiagnosticRepository & CandidateDiagnosticReadinessRepository {
   return {
     withCandidateTransaction<T>(candidateId: string, operation: (transaction: CandidateDiagnosticTransaction) => Promise<T>) {
       return withTransaction(pool, candidateId, operation);
+    },
+    async getSnapshot(candidateId, track) {
+      return withReadinessTransaction(pool, candidateId, async client => {
+        const preparation = await client.query(
+          "select track from app_private.candidate_preparations where candidate_id = $1::uuid and status = 'active' order by created_at desc limit 1 for share",
+          [candidateId]
+        );
+        const activePreparationTrack = preparation.rows[0]
+          ? validReadinessTrack(preparation.rows[0].track)
+          : null;
+        const coverage = await client.query(
+          `select q.chapter_id, count(distinct q.id)::int as published_count
+             from app_private.questions q
+             join app_private.question_versions qv
+               on qv.question_id = q.id and qv.version = q.current_version
+            where q.track_id = $1 and q.status = 'published'
+            group by q.chapter_id`,
+          [track]
+        );
+        const publishedQuestionCounts: Record<string, number> = {};
+        for (const row of coverage.rows) {
+          const chapterId = requiredString(row, "chapter_id");
+          const count = Number(row.published_count);
+          if (!Number.isSafeInteger(count) || count < 0) {
+            throw new Error("PostgreSQL returned invalid published question count");
+          }
+          publishedQuestionCounts[chapterId] = count;
+        }
+        return { activePreparationTrack, publishedQuestionCounts };
+      });
     }
   };
 }
