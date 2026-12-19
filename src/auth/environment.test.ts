@@ -64,6 +64,29 @@ describe("parseAuthEnvironment", () => {
     })).toThrow("HTTPS outside localhost");
   });
 
+  it("rejects non-web protocols even on localhost", () => {
+    expect(() => parseAuthEnvironment({
+      ...base,
+      BETTER_AUTH_URL: "ftp://localhost:3000"
+    })).toThrow("must use HTTP or HTTPS");
+  });
+
+  it("rejects credentials, query strings and fragments in the canonical URL", () => {
+    for (const BETTER_AUTH_URL of [
+      "https://user:password@caporal.example.com",
+      "https://caporal.example.com?redirect=evil",
+      "https://caporal.example.com#fragment"
+    ]) {
+      expect(() => parseAuthEnvironment({ ...base, BETTER_AUTH_URL }))
+        .toThrow("must not contain credentials, query parameters or a fragment");
+    }
+  });
+
+  it("allows the IPv6 loopback address for local development", () => {
+    const result = parseAuthEnvironment({ ...base, BETTER_AUTH_URL: "http://[::1]:3000" });
+    expect(result.betterAuthUrl).toBe("http://[::1]:3000");
+  });
+
   it("does not include secret values in validation errors", () => {
     const secret = "super-private-secret-that-must-not-leak";
     try {

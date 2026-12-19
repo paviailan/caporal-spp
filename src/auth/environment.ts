@@ -68,10 +68,18 @@ export function parseAuthEnvironment(
   } catch {
     throw new AuthEnvironmentError("BETTER_AUTH_URL must be a valid absolute URL");
   }
+
+  const isLocalhost = ["localhost", "127.0.0.1", "[::1]"].includes(authUrl.hostname);
+  if (authUrl.protocol !== "https:" && authUrl.protocol !== "http:") {
+    throw new AuthEnvironmentError("BETTER_AUTH_URL must use HTTP or HTTPS");
+  }
+  if (authUrl.username || authUrl.password || authUrl.search || authUrl.hash) {
+    throw new AuthEnvironmentError("BETTER_AUTH_URL must not contain credentials, query parameters or a fragment");
+  }
   if (nodeEnv === "production" && authUrl.protocol !== "https:") {
     throw new AuthEnvironmentError("BETTER_AUTH_URL must use HTTPS in production");
   }
-  if (authUrl.protocol !== "https:" && authUrl.hostname !== "localhost" && authUrl.hostname !== "127.0.0.1") {
+  if (authUrl.protocol !== "https:" && !isLocalhost) {
     throw new AuthEnvironmentError("BETTER_AUTH_URL must use HTTPS outside localhost");
   }
 
