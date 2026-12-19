@@ -11,6 +11,8 @@ function repositoryWithRoles(roles: readonly string[]) {
       transactionCalls++;
       return operation({
       async getRolesForUser() { return roles; },
+      async appendQuestionEvent() {},
+      async recordQuestionReview() {},
       async listReports(filter) { return { items: [], total: 0, limit: filter.limit, offset: filter.offset }; },
       async getReport() { return null; },
       async getQuestion() { return null; },
