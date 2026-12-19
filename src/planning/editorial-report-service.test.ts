@@ -3,6 +3,8 @@ import { getTrackPedagogicalCatalog } from "./catalog";
 import {
   listQuestionReports,
   moveQuestionReportIntoReview,
+  publishEditorialQuestion,
+  reviewEditorialQuestion,
   resolveEditorialQuestionReport,
   type EditorialReportRepository,
   type EditorialReportTransaction,
@@ -82,6 +84,11 @@ function fixture(roles: readonly string[], options: {
     async listReports(filter) {
       return { items: [], total: 0, limit: filter.limit, offset: filter.offset };
     },
+    async recordQuestionReview(questionId, version, review) {
+      if (!storedQuestion || storedQuestion.id !== questionId || storedQuestion.currentVersion !== version) throw new Error("Question version conflict");
+      storedQuestion = { ...storedQuestion, reviews: [...storedQuestion.reviews, review] };
+    },
+    async appendQuestionEvent(event) { events.push(event as unknown as EditorialReportEvent); },
     async getReport(id) {
       calls.reportReads++;
       return id === reportId ? storedReport : null;
@@ -129,6 +136,49 @@ describe("transactional editorial report service", () => {
       repository: candidateDb.repository, authenticatedUserId: userId,
       filter: { limit: 10, offset: 0 }
     })).rejects.toThrow(/insufficient editorial permissions/);
+  });
+
+  it("enforces ordered source and pedagogical reviews and requires explicit publication", async () => {
+    const db = fixture(["editor"], { question: { ...question(), status: "draft", reviews: [] } });
+    await expect(reviewEditorialQuestion({
+      repository: db.repository, authenticatedUserId: userId, questionId: "Q-SERVICE-001",
+      stage: "pedagogical", decision: "approved", reviewedAt: eventAt
+    })).rejects.toThrow(/Source validation must be approved/);
+
+    const source = await reviewEditorialQuestion({
+      repository: db.repository, authenticatedUserId: userId, questionId: "Q-SERVICE-001",
+      stage: "source", decision: "approved", reviewedAt: eventAt
+    });
+    expect(source.status).toBe("pedagogical-review");
+    const pedagogical = await reviewEditorialQuestion({
+      repository: db.repository, authenticatedUserId: userId, questionId: "Q-SERVICE-001",
+      stage: "pedagogical", decision: "approved", reviewedAt: eventAt
+    });
+    expect(pedagogical.reviews.map(item => item.stage)).toEqual(["source", "pedagogical"]);
+    expect(db.events).toHaveLength(2);
+  });
+
+  it("allows only an administrator to publish after every required review", async () => {
+    const incomplete = fixture(["admin"], { question: { ...question(), status: "draft", reviews: [] } });
+    await expect(publishEditorialQuestion({
+      repository: incomplete.repository, authenticatedUserId: userId,
+      questionId: "Q-SERVICE-001", publishedAt: eventAt
+    })).rejects.toThrow(/Missing source validation/);
+
+    const ready = fixture(["admin"], { question: { ...question(), status: "pedagogical-review" } });
+    const published = await publishEditorialQuestion({
+      repository: ready.repository, authenticatedUserId: userId,
+      questionId: "Q-SERVICE-001", publishedAt: eventAt
+    });
+    expect(published.status).toBe("published");
+  });
+
+  it("rejects expert validation on a domain that does not require it", async () => {
+    const db = fixture(["admin"]);
+    await expect(reviewEditorialQuestion({
+      repository: db.repository, authenticatedUserId: userId, questionId: "Q-SERVICE-001",
+      stage: "expert", decision: "approved", reviewedAt: eventAt
+    })).rejects.toThrow(/not required/);
   });
 
   it("allows an editor to move an open report into review and records an audit event", async () => {
