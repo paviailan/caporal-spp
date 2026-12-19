@@ -4,12 +4,33 @@ import type { EditorialQcmServiceResponse } from "@/planning/editorial-qcm-servi
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function toResponse(result: EditorialQcmServiceResponse): Response {
+  return Response.json(result.body, { status: result.status });
+}
+
 export async function GET(
   request: Request,
   context: { params: Promise<{ questionId: string }> }
 ): Promise<Response> {
   const { questionId } = await context.params;
-  const { editorialAdminService: neonEditorialAdminService } = await getRequestServices(request, "admin");
-  const result: EditorialQcmServiceResponse = await neonEditorialAdminService.getQuestion(questionId);
-  return Response.json(result.body, { status: result.status });
+  const { editorialAdminService } = await getRequestServices(request, "admin");
+  return toResponse(await editorialAdminService.getQuestion(questionId));
+}
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ questionId: string }> }
+): Promise<Response> {
+  const { questionId } = await context.params;
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json(
+      { error: { code: "invalid_json", message: "Le corps de la requête doit être un JSON valide." } },
+      { status: 400 }
+    );
+  }
+  const { editorialQcmService } = await getRequestServices(request, "editorial");
+  return toResponse(await editorialQcmService.reviewQuestion({ questionId, body }));
 }
