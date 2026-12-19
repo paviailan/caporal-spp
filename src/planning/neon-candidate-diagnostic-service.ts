@@ -1,4 +1,4 @@
-import { createServerAuthContext, type ServerAuthProvider } from "./server-auth-context";
+import { createServerAuthContext, type ServerAuthProvider } from "./server-auth";
 import { getTrackPedagogicalCatalog } from "./catalog";
 import { buildDiagnosticReadiness } from "./diagnostic-readiness";
 import type { CandidateDiagnosticReadinessRepository } from "../auth/neon-candidate-diagnostic-repository";

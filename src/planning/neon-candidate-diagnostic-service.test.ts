@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createNeonCandidateDiagnosticService } from "./neon-candidate-diagnostic-service";
-import type { CandidateDiagnosticRepository } from "../auth/neon-candidate-diagnostic-repository";
+import type { CandidateDiagnosticReadinessRepository } from "../auth/neon-candidate-diagnostic-repository";
 
 function fixture(userId: string | null, track: "external-classic" | "external-spv" | null = "external-classic") {
   let requestedCandidateId = "";
