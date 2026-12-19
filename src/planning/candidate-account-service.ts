@@ -31,6 +31,44 @@ export interface CandidateAccountRepository {
  * Persists profile/preparation changes through a transactional repository.
  * authenticatedCandidateId must come from the server-validated Auth session.
  */
+/** Creates profile and first preparation in one atomic candidate-scoped transaction. */
+export async function completeCandidateOnboarding(input: {
+  repository: CandidateAccountRepository;
+  authenticatedCandidateId: string;
+  displayName: string;
+  createdAt: string;
+  preparation: {
+    id: string;
+    track: CandidatePreparation["track"];
+    createdAt: string;
+    targetExamDate?: string;
+    weeklyAvailability: CandidatePreparation["weeklyAvailability"];
+    weeklyTargetMinutes: number;
+    physicalPreparationEnabled?: boolean;
+  };
+}): Promise<{ profile: CandidateProfile; preparation: CandidatePreparation }> {
+  assertAuthenticatedId(input.authenticatedCandidateId);
+  return input.repository.withCandidateTransaction(input.authenticatedCandidateId, async transaction => {
+    let profile = await transaction.getProfile();
+    if (profile && (profile.id !== input.authenticatedCandidateId || profile.authUserId !== input.authenticatedCandidateId)) {
+      throw new Error("Stored profile does not belong to the authenticated user");
+    }
+    if (!profile) {
+      profile = createCandidateProfile({
+        id: input.authenticatedCandidateId,
+        authUserId: input.authenticatedCandidateId,
+        displayName: input.displayName,
+        createdAt: input.createdAt
+      });
+      await transaction.insertProfile(profile);
+    }
+    const existing = await transaction.listPreparations();
+    const preparation = createCandidatePreparation({ ...input.preparation, candidateId: input.authenticatedCandidateId }, existing);
+    await transaction.insertPreparation(preparation);
+    return { profile, preparation };
+  });
+}
+
 export async function ensureCandidateProfile(input: {
   repository: CandidateAccountRepository;
   authenticatedCandidateId: string;
