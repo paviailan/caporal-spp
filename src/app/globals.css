@@ -378,3 +378,23 @@ footer { border-top:1px solid var(--line); padding-top:22px; color:var(--muted);
 .candidateProgramHistory li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 0; border-top:1px solid var(--line); font-size:12px; }
 .candidateProgramHistory li span { display:grid; gap:4px; }
 .candidateProgramHistory li small { color:var(--muted); font-size:10px; }
+
+
+/* Couverture de la banque pour le futur diagnostic QCM objectif. */
+.diagnosticReadinessPanel { display: grid; gap: 1.1rem; }
+.diagnosticReadinessSummary { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1rem; align-items: center; padding: 1.1rem; border: 1px solid var(--border, #deded5); border-radius: 16px; }
+.diagnosticReadinessSummary strong { grid-row: span 2; font-size: clamp(2rem, 6vw, 3rem); color: var(--accent, #f93c10); }
+.diagnosticReadinessSummary small { grid-column: 2; opacity: .75; }
+.diagnosticReadinessStatus { padding: .85rem 1rem; border-radius: 12px; font-weight: 600; }
+.diagnosticReadinessStatusReady { background: #e7f4eb; color: #17643a; }
+.diagnosticReadinessStatusBlocked { background: #fff0e8; color: #9a3d12; }
+.diagnosticReadinessDomain { border: 1px solid var(--border, #deded5); border-radius: 14px; padding: .9rem 1rem; }
+.diagnosticReadinessDomainHeader { display: flex; justify-content: space-between; gap: 1rem; align-items: center; margin-bottom: .65rem; }
+.diagnosticReadinessDomainHeader h2 { margin: 0; font-size: 1rem; }
+.diagnosticReadinessDomain ul { display: grid; gap: .45rem; list-style: none; margin: 0; padding: 0; }
+.diagnosticReadinessDomain li { display: flex; justify-content: space-between; gap: 1rem; font-size: .9rem; }
+.diagnosticReadinessDomain li small { white-space: nowrap; opacity: .7; }
+.diagnosticReadinessLinks { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; }
+@media (max-width: 560px) {
+  .diagnosticReadinessDomain li { align-items: flex-start; flex-direction: column; gap: .1rem; }
+}

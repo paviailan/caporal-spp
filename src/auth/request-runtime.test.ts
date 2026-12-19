@@ -25,7 +25,8 @@ vi.mock("./neon-candidate-program-service", () => ({
   neonCandidateProgramService: { marker: "node-program" }
 }));
 vi.mock("./neon-candidate-diagnostic-service", () => ({
-  neonCandidateDiagnosticService: { marker: "node-diagnostic" }
+  neonCandidateDiagnosticService: { marker: "node-diagnostic" },
+  neonCandidateDiagnosticReadinessService: { marker: "node-diagnostic-readiness" }
 }));
 vi.mock("./neon-candidate-service", () => ({
   neonCandidateQcmService: { marker: "node-candidate" },
@@ -121,6 +122,7 @@ describe("API request service runtime", () => {
     expect(candidate.candidateQcmService).toEqual({ marker: "node-candidate" });
     expect(candidate.candidateAccountService).toEqual({ marker: "node-candidate-account" });
     expect(diagnostic.candidateDiagnosticService).toEqual({ marker: "node-diagnostic" });
+    expect(diagnostic.candidateDiagnosticReadinessService).toEqual({ marker: "node-diagnostic-readiness" });
     expect(program.candidateProgramService).toEqual({ marker: "node-program" });
     expect(mocks.createServicesFromCloudflareBindings).not.toHaveBeenCalled();
   });
@@ -132,7 +134,7 @@ describe("API request service runtime", () => {
       BETTER_AUTH_SECRET: "test-secret-with-at-least-thirty-two-characters",
       BETTER_AUTH_URL: "https://caporal.example.test"
     };
-    const services = { candidateDiagnosticService: { marker: "cloudflare-diagnostic" } };
+    const services = { candidateDiagnosticService: { marker: "cloudflare-diagnostic" }, candidateDiagnosticReadinessService: { marker: "cloudflare-diagnostic-readiness" } };
     mocks.getCloudflareContext.mockReturnValue({ env });
     mocks.createServicesFromCloudflareBindings.mockReturnValue(services);
     const request = new Request("https://caporal.example.test/api/candidate/diagnostic", {

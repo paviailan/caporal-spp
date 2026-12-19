@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { authClient } from "@/auth/auth-client";
 
@@ -64,6 +64,7 @@ async function requestJson<T>(url: string, init: RequestInit): Promise<T> {
 export function CandidateQcmWorkspace() {
   const { data: session, isPending, error: sessionError } = authClient.useSession();
   const [track, setTrack] = useState<Track>("external-classic");
+  const hasLoadedPreparationTrack = useRef(false);
   const [sessionId, setSessionId] = useState("");
   const [issued, setIssued] = useState<IssuedQuestion | null>(null);
   const [selected, setSelected] = useState("");
@@ -114,6 +115,19 @@ export function CandidateQcmWorkspace() {
     void load();
     return () => { cancelled = true; };
   }, [session, track]);
+
+
+  useEffect(() => {
+    if (!session || hasLoadedPreparationTrack.current) return;
+    hasLoadedPreparationTrack.current = true;
+    let cancelled = false;
+    void requestJson<{ activePreparation?: { track: Track } | null }>("/api/candidate/onboarding", { method: "GET" })
+      .then(data => {
+        if (!cancelled && data.activePreparation) setTrack(data.activePreparation.track);
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [session]);
 
   async function closeCurrentSession(action: "complete" | "abandon") {
     if (!sessionId || loading) return;
@@ -243,6 +257,7 @@ export function CandidateQcmWorkspace() {
         <p>Les questions sont sélectionnées dans la banque publiée correspondant à ton parcours. Le corrigé reste caché jusqu'à la validation de ta réponse.</p>
         <p><Link className="secondaryLink" href="/candidat/diagnostic">Faire ou consulter mon auto-positionnement initial</Link></p>
         <p><Link className="secondaryLink" href="/candidat/programme">Consulter ou construire mon programme</Link></p>
+        <p><Link className="secondaryLink" href="/candidat/diagnostic/readiness">Vérifier la couverture du diagnostic QCM objectif</Link></p>
       </section>
       {!sessionId ? (
         <section className="qcmCard">
