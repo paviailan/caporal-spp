@@ -14,6 +14,7 @@ const API_ROUTES = [
   ["admin/questions/[questionId]/reviews/route.ts", "editorial"],
   ["candidate/progress/route.ts", "candidate"],
   ["candidate/onboarding/route.ts", ["candidate", "candidate"]],
+  ["candidate/diagnostic/route.ts", ["diagnostic", "diagnostic"]],
   ["practice-sessions/route.ts", ["candidate", "candidate"]],
   ["practice-sessions/[sessionId]/abandon/route.ts", "candidate"],
   ["practice-sessions/[sessionId]/answers/route.ts", "candidate"],

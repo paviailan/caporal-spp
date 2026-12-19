@@ -2,7 +2,7 @@
 
 ## Contrat V1
 
-Le générateur initial reçoit un parcours, une date de début, une date de concours, un catalogue de chapitres validé, des disponibilités hebdomadaires et, si disponibles, les évaluations de maîtrise par chapitre. Le catalogue versionné est fourni par `getTrackPedagogicalCatalog(track)` et son adaptateur `getProgramChapters(track)` dans `src/planning/catalog.ts`. Il produit un programme candidat déterministe découpé par semaines et séances.
+Le générateur initial reçoit un parcours, une date de début, une date de concours, un catalogue de chapitres validé, des disponibilités hebdomadaires et, si disponibles, les évaluations de maîtrise mesurées par chapitre. Il peut aussi recevoir un auto-positionnement déclaratif par chapitre, qui n'est jamais converti en évaluation de maîtrise. Le catalogue versionné est fourni par `getTrackPedagogicalCatalog(track)` et son adaptateur `getProgramChapters(track)` dans `src/planning/catalog.ts`. Il produit un programme candidat déterministe découpé par semaines et séances.
 
 ### Phases pédagogiques
 
@@ -26,10 +26,11 @@ Le générateur reçoit une politique d’examen blanc propre au parcours : sema
 - Le volume hebdomadaire respecte la cible éventuelle et les disponibilités déclarées.
 - Les chapitres non planifiables avant la date cible sont explicitement signalés ; ils ne sont jamais supprimés silencieusement.
 - Le résultat est une proposition initiale. Il ne devient pas le programme actif avant validation explicite du candidat.
+- L'auto-positionnement (`selfAssessment`) ne modifie que la priorité de programmation : « pas encore étudié » et « quelques bases » remontent plus haut que « plutôt à l'aise ». Les évaluations issues des réponses QCM (`assessments`) ont toujours la priorité sur cette déclaration. Aucun niveau de maîtrise, taux de réussite ou statut « maîtrisé » n'est déduit de l'auto-positionnement.\n\nL'auto-positionnement (`selfAssessment`) ne modifie que la priorité de programmation : « pas encore étudié » et « quelques bases » remontent plus haut que « plutôt à l'aise ». Les évaluations issues des réponses QCM (`assessments`) ont toujours la priorité sur cette déclaration. Aucun niveau de maîtrise, taux de réussite ou statut « maîtrisé » n'est déduit de l'auto-positionnement.
 
 ### Limites connues de cette première version
 
-Le générateur répartit les temps pédagogiques estimés du catalogue, attribue une phase indicative à chaque semaine, ajoute des révisions espacées et peut planifier les examens blancs et la préparation orale à partir de politiques versionnées. Le module de préparation physique n'est pas encore planifié. Le générateur n'est pas encore raccordé à la persistance, au parcours d'onboarding, au diagnostic de l'interface ni au moteur hebdomadaire. Les durées, priorités et seuils pédagogiques du catalogue devront être calibrés avec des formateurs et experts.
+Le générateur répartit les temps pédagogiques estimés du catalogue, attribue une phase indicative à chaque semaine, ajoute des révisions espacées et peut planifier les examens blancs et la préparation orale à partir de politiques versionnées. Le module de préparation physique n'est pas encore planifié. Le générateur dispose maintenant d'un adaptateur pur qui assemble la préparation active, le catalogue de la voie et un auto-positionnement terminé. Cet adaptateur produit un brouillon déterministe et n'active rien. La persistance de la proposition, son affichage candidat et son approbation explicite restent à réaliser. Les durées, priorités et seuils pédagogiques du catalogue devront être calibrés avec des formateurs et experts.
 
 ## Référentiel réglementaire des examens blancs
 
