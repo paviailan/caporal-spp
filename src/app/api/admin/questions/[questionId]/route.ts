@@ -1,3 +1,4 @@
+import { getRequestServices } from "@/auth/request-runtime";
 import type { EditorialQcmServiceResponse } from "@/planning/editorial-qcm-service";
 
 export const runtime = "nodejs";
@@ -8,12 +9,12 @@ function toResponse(result: EditorialQcmServiceResponse): Response {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ questionId: string }> }
 ): Promise<Response> {
   const { questionId } = await context.params;
-  const { neonEditorialAdminService } = await import("@/auth/neon-editorial-admin-service");
-  return toResponse(await neonEditorialAdminService.getQuestion(questionId));
+  const { editorialAdminService } = await getRequestServices(request, "admin");
+  return toResponse(await editorialAdminService.getQuestion(questionId));
 }
 
 export async function POST(
@@ -30,6 +31,6 @@ export async function POST(
       { status: 400 }
     );
   }
-  const { neonEditorialQcmService } = await import("@/auth/neon-editorial-service");
-  return toResponse(await neonEditorialQcmService.reviewQuestion({ questionId, body }));
+  const { editorialQcmService } = await getRequestServices(request, "editorial");
+  return toResponse(await editorialQcmService.reviewQuestion({ questionId, body }));
 }
