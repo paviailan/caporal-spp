@@ -3,7 +3,13 @@ import Link from "next/link";
 export default function HomePage() {
   return (
     <main className="shell">
-      <nav className="topbar"><span className="brand">CAPORAL<span>SPP</span></span><div className="heroActions"><span className="topNote">PRÉPARATION AU CONCOURS</span><Link className="secondaryLink" href="/connexion">Connexion candidat</Link></div></nav>
+      <nav className="topbar">
+        <Link className="brand" href="/">CAPORAL<span>SPP</span></Link>
+        <div className="heroActions">
+          <span className="topNote">PRÉPARATION AU CONCOURS</span>
+          <Link className="secondaryLink" href="/connexion">Déjà inscrit ? Se connecter</Link>
+        </div>
+      </nav>
       <section className="hero">
         <p className="eyebrow">LE COACH INTELLIGENT DU CONCOURS</p>
         <h1>Prépare ton concours.<br /><span>Construis ta réussite.</span></h1>
@@ -12,16 +18,16 @@ export default function HomePage() {
           lisible pour préparer le concours externe de caporal sapeur-pompier professionnel.
         </p>
         <div className="heroActions">
-          <Link className="primaryLink" href="/demo/candidat">Découvrir l’espace candidat <span>↗</span></Link>
-          <Link className="secondaryLink" href="/demo/admin">Explorer l’espace administration <span>↗</span></Link>
-          <Link className="secondaryLink" href="/candidat/qcm">Accéder aux QCM <span>↗</span></Link>
+          <Link className="primaryLink" href="/inscription">Créer mon espace candidat <span>↗</span></Link>
+          <Link className="secondaryLink" href="/demo/candidat">Découvrir la démonstration candidat <span>↗</span></Link>
+          <Link className="secondaryLink" href="/demo/admin">Découvrir la démonstration administration <span>↗</span></Link>
         </div>
-        <p className="demoNotice">Deux visites guidées en lecture seule · Données entièrement fictives</p>
+        <p className="demoNotice">Les démonstrations utilisent des données fictives et ne créent aucun compte.</p>
       </section>
       <section className="panel">
         <div className="sectionHeading"><div><p className="panelLabel">DEUX PARCOURS</p><h2>Une préparation adaptée à ta voie</h2></div></div>
         <div className="trackGrid">
-          <article><span className="trackNumber">01 / CLASSIQUE</span><h3>Voie classique</h3><p>Compréhension de texte et mathématiques, avec des examens blancs dédiés.</p></article>
+          <article><span className="trackNumber">01 / CLASSIQUE</span><h3>Voie classique</h3><p>Compréhension de texte et mathématiques, avec des entraînements dédiés.</p></article>
           <article><span className="trackNumber">02 / SPV</span><h3>Voie réservée aux SPV</h3><p>Compréhension de texte et connaissances liées à l’activité de sapeur-pompier volontaire.</p></article>
         </div>
       </section>
