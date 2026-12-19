@@ -21,6 +21,9 @@ vi.mock("./neon-editorial-admin-service", () => ({
 vi.mock("./neon-editorial-service", () => ({
   neonEditorialQcmService: { marker: "node-editorial" }
 }));
+vi.mock("./neon-candidate-program-service", () => ({
+  neonCandidateProgramService: { marker: "node-program" }
+}));
 vi.mock("./neon-candidate-diagnostic-service", () => ({
   neonCandidateDiagnosticService: { marker: "node-diagnostic" }
 }));
@@ -99,7 +102,7 @@ describe("API request service runtime", () => {
     expect((await getHeadersB()).get("cookie")).toBe("session=B");
   });
 
-  it("preserves all five lazy Node singleton paths for local development", async () => {
+  it("preserves all six lazy Node singleton paths for local development", async () => {
     mocks.getCloudflareContext.mockImplementation(() => {
       throw new Error("getCloudflareContext has been called without having called initOpenNextCloudflareForDev");
     });
@@ -110,6 +113,7 @@ describe("API request service runtime", () => {
     const editorial = await getRequestServices(request, "editorial");
     const candidate = await getRequestServices(request, "candidate");
     const diagnostic = await getRequestServices(request, "diagnostic");
+    const program = await getRequestServices(request, "program");
 
     expect(auth.auth).toEqual({ marker: "node-auth" });
     expect(admin.editorialAdminService).toMatchObject({ marker: "node-admin" });
@@ -117,6 +121,7 @@ describe("API request service runtime", () => {
     expect(candidate.candidateQcmService).toEqual({ marker: "node-candidate" });
     expect(candidate.candidateAccountService).toEqual({ marker: "node-candidate-account" });
     expect(diagnostic.candidateDiagnosticService).toEqual({ marker: "node-diagnostic" });
+    expect(program.candidateProgramService).toEqual({ marker: "node-program" });
     expect(mocks.createServicesFromCloudflareBindings).not.toHaveBeenCalled();
   });
 
@@ -136,6 +141,22 @@ describe("API request service runtime", () => {
 
     const result = await getRequestServices(request, "diagnostic");
 
+    expect(result).toBe(services);
+    expect(mocks.createServicesFromCloudflareBindings).toHaveBeenCalledOnce();
+  });
+
+
+  it("resolves the candidate programme service from the current Cloudflare request bindings", async () => {
+    const env = {
+      HYPERDRIVE: { connectionString: "postgresql://worker:secret@hyperdrive.example/db" },
+      BETTER_AUTH_SECRET: "test-secret-with-at-least-thirty-two-characters",
+      BETTER_AUTH_URL: "https://caporal.example.test"
+    };
+    const services = { candidateProgramService: { marker: "cloudflare-program" } };
+    mocks.getCloudflareContext.mockReturnValue({ env });
+    mocks.createServicesFromCloudflareBindings.mockReturnValue(services);
+    const request = new Request("https://caporal.example.test/api/candidate/program");
+    const result = await getRequestServices(request, "program");
     expect(result).toBe(services);
     expect(mocks.createServicesFromCloudflareBindings).toHaveBeenCalledOnce();
   });

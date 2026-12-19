@@ -15,7 +15,7 @@ Ce document distingue les briques présentes dans le dépôt des parcours réell
 | Correction et explication | Présentes dans le flux QCM | Dépendent de questions publiées et validées |
 | Progression | Calcul métier, API et affichage dans l'espace QCM | Pas encore de tableau de bord candidat global indépendant |
 | Reprise de séance | Présente dans le flux QCM | À tester sur une base Neon de staging |
-| Programme initial | Générateur déterministe, priorité ajustée par auto-positionnement et adaptateur pur de brouillon à partir de la préparation active | La proposition n'est pas encore persistée, présentée et approuvée depuis l'interface candidat |
+| Programme initial | Proposition déterministe persistée dans Neon, revue semaine par semaine, approbation/refus explicite et historique des versions | Le suivi d'exécution des séances et l'adaptation hebdomadaire restent à réaliser |
 | Examens blancs | Modèle de session et règles de notation présents | Pas encore un parcours complet de bout en bout dans l'interface candidat |
 | Préparation orale / physique | Spécifiés dans le périmètre produit | Non livrés comme modules opérationnels |
 
@@ -57,6 +57,6 @@ Les six questions pilotes ne sont pas publiées automatiquement. Elles ne doiven
 
 ## Critère de sortie du premier jalon candidat
 
-Un candidat doit pouvoir créer un compte, compléter son profil et sa préparation, faire un auto-positionnement puis un diagnostic QCM objectif, recevoir un programme cohérent, l'approuver, réaliser des QCM, consulter sa progression et retrouver ses données après déconnexion/reconnexion. Ce parcours doit être testé de bout en bout sur un environnement de staging avant d'être présenté comme disponible.
+Un candidat doit pouvoir créer un compte, compléter son profil et sa préparation, faire un auto-positionnement puis un diagnostic QCM objectif, recevoir une proposition de programme cohérente, l'approuver explicitement, réaliser des QCM, consulter sa progression et retrouver ses données après déconnexion/reconnexion. Ce parcours doit être testé de bout en bout sur un environnement de staging avant d'être présenté comme disponible.
 
 Les étapes nécessitant des ressources externes (compte Cloudflare, base Neon de staging, secrets, domaine ou déploiement) restent bloquées tant que l'environnement n'est pas configuré et autorisé.

@@ -114,7 +114,8 @@ export function CandidateDiagnostic() {
               <h3>Chapitres à travailler en priorité</h3>
               {data.summary.focusChapterIds.length ? <ul>{data.summary.focusChapterIds.slice(0, 8).map(id => <li key={id}>{titleById.get(id) || id}</li>)}</ul> : <p>Aucun chapitre n'a été déclaré comme non étudié ou fragile. Les QCM permettront de vérifier ce ressenti.</p>}
               <div className="heroActions">
-                <Link className="primaryLink" href="/candidat/qcm">Commencer les QCM</Link>
+                <Link className="primaryLink" href="/candidat/programme">Construire mon programme</Link>
+                <Link className="secondaryLink" href="/candidat/qcm">Commencer les QCM</Link>
                 <button className="secondaryLink" type="button" onClick={() => { setRestarting(true); setAnswers({}); }}>Refaire mon auto-positionnement</button>
               </div>
             </section>
