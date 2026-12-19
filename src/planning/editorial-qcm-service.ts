@@ -8,6 +8,11 @@ import {
 import type { QuestionVersion, QuestionSourceType } from "./question-bank";
 import type { QuestionReportDecision } from "./question-reports";
 import type { CandidateQcmServerAuthenticator } from "./candidate-qcm-service";
+import {
+  moveQuestionReportIntoReview,
+  resolveEditorialQuestionReport,
+  type EditorialReportRepository
+} from "./editorial-report-service";
 
 export interface EditorialQcmServiceDependencies {
   authenticator: CandidateQcmServerAuthenticator;
@@ -181,8 +186,20 @@ function mapFailure(error: unknown): EditorialQcmServiceResponse {
       return errorResponse(400, "invalid_request", "Les informations de résolution sont invalides.");
     }
   }
-  if (error instanceof Error && /must |unsupported|contains unsupported|must be a valid UUID/.test(error.message)) {
-    return errorResponse(400, "invalid_request", error.message);
+  if (error instanceof Error) {
+    const detail = error.message.toLowerCase();
+    if (/forbidden|insufficient|access denied|only an administrator|only an editor|authorized editorial role/.test(detail)) {
+      return errorResponse(403, "forbidden", "Vous ne disposez pas des droits nécessaires pour cette action.");
+    }
+    if (/not found|was not found/.test(detail)) {
+      return errorResponse(404, "not_found", "Le signalement ou la question est introuvable.");
+    }
+    if (/already been resolved|already resolved|no longer current|changed concurrently|only an open report/.test(detail)) {
+      return errorResponse(409, "conflict", "Le signalement ou la version de la question a changé. Actualisez la file avant de réessayer.");
+    }
+    if (/must |unsupported|contains unsupported|invalid|requires|is required|cannot |needs |missing /.test(detail)) {
+      return errorResponse(400, "invalid_request", error.message);
+    }
   }
   return errorResponse(500, "internal_error", "Une erreur interne est survenue. Réessayez ultérieurement.");
 }
@@ -233,6 +250,84 @@ export function createEditorialQcmService(dependencies: EditorialQcmServiceDepen
           decision: body.decision as QuestionReportDecision,
           adminComment,
           ...(correctedVersion ? { correctedVersion } : {})
+        });
+      });
+    }
+  };
+}
+
+
+export interface NeonEditorialQcmServiceDependencies {
+  authenticator: CandidateQcmServerAuthenticator;
+  repository: EditorialReportRepository;
+  /** Injectable clock for deterministic tests; production defaults to server time. */
+  clock?: () => Date;
+}
+
+async function executeNeonEditorial(
+  dependencies: NeonEditorialQcmServiceDependencies,
+  operation: (actorId: string, now: Date) => Promise<unknown>
+): Promise<EditorialQcmServiceResponse> {
+  try {
+    const authContext = await createServerAuthContext(dependencies.authenticator);
+    if (!authContext) {
+      return errorResponse(401, "unauthenticated", "Une session utilisateur valide est nécessaire.");
+    }
+    const now = dependencies.clock?.() ?? new Date();
+    const data = await operation(authContext.userId, now);
+    return { status: 200, body: { data } };
+  } catch (error) {
+    return mapFailure(error);
+  }
+}
+
+/**
+ * Neon-backed editorial service. The Better Auth identity is resolved on the
+ * server; role lookup, report/question reads, writes and audit events then run
+ * in the repository's single PostgreSQL transaction.
+ */
+export function createNeonEditorialQcmService(dependencies: NeonEditorialQcmServiceDependencies) {
+  return {
+    moveReportIntoReview(input: { reportId: unknown }): Promise<EditorialQcmServiceResponse> {
+      return executeNeonEditorial(dependencies, async (actorId, now) => {
+        const reportId = uuid(input.reportId, "reportId");
+        return moveQuestionReportIntoReview({
+          repository: dependencies.repository,
+          authenticatedUserId: actorId,
+          reportId,
+          eventAt: now.toISOString()
+        });
+      });
+    },
+
+    resolveReport(input: { reportId: unknown; body: unknown }): Promise<EditorialQcmServiceResponse> {
+      return executeNeonEditorial(dependencies, async (actorId, now) => {
+        const reportId = uuid(input.reportId, "reportId");
+        const body = object(input.body, "body");
+        exactKeys(body, ["decision", "adminComment", "correctedVersion"], "body");
+        if (!DECISIONS.includes(body.decision as QuestionReportDecision)) {
+          fail("decision is unsupported");
+        }
+        const adminComment = text(body.adminComment, "adminComment", 2000);
+        const correctedVersion = body.correctedVersion === undefined
+          ? undefined : parseCorrectedVersion(body.correctedVersion);
+        if (body.decision === "corrected" && !correctedVersion) {
+          fail("correctedVersion is required for a correction");
+        }
+        if (body.decision !== "corrected" && correctedVersion) {
+          fail("correctedVersion is only allowed for a correction");
+        }
+        return resolveEditorialQuestionReport({
+          repository: dependencies.repository,
+          authenticatedUserId: actorId,
+          reportId,
+          eventAt: now.toISOString(),
+          resolution: {
+            decision: body.decision as QuestionReportDecision,
+            adminComment,
+            reviewedAt: now.toISOString().slice(0, 10),
+            ...(correctedVersion ? { correctedVersion } : {})
+          }
         });
       });
     }
