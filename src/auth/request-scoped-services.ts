@@ -2,8 +2,10 @@ import type { Pool } from "pg";
 import { createBetterAuth, type BetterAuthConfiguration } from "./create-auth";
 import { createBetterAuthServerAuthProvider, type RequestHeadersProvider } from "./better-auth-provider";
 import { createNeonCandidatePracticeRepository } from "./neon-candidate-practice-repository";
+import { createNeonCandidateAccountRepository } from "./neon-candidate-account-repository";
 import { createNeonEditorialReportRepository } from "./neon-editorial-report-repository";
 import { createNeonCandidateQcmService } from "../planning/neon-candidate-qcm-service";
+import { createNeonCandidateAccountService } from "../planning/neon-candidate-account-service";
 import { createNeonEditorialQcmService } from "../planning/editorial-qcm-service";
 import { createNeonEditorialAdminService } from "./neon-editorial-admin-service-factory";
 
@@ -26,6 +28,10 @@ export function createRequestScopedServices(input: {
     authenticator,
     repository: createNeonCandidatePracticeRepository(input.pool)
   });
+  const candidateAccountService = createNeonCandidateAccountService({
+    authenticator,
+    repository: createNeonCandidateAccountRepository(input.pool)
+  });
 
   const editorialAdminService = createNeonEditorialAdminService(input.pool, authenticator);
 
@@ -38,6 +44,7 @@ export function createRequestScopedServices(input: {
     auth,
     authenticator,
     candidateQcmService,
+    candidateAccountService,
     editorialQcmService,
     editorialAdminService
   });

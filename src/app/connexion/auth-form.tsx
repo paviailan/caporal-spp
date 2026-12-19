@@ -28,7 +28,7 @@ export function AuthForm({ initialMode = "sign-in" }: { initialMode?: AuthMode }
         setError(result.error.message || "Impossible de valider ces informations.");
         return;
       }
-      router.push("/candidat/qcm");
+      router.push("/candidat/onboarding");
       router.refresh();
     } catch {
       setError("Le service de connexion est momentanément indisponible. Réessaie.");

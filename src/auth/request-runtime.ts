@@ -7,7 +7,7 @@ type ScopedServices = {
   auth: Pick<RuntimeServices, "auth">;
   admin: Pick<RuntimeServices, "editorialAdminService">;
   editorial: Pick<RuntimeServices, "editorialQcmService">;
-  candidate: Pick<RuntimeServices, "candidateQcmService">;
+  candidate: Pick<RuntimeServices, "candidateQcmService" | "candidateAccountService">;
 };
 
 function isMissingLocalOpenNextContext(error: unknown): boolean {
@@ -33,7 +33,7 @@ async function getNodeRequestServices<S extends ServiceScope>(scope: S): Promise
     }
     case "candidate": {
       const module = await import("./neon-candidate-service");
-      return { candidateQcmService: module.neonCandidateQcmService } as ScopedServices[S];
+      return { candidateQcmService: module.neonCandidateQcmService, candidateAccountService: module.neonCandidateAccountService } as ScopedServices[S];
     }
   }
   throw new Error(`Unsupported request service scope: ${scope}`);

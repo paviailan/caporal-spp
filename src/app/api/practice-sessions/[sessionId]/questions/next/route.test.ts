@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ next: vi.fn() }));
 vi.mock("@/auth/neon-candidate-service", () => ({
-  neonCandidateQcmService: { nextQuestion: mocks.next }
+  neonCandidateQcmService: { nextQuestion: mocks.next },
+  neonCandidateAccountService: { getOnboarding: vi.fn(), completeOnboarding: vi.fn() }
 }));
 
 import { POST } from "./route";
