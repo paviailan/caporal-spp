@@ -31,12 +31,13 @@ describe("Cloudflare API route runtime wiring", () => {
 
     const handlers = source.match(/export async function /g) ?? [];
     const expectedScopes: readonly string[] = typeof scopes === "string" ? [scopes] : scopes;
-    const resolutions = expectedScopes.map(scope =>
-      source.split('getRequestServices(request, "' + scope + '")').length - 1
-    );
 
     expect(handlers.length).toBeGreaterThan(0);
-    expect(resolutions).toEqual(expectedScopes.map(() => 1));
     expect(expectedScopes).toHaveLength(handlers.length);
+    for (const scope of new Set(expectedScopes)) {
+      const actualCount = source.split('getRequestServices(request, "' + scope + '")').length - 1;
+      const expectedCount = expectedScopes.filter(value => value === scope).length;
+      expect(actualCount).toBe(expectedCount);
+    }
   });
 });
