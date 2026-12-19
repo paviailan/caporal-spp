@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ get: vi.fn(), save: vi.fn() }));
 vi.mock("@/auth/neon-candidate-diagnostic-service", () => ({
+  neonCandidateDiagnosticReadinessService: { getReadiness: vi.fn() },
   neonCandidateDiagnosticService: { getDiagnostic: mocks.get, saveDiagnostic: mocks.save }
 }));
 import { GET, POST } from "./route";
