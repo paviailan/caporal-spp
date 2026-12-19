@@ -12,8 +12,8 @@ export async function GET(
   context: { params: Promise<{ questionId: string }> }
 ): Promise<Response> {
   const { questionId } = await context.params;
-  const { neonEditorialQcmService } = await import("@/auth/neon-editorial-service");
-  return toResponse(await neonEditorialQcmService.getQuestion({ questionId }));
+  const { neonEditorialAdminService } = await import("@/auth/neon-editorial-admin-service");
+  return toResponse(await neonEditorialAdminService.getQuestion(questionId));
 }
 
 export async function POST(
