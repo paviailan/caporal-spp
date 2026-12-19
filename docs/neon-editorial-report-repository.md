@@ -9,6 +9,7 @@ Statut : première implémentation PostgreSQL standard et tests d'intégration s
 - Le dépôt lit les signalements, reconstruit les versions, choix, sources et validations d'une question, applique les mises à jour conditionnelles, crée les nouvelles versions et écrit les événements d'audit.
 - Le contrôle des rôles lit `app_private.user_roles` sur la même connexion et verrouille les affectations actives avec `FOR SHARE`. Une révocation concurrente attend la fin de la transaction éditoriale ; l'autorisation ne peut donc pas devenir obsolète au milieu de l'action.
 - Le domaine métier existant `moveQuestionReportIntoReview` / `resolveEditorialQuestionReport` est réutilisé : les règles d'autorisation, la validation de la correction et les décisions ne sont pas réécrites dans l'adaptateur.
+- `createNeonEditorialQcmService` orchestre maintenant la session Better Auth, la validation stricte des entrées et le dépôt transactionnel. Le service historique basé sur RPC reste disponible pour la compatibilité, mais les nouveaux appels peuvent utiliser explicitement le service Neon.
 
 ## Transactions et cohérence
 
@@ -43,8 +44,8 @@ La CI lance une base PostgreSQL dédiée temporaire, exécute les deux migration
 
 ## Ce qui reste volontairement non raccordé
 
-- `editorial-qcm-service.ts` utilise encore l'ancien client RPC Supabase. Il n'est pas encore branché au dépôt Neon.
-- Aucune route Next.js n'appelle ce dépôt.
+- Le service applicatif Neon est implémenté et testé, mais aucune route Next.js n'appelle encore ce service.
+- Le service historique basé sur RPC Supabase est conservé pour compatibilité ; il ne doit pas être utilisé dans les nouvelles routes Neon.
 - La lecture de la file éditoriale, la validation source/pédagogique/expert et la publication ne sont pas encore migrées.
 - Les handlers QCM candidat (sessions, émission, réponses, signalements) utilisent encore les RPC Supabase.
 - Les permissions runtime PostgreSQL et la configuration de la connexion Neon dédiée doivent être finalisées avant toute connexion réelle.
