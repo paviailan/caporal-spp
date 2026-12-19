@@ -9,7 +9,7 @@ const API_ROUTES = [
   ["admin/question-reports/[reportId]/resolve/route.ts", "editorial"],
   ["admin/question-reports/[reportId]/review/route.ts", "editorial"],
   ["admin/questions/route.ts", "admin"],
-  ["admin/questions/[questionId]/route.ts", "admin"],
+  ["admin/questions/[questionId]/route.ts", ["admin", "editorial"]],
   ["admin/questions/[questionId]/publish/route.ts", "editorial"],
   ["admin/questions/[questionId]/reviews/route.ts", "editorial"],
   ["candidate/progress/route.ts", "candidate"],
@@ -22,7 +22,7 @@ const API_ROUTES = [
 ] as const;
 
 describe("Cloudflare API route runtime wiring", () => {
-  it.each(API_ROUTES)("%s resolves the expected request-scoped service", (relativePath, scope) => {
+  it.each(API_ROUTES)("%s resolves the expected request-scoped service", (relativePath, scopes) => {
     const source = readFileSync(resolve(process.cwd(), "src/app/api", relativePath), "utf8");
 
     expect(source).toContain('import { getRequestServices } from "@/auth/request-runtime";');
@@ -30,9 +30,13 @@ describe("Cloudflare API route runtime wiring", () => {
     expect(source).toContain('export const dynamic = "force-dynamic";');
 
     const handlers = source.match(/export async function /g) ?? [];
-    const resolutions = source.split('getRequestServices(request, "' + scope + '")').length - 1;
+    const expectedScopes: readonly string[] = typeof scopes === "string" ? [scopes] : scopes;
+    const resolutions = expectedScopes.map(scope =>
+      source.split('getRequestServices(request, "' + scope + '")').length - 1
+    );
 
     expect(handlers.length).toBeGreaterThan(0);
-    expect(resolutions).toBe(handlers.length);
+    expect(resolutions).toEqual(expectedScopes.map(() => 1));
+    expect(expectedScopes).toHaveLength(handlers.length);
   });
 });
