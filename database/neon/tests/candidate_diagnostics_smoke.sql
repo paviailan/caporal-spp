@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
-do $$
+do $diagnostic_smoke$
 declare
   candidate uuid := '10000000-0000-4000-8000-000000000001';
   other_candidate uuid := '10000000-0000-4000-8000-000000000002';
@@ -75,4 +75,4 @@ begin
   exception when raise_exception then
     if sqlerrm = 'expected completed diagnostic response move to be rejected' then raise; end if;
   end;
-end $;
+end $diagnostic_smoke$;
