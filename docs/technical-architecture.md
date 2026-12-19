@@ -79,3 +79,12 @@ Prévoir mentions légales, CGU, CGV et politique de confidentialité avant comm
 
 ## 8. Déploiement
 Aucun déploiement en production dans cette phase. Les environnements local, preview et production seront séparés. Les migrations seront versionnées et réversibles lorsque possible.
+
+
+## 9. Profils de démonstration
+
+Deux expériences de découverte publiques sont prévues, sans création de comptes privilégiés :
+- Démonstration candidat : parcours fictif, tableau de bord, diagnostic, planning, entraînements et progression.
+- Démonstration administration : aperçu des écrans de pilotage, gestion des contenus, banque de questions, workflow éditorial et signalements.
+
+Les deux démonstrations sont strictement en lecture seule. Elles utilisent uniquement des données synthétiques dédiées, jamais des données de candidats ou des contenus premium réels. Les zones volontairement masquées sont rendues à partir de composants de démonstration non sensibles ; le floutage est un choix de présentation, pas un mécanisme de sécurité. Aucun secret, identifiant privilégié ni session d'administration ne doit être embarqué dans le navigateur. Les actions de modification, publication, export, suppression et gestion des utilisateurs ne sont pas exposées. Les permissions réelles restent vérifiées côté serveur via les rôles et les politiques d'accès.
