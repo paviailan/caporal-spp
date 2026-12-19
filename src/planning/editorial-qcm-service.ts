@@ -1,11 +1,13 @@
 import { createServerAuthContext } from "./server-auth";
+import { authorizeEditorialAction } from "./editorial-authorization";
 import {
   CandidateQcmRpcError,
   moveCandidateQuestionReportIntoReviewRpc,
   resolveCandidateQuestionReportRpc,
   type SupabaseServerRpcClient
 } from "./candidate-qcm-rpc";
-import type { QuestionVersion, QuestionSourceType } from "./question-bank";
+import { getQuestionPublicationBlockers, type QuestionVersion, type QuestionSourceType } from "./question-bank";
+import { getTrackPedagogicalCatalog } from "./catalog";
 import type { QuestionReportDecision } from "./question-reports";
 import type { CandidateQcmServerAuthenticator } from "./candidate-qcm-service";
 import {
@@ -291,6 +293,24 @@ async function executeNeonEditorial(
  */
 export function createNeonEditorialQcmService(dependencies: NeonEditorialQcmServiceDependencies) {
   return {
+    getQuestion(input: { questionId: unknown }): Promise<EditorialQcmServiceResponse> {
+      return executeNeonEditorial(dependencies, async actorId => {
+        const questionId = uuid(input.questionId, "questionId");
+        return dependencies.repository.withEditorialTransaction(async transaction => {
+          await authorizeEditorialAction({ repository: transaction, authenticatedUserId: actorId, action: "questions.read" });
+          const question = await transaction.getQuestion(questionId);
+          if (!question) throw new Error("Question was not found");
+          const catalog = getTrackPedagogicalCatalog(question.track);
+          const domain = catalog.domains.find(item => item.id === question.domainId);
+          return {
+            question,
+            requiresExpertValidation: domain?.requiresExpertValidation ?? false,
+            publicationBlockers: getQuestionPublicationBlockers(question, catalog)
+          };
+        });
+      });
+    },
+
     listReports(input: { status?: unknown; limit?: unknown; offset?: unknown }): Promise<EditorialQcmServiceResponse> {
       return executeNeonEditorial(dependencies, async actorId => {
         const statuses = ["open", "in-review", "resolved"] as const;
