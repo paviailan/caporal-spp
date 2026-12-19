@@ -2,12 +2,13 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { createServicesFromCloudflareBindings, type CaporalCloudflareBindings } from "./cloudflare-request-services";
 
 type RuntimeServices = ReturnType<typeof createServicesFromCloudflareBindings>;
-type ServiceScope = "auth" | "admin" | "editorial" | "candidate";
+type ServiceScope = "auth" | "admin" | "editorial" | "candidate" | "diagnostic";
 type ScopedServices = {
   auth: Pick<RuntimeServices, "auth">;
   admin: Pick<RuntimeServices, "editorialAdminService">;
   editorial: Pick<RuntimeServices, "editorialQcmService">;
   candidate: Pick<RuntimeServices, "candidateQcmService" | "candidateAccountService">;
+  diagnostic: Pick<RuntimeServices, "candidateDiagnosticService">;
 };
 
 function isMissingLocalOpenNextContext(error: unknown): boolean {
@@ -35,6 +36,10 @@ async function getNodeRequestServices<S extends ServiceScope>(scope: S): Promise
       const module = await import("./neon-candidate-service");
       return { candidateQcmService: module.neonCandidateQcmService, candidateAccountService: module.neonCandidateAccountService } as ScopedServices[S];
     }
+    case "diagnostic": {
+      const module = await import("./neon-candidate-diagnostic-service");
+      return { candidateDiagnosticService: module.neonCandidateDiagnosticService } as ScopedServices[S];
+    }
   }
   throw new Error(`Unsupported request service scope: ${scope}`);
 }
@@ -43,6 +48,7 @@ export function getRequestServices(request: Request, scope: "auth"): Promise<Sco
 export function getRequestServices(request: Request, scope: "admin"): Promise<ScopedServices["admin"]>;
 export function getRequestServices(request: Request, scope: "editorial"): Promise<ScopedServices["editorial"]>;
 export function getRequestServices(request: Request, scope: "candidate"): Promise<ScopedServices["candidate"]>;
+export function getRequestServices(request: Request, scope: "diagnostic"): Promise<ScopedServices["diagnostic"]>;
 
 /**
  * Resolves services for exactly one incoming API request.

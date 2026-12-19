@@ -6,6 +6,8 @@ import { createNeonCandidateAccountRepository } from "./neon-candidate-account-r
 import { createNeonEditorialReportRepository } from "./neon-editorial-report-repository";
 import { createNeonCandidateQcmService } from "../planning/neon-candidate-qcm-service";
 import { createNeonCandidateAccountService } from "../planning/neon-candidate-account-service";
+import { createNeonCandidateDiagnosticRepository } from "./neon-candidate-diagnostic-repository";
+import { createCandidateDiagnosticService } from "../planning/candidate-diagnostic-service";
 import { createNeonEditorialQcmService } from "../planning/editorial-qcm-service";
 import { createNeonEditorialAdminService } from "./neon-editorial-admin-service-factory";
 
@@ -32,6 +34,10 @@ export function createRequestScopedServices(input: {
     authenticator,
     repository: createNeonCandidateAccountRepository(input.pool)
   });
+  const candidateDiagnosticService = createCandidateDiagnosticService({
+    authenticator,
+    repository: createNeonCandidateDiagnosticRepository(input.pool)
+  });
 
   const editorialAdminService = createNeonEditorialAdminService(input.pool, authenticator);
 
@@ -45,6 +51,7 @@ export function createRequestScopedServices(input: {
     authenticator,
     candidateQcmService,
     candidateAccountService,
+    candidateDiagnosticService,
     editorialQcmService,
     editorialAdminService
   });

@@ -21,6 +21,9 @@ vi.mock("./neon-editorial-admin-service", () => ({
 vi.mock("./neon-editorial-service", () => ({
   neonEditorialQcmService: { marker: "node-editorial" }
 }));
+vi.mock("./neon-candidate-diagnostic-service", () => ({
+  neonCandidateDiagnosticService: { marker: "node-diagnostic" }
+}));
 vi.mock("./neon-candidate-service", () => ({
   neonCandidateQcmService: { marker: "node-candidate" },
   neonCandidateAccountService: { marker: "node-candidate-account" }
@@ -96,7 +99,7 @@ describe("API request service runtime", () => {
     expect((await getHeadersB()).get("cookie")).toBe("session=B");
   });
 
-  it("preserves all four lazy Node singleton paths for local development", async () => {
+  it("preserves all five lazy Node singleton paths for local development", async () => {
     mocks.getCloudflareContext.mockImplementation(() => {
       throw new Error("getCloudflareContext has been called without having called initOpenNextCloudflareForDev");
     });
@@ -106,13 +109,35 @@ describe("API request service runtime", () => {
     const admin = await getRequestServices(request, "admin");
     const editorial = await getRequestServices(request, "editorial");
     const candidate = await getRequestServices(request, "candidate");
+    const diagnostic = await getRequestServices(request, "diagnostic");
 
     expect(auth.auth).toEqual({ marker: "node-auth" });
     expect(admin.editorialAdminService).toMatchObject({ marker: "node-admin" });
     expect(editorial.editorialQcmService).toEqual({ marker: "node-editorial" });
     expect(candidate.candidateQcmService).toEqual({ marker: "node-candidate" });
     expect(candidate.candidateAccountService).toEqual({ marker: "node-candidate-account" });
+    expect(diagnostic.candidateDiagnosticService).toEqual({ marker: "node-diagnostic" });
     expect(mocks.createServicesFromCloudflareBindings).not.toHaveBeenCalled();
+  });
+
+
+  it("resolves the diagnostic service from the current Cloudflare request bindings", async () => {
+    const env = {
+      HYPERDRIVE: { connectionString: "postgresql://worker:secret@hyperdrive.example/db" },
+      BETTER_AUTH_SECRET: "test-secret-with-at-least-thirty-two-characters",
+      BETTER_AUTH_URL: "https://caporal.example.test"
+    };
+    const services = { candidateDiagnosticService: { marker: "cloudflare-diagnostic" } };
+    mocks.getCloudflareContext.mockReturnValue({ env });
+    mocks.createServicesFromCloudflareBindings.mockReturnValue(services);
+    const request = new Request("https://caporal.example.test/api/candidate/diagnostic", {
+      headers: { cookie: "better-auth.session_token=diagnostic-cookie" }
+    });
+
+    const result = await getRequestServices(request, "diagnostic");
+
+    expect(result).toBe(services);
+    expect(mocks.createServicesFromCloudflareBindings).toHaveBeenCalledOnce();
   });
 
   it("does not hide Cloudflare binding/configuration failures behind the Node fallback", async () => {

@@ -438,4 +438,44 @@ describe("generateInitialProgram", () => {
     expect(sessions[0].title).toContain("Révision d’entretien");
   });
 
+
+  it("uses candidate self-positioning only as a chapter priority hint", () => {
+    const program = generateInitialProgram({
+      ...base,
+      examDate: "2027-03-31",
+      selfAssessment: [
+        { chapterId: "MATH-01", level: "comfortable" },
+        { chapterId: "MATH-02", level: "beginner" },
+        { chapterId: "TEXT-01", level: "not-started" }
+      ]
+    });
+    const sessions = program.weeks.flatMap(week => week.sessions);
+    const priority = (chapterId: string) => sessions.find(session => session.chapterId === chapterId)?.priority;
+    expect(priority("MATH-01")).toBe(48);
+    expect(priority("MATH-02")).toBe(76);
+    expect(priority("TEXT-01")).toBe(60);
+  });
+
+  it("rejects unknown, duplicate or invalid self-assessment values", () => {
+    expect(() => generateInitialProgram({ ...base, selfAssessment: [{ chapterId: "UNKNOWN", level: "beginner" }] })).toThrow(/unknown chapter/);
+    expect(() => generateInitialProgram({ ...base, selfAssessment: [
+      { chapterId: "MATH-01", level: "beginner" },
+      { chapterId: "MATH-01", level: "comfortable" }
+    ] })).toThrow(/Duplicate self-assessment/);
+    expect(() => generateInitialProgram({ ...base, selfAssessment: [{ chapterId: "MATH-01", level: "expert" as "beginner" }] })).toThrow(/supported chapter ID and level/);
+  });
+
+  it("gives measured QCM assessment priority precedence over declared self-positioning", () => {
+    const measured = {
+      track: "external-classic", chapterId: "MATH-01", status: "fragile",
+      priorityScore: 91
+    } as ChapterAssessment;
+    const program = generateInitialProgram({
+      ...base, assessments: [measured],
+      selfAssessment: [{ chapterId: "MATH-01", level: "comfortable" }]
+    });
+    const session = program.weeks.flatMap(week => week.sessions).find(item => item.chapterId === "MATH-01");
+    expect(session?.priority).toBe(91);
+  });
+
 });

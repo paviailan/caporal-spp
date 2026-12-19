@@ -95,6 +95,8 @@ export interface InitialProgramInput {
   weeklyTargetMinutes?: number;
   chapters: ProgramChapter[];
   assessments?: ChapterAssessment[];
+  /** Declarative candidate self-positioning. Used only to prioritize chapters, never as measured mastery. */
+  selfAssessment?: { chapterId: string; level: "not-started" | "beginner" | "developing" | "comfortable" }[];
   mockExamPolicy?: MockExamPolicy;
   oralPreparationPolicy?: OralPreparationPolicy;
 }
@@ -248,10 +250,36 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
     assessmentByChapter.set(assessment.chapterId, assessment);
   }
 
+  if (input.selfAssessment !== undefined && !Array.isArray(input.selfAssessment)) {
+    throw new Error("selfAssessment must be an array when provided");
+  }
+  const selfAssessmentByChapter = new Map<string, "not-started" | "beginner" | "developing" | "comfortable">();
+  for (const item of input.selfAssessment ?? []) {
+    if (!item || typeof item !== "object" || typeof item.chapterId !== "string"
+      || !["not-started", "beginner", "developing", "comfortable"].includes(item.level)) {
+      throw new Error("Each self-assessment must have a supported chapter ID and level");
+    }
+    if (!item.chapterId.trim() || item.chapterId !== item.chapterId.trim()) {
+      throw new Error("Self-assessment chapter IDs must be non-empty and trimmed");
+    }
+    if (!chapterIds.has(item.chapterId)) throw new Error(`Self-assessment references unknown chapter ${item.chapterId}`);
+    if (selfAssessmentByChapter.has(item.chapterId)) throw new Error(`Duplicate self-assessment for chapter ${item.chapterId}`);
+    selfAssessmentByChapter.set(item.chapterId, item.level);
+  }
+
+  const selfAssessmentAdjustment = {
+    "not-started": 24,
+    beginner: 16,
+    developing: 8,
+    comfortable: 0
+  } as const;
   const priorities = new Map<string, number>();
   for (const chapter of input.chapters) {
     const assessment = assessmentByChapter.get(chapter.id);
-    const priority = assessment ? assessment.priorityScore : chapter.importance * 12;
+    const selfLevel = selfAssessmentByChapter.get(chapter.id);
+    const priority = assessment
+      ? assessment.priorityScore
+      : chapter.importance * 12 + (selfLevel ? selfAssessmentAdjustment[selfLevel] : 0);
     priorities.set(chapter.id, Math.max(0, Math.min(100, priority)));
   }
   const orderedChapters = orderChapters(input.chapters, priorities);
