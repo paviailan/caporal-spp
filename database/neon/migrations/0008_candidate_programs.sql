@@ -46,7 +46,7 @@ create index candidate_programs_candidate_history_idx
 
 
 create function app_private.require_completed_candidate_program_diagnostic()
-returns trigger language plpgsql as $
+returns trigger language plpgsql as $program_diagnostic$
 declare
   diagnostic_candidate_id uuid;
   diagnostic_preparation_id uuid;
@@ -76,7 +76,7 @@ begin
   end if;
   return new;
 end;
-$;
+$program_diagnostic$;
 
 create trigger candidate_programs_require_completed_diagnostic
 before insert on app_private.candidate_programs
