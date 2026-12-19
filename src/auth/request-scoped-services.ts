@@ -8,12 +8,44 @@ import { createNeonCandidateQcmService } from "../planning/neon-candidate-qcm-se
 import { createNeonCandidateAccountService } from "../planning/neon-candidate-account-service";
 import { createNeonEditorialQcmService } from "../planning/editorial-qcm-service";
 import { createNeonEditorialAdminService } from "./neon-editorial-admin-service-factory";
-export function createRequestScopedServices(input: { pool: Pool; auth: BetterAuthConfiguration; getRequestHeaders?: RequestHeadersProvider }) {
+
+/**
+ * All mutable runtime objects are created for one incoming request.
+ *
+ * The caller owns the pool lifecycle and must pass a request-scoped pool
+ * (for Cloudflare, the Hyperdrive Client-backed facade). Never cache the
+ * returned object or its Better Auth instance at module scope.
+ */
+export function createRequestScopedServices(input: {
+  pool: Pool;
+  auth: BetterAuthConfiguration;
+  getRequestHeaders?: RequestHeadersProvider;
+}) {
   const auth = createBetterAuth(input.pool, input.auth);
   const authenticator = createBetterAuthServerAuthProvider(auth, input.getRequestHeaders);
-  const candidateQcmService = createNeonCandidateQcmService({ authenticator, repository: createNeonCandidatePracticeRepository(input.pool) });
-  const candidateAccountService = createNeonCandidateAccountService({ authenticator, repository: createNeonCandidateAccountRepository(input.pool) });
+
+  const candidateQcmService = createNeonCandidateQcmService({
+    authenticator,
+    repository: createNeonCandidatePracticeRepository(input.pool)
+  });
+  const candidateAccountService = createNeonCandidateAccountService({
+    authenticator,
+    repository: createNeonCandidateAccountRepository(input.pool)
+  });
+
   const editorialAdminService = createNeonEditorialAdminService(input.pool, authenticator);
-  const editorialQcmService = createNeonEditorialQcmService({ authenticator, repository: createNeonEditorialReportRepository(input.pool) });
-  return Object.freeze({ auth, authenticator, candidateQcmService, candidateAccountService, editorialQcmService, editorialAdminService });
+
+  const editorialQcmService = createNeonEditorialQcmService({
+    authenticator,
+    repository: createNeonEditorialReportRepository(input.pool)
+  });
+
+  return Object.freeze({
+    auth,
+    authenticator,
+    candidateQcmService,
+    candidateAccountService,
+    editorialQcmService,
+    editorialAdminService
+  });
 }
