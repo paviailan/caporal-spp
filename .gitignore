@@ -5,4 +5,7 @@ coverage
 *.tsbuildinfo
 .env
 .env.local
+/.secrets/
+*candidate-cookies*.txt
+*cookies*.txt
 .DS_Store

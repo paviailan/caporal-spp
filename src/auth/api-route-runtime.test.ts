@@ -1,0 +1,38 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const API_ROUTES = [
+  ["auth/[...all]/route.ts", "auth"],
+  ["admin/access/route.ts", "admin"],
+  ["admin/question-reports/route.ts", "editorial"],
+  ["admin/question-reports/[reportId]/resolve/route.ts", "editorial"],
+  ["admin/question-reports/[reportId]/review/route.ts", "editorial"],
+  ["admin/questions/route.ts", "admin"],
+  ["admin/questions/[questionId]/route.ts", "admin"],
+  ["admin/questions/[questionId]/publish/route.ts", "editorial"],
+  ["admin/questions/[questionId]/reviews/route.ts", "editorial"],
+  ["candidate/progress/route.ts", "candidate"],
+  ["practice-sessions/route.ts", "candidate"],
+  ["practice-sessions/[sessionId]/abandon/route.ts", "candidate"],
+  ["practice-sessions/[sessionId]/answers/route.ts", "candidate"],
+  ["practice-sessions/[sessionId]/complete/route.ts", "candidate"],
+  ["practice-sessions/[sessionId]/questions/next/route.ts", "candidate"],
+  ["practice-sessions/[sessionId]/questions/[deliveryId]/reports/route.ts", "candidate"]
+] as const;
+
+describe("Cloudflare API route runtime wiring", () => {
+  it.each(API_ROUTES)("%s resolves the expected request-scoped service", (relativePath, scope) => {
+    const source = readFileSync(resolve(process.cwd(), "src/app/api", relativePath), "utf8");
+
+    expect(source).toContain('import { getRequestServices } from "@/auth/request-runtime";');
+    expect(source).toContain('export const runtime = "nodejs";');
+    expect(source).toContain('export const dynamic = "force-dynamic";');
+
+    const handlers = source.match(/export async function /g) ?? [];
+    const resolutions = source.split('getRequestServices(request, "' + scope + '")').length - 1;
+
+    expect(handlers.length).toBeGreaterThan(0);
+    expect(resolutions).toBe(handlers.length);
+  });
+});

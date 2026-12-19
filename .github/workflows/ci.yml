@@ -1,10 +1,14 @@
 name: CI
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main, 'audit/**', 'migration/**', 'poc/**']
   pull_request:
-    branches: [main, 'audit/**', 'migration/**']
+    branches: [main, 'audit/**', 'migration/**', 'poc/**', 'product/**']
 
 jobs:
   quality:
@@ -28,6 +32,11 @@ jobs:
         run: npm run typecheck
       - name: Unit tests
         run: npm test
+      - name: Load test script syntax
+        run: |
+          node --input-type=module --check < tests/load/candidate-journey.k6.js
+          node --check scripts/provision-load-test.mjs
+          node --check scripts/cleanup-load-test.mjs
       - name: Production build
         run: npm run build
 
