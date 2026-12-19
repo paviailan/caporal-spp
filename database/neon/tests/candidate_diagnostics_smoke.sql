@@ -62,4 +62,17 @@ begin
   exception when raise_exception then
     if sqlerrm = 'expected completed diagnostic response to be immutable' then raise; end if;
   end;
-end $$;
+
+  insert into app_private.candidate_diagnostics
+    (id, candidate_id, preparation_id, track, catalog_version, status)
+  values ('30000000-0000-4000-8000-000000000003', candidate, preparation, track, '2026-12-04.1', 'in-progress');
+
+  begin
+    update app_private.candidate_diagnostic_responses
+    set diagnostic_id = '30000000-0000-4000-8000-000000000003'
+    where diagnostic_id = diagnostic and candidate_id = candidate;
+    raise exception 'expected completed diagnostic response move to be rejected';
+  exception when raise_exception then
+    if sqlerrm = 'expected completed diagnostic response move to be rejected' then raise; end if;
+  end;
+end $;
