@@ -14,7 +14,7 @@ describe("GET /api/candidate/diagnostic/readiness", () => {
   });
   it("returns the service authentication failure without leaking data", async () => {
     mocks.getReadiness.mockResolvedValue({ status: 401, body: { error: { code: "unauthenticated", message: "Connectez-vous." } } });
-    mocks.getRequestServices.mockResolvedValue({ candidateDiagnosticService: { getReadiness: mocks.getReadiness } });
+    mocks.getRequestServices.mockResolvedValue({ candidateDiagnosticReadinessService: { getReadiness: mocks.getReadiness } });
     const response = await GET(new Request("https://caporal.test/api/candidate/diagnostic/readiness?track=external-classic"));
     expect(response.status).toBe(401);
     expect(await response.json()).toMatchObject({ error: { code: "unauthenticated" } });
