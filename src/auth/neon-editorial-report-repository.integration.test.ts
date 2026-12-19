@@ -25,7 +25,7 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
   let candidateRepository: ReturnType<typeof createNeonCandidatePracticeRepository>;
 
   beforeAll(async () => {
-    await adminPool.query(`drop database if exists ${databaseName} with (force)`);
+    await adminPool.query(`drop database if exists ${databaseName}`);
     await adminPool.query(`create database ${databaseName}`);
     const url = new URL(adminUrl!);
     url.pathname = `/${databaseName}`;
@@ -116,7 +116,7 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
 
   afterAll(async () => {
     if (pool) await pool.end();
-    await adminPool.query(`drop database if exists ${databaseName} with (force)`);
+    await adminPool.query(`drop database if exists ${databaseName}`);
     await adminPool.end();
   });
 
@@ -337,7 +337,28 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
       category: "incorrect-answer",
       description: "Deuxième signalement."
     })).rejects.toThrow("A report already exists for this question delivery");
+
+    const sessions = await candidateRepository.listSessions(candidateId, "external-classic");
+    expect(sessions.some(item => item.id === session.id && item.status === "active")).toBe(true);
+    expect(sessions.reduce((total, item) => total + item.totalAttempts, 0)).toBe(2);
+    const editorSessions = await candidateRepository.listSessions(editorId, "external-classic");
+    expect(editorSessions.some(item => item.id === session.id)).toBe(false);
+    await expect(candidateRepository.closeSession(editorId, session.id, "completed"))
+      .rejects.toThrow("Candidate practice session was not found");
+
+    const progress = await candidateRepository.getProgress(candidateId, "external-classic", "2026-12-09");
+    expect(progress.totalAttempts).toBe(2);
+    expect(progress.correctAttempts).toBe(0);
+    expect(progress.chapterAssessments.length).toBeGreaterThan(0);
+    expect(progress.history).toHaveLength(2);
+
+    const completed = await candidateRepository.closeSession(candidateId, session.id, "completed");
+    expect(completed.status).toBe("completed");
+    const idempotentClose = await candidateRepository.closeSession(candidateId, session.id, "completed");
+    expect(idempotentClose.status).toBe("completed");
   });
+
+
 });
 
 void integration;

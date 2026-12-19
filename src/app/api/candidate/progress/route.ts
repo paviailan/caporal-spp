@@ -1,0 +1,12 @@
+import type { NeonCandidateQcmResponse } from "@/planning/neon-candidate-qcm-service";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request): Promise<Response> {
+  const url = new URL(request.url);
+  const track = url.searchParams.get("track");
+  const { neonCandidateQcmService } = await import("@/auth/neon-candidate-service");
+  const result: NeonCandidateQcmResponse = await neonCandidateQcmService.getProgress({ track });
+  return Response.json(result.body, { status: result.status });
+}

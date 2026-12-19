@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { authClient } from "@/auth/auth-client";
 
@@ -18,6 +18,21 @@ type IssuedQuestion = {
 type AnswerResult = {
   correct: boolean;
   correction: { correctOptionId: string; explanation: string };
+};
+type SessionSummary = {
+  id: string; track: Track; status: "active" | "completed" | "abandoned";
+  startedAt: string; completedAt?: string; totalAttempts: number;
+  correctAttempts: number; accuracyPercent: number; lastActivityAt?: string;
+};
+type CandidateProgress = {
+  totalAttempts: number; correctAttempts: number; accuracyPercent: number;
+  trend: string;
+  chapterAssessments: {
+    chapterId: string; status: string; masteryPercent: number;
+    accuracyPercent: number; priorityScore: number; nextReviewOn: string;
+    isDue: boolean; explanation: string;
+  }[];
+  history: { id: string; date: string; correct: boolean; chapterId: string; difficulty: number }[];
 };
 
 const reportCategories = [
@@ -60,6 +75,59 @@ export function CandidateQcmWorkspace() {
   const [reportDescription, setReportDescription] = useState("");
   const [suggestedAnswer, setSuggestedAnswer] = useState("");
   const [reportSent, setReportSent] = useState(false);
+  const [sessions, setSessions] = useState<SessionSummary[]>([]);
+  const [progress, setProgress] = useState<CandidateProgress | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
+  const [overviewError, setOverviewError] = useState("");
+
+  async function refreshOverview() {
+    setOverviewLoading(true);
+    setOverviewError("");
+    try {
+      const [sessionRows, progressData] = await Promise.all([
+        requestJson<SessionSummary[]>(`/api/practice-sessions?track=${track}`, { method: "GET" }),
+        requestJson<CandidateProgress>(`/api/candidate/progress?track=${track}`, { method: "GET" })
+      ]);
+      setSessions(sessionRows);
+      setProgress(progressData);
+    } catch (caught) {
+      setOverviewError(caught instanceof Error ? caught.message : "Impossible de charger ton bilan.");
+    } finally {
+      setOverviewLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    async function load() {
+      try {
+        const [sessionRows, progressData] = await Promise.all([
+          requestJson<SessionSummary[]>(`/api/practice-sessions?track=${track}`, { method: "GET" }),
+          requestJson<CandidateProgress>(`/api/candidate/progress?track=${track}`, { method: "GET" })
+        ]);
+        if (!cancelled) { setSessions(sessionRows); setProgress(progressData); setOverviewError(""); }
+      } catch (caught) {
+        if (!cancelled) setOverviewError(caught instanceof Error ? caught.message : "Impossible de charger ton bilan.");
+      }
+    }
+    void load();
+    return () => { cancelled = true; };
+  }, [session, track]);
+
+  async function closeCurrentSession(action: "complete" | "abandon") {
+    if (!sessionId || loading) return;
+    setLoading(true); setMessage("");
+    try {
+      await requestJson(`/api/practice-sessions/${encodeURIComponent(sessionId)}/${action}`, { method: "POST" });
+      setSessionId(""); setIssued(null); setSelected(""); setAnswer(null);
+      setReportOpen(false); setReportSent(false);
+      await refreshOverview();
+      setMessage(action === "complete" ? "Séance terminée et enregistrée." : "Séance abandonnée.");
+    } catch (caught) {
+      setMessage(caught instanceof Error ? caught.message : "Impossible de clôturer la séance.");
+    } finally { setLoading(false); }
+  }
 
   async function startSession() {
     setLoading(true); setMessage("");
@@ -70,6 +138,7 @@ export function CandidateQcmWorkspace() {
       setSessionId(result.id);
       setIssued(null); setSelected(""); setAnswer(null);
       await loadNextQuestion(result.id);
+      await refreshOverview();
     } catch (caught) {
       setMessage(caught instanceof Error ? caught.message : "Impossible de démarrer la séance.");
     } finally { setLoading(false); }
@@ -109,6 +178,7 @@ export function CandidateQcmWorkspace() {
         })
       });
       setAnswer(result);
+      void refreshOverview();
     } catch (caught) {
       setMessage(caught instanceof Error ? caught.message : "Impossible d'enregistrer la réponse.");
     } finally { setLoading(false); }
@@ -135,7 +205,7 @@ export function CandidateQcmWorkspace() {
 
   async function signOut() {
     await authClient.signOut();
-    setSessionId(""); setIssued(null); setAnswer(null);
+    setSessionId(""); setIssued(null); setAnswer(null); setSessions([]); setProgress(null);
   }
 
   if (isPending) return <main className="authShell"><p>Vérification de ta session…</p></main>;
@@ -173,8 +243,11 @@ export function CandidateQcmWorkspace() {
         </section>
       ) : (
         <section className="qcmCard">
-          <div className="qcmSessionHead"><div><p className="eyebrow">SESSION EN COURS</p><h2>{track === "external-classic" ? "Parcours classique" : "Parcours SPV"}</h2></div><span className="demoPill">Session active</span></div>
-          {!issued && !loading && <div className="qcmEmpty"><p>{message || "Aucune question affichée."}</p><button className="primaryLink qcmAction" type="button" onClick={() => loadNextQuestion()} disabled={loading}>Chercher une autre question</button></div>}
+          <div className="qcmSessionHead">
+            <div><p className="eyebrow">SESSION EN COURS</p><h2>{track === "external-classic" ? "Parcours classique" : "Parcours SPV"}</h2></div>
+            <div className="qcmSessionControls"><span className="demoPill">Session active</span><button type="button" onClick={() => closeCurrentSession("abandon")} disabled={loading}>Abandonner</button></div>
+          </div>
+          {!issued && !loading && <div className="qcmEmpty"><p>{message || "Aucune question affichée."}</p><div className="qcmCorrectionActions"><button className="secondaryLink" type="button" onClick={() => closeCurrentSession("complete")} disabled={loading}>Terminer la séance</button><button className="primaryLink qcmAction" type="button" onClick={() => loadNextQuestion()} disabled={loading}>Chercher une autre question</button></div></div>}
           {issued && (
             <>
               <div className="qcmMeta"><span>Question · difficulté {issued.question.difficulty}/4</span><span>{issued.question.estimatedSeconds} sec. estimées</span></div>
@@ -218,6 +291,41 @@ export function CandidateQcmWorkspace() {
         </section>
       )}
       {message && <p className="qcmError" role="alert">{message}</p>}
+      <section className="qcmOverview">
+        <div className="qcmOverviewHeader"><div><p className="eyebrow">TON SUIVI</p><h2>Progression et historique</h2></div><span className="demoPill">{overviewLoading ? "Actualisation…" : "Données enregistrées"}</span></div>
+        {overviewError && <p className="qcmError" role="alert">{overviewError}</p>}
+        {progress && (
+          <>
+            <div className="qcmKpis">
+              <div><span>Réponses validées</span><strong>{progress.totalAttempts}</strong></div>
+              <div><span>Bonnes réponses</span><strong>{progress.correctAttempts}</strong></div>
+              <div><span>Réussite globale</span><strong>{progress.accuracyPercent}%</strong></div>
+              <div><span>Tendance</span><strong>{progress.trend === "insufficient-data" ? "Données insuffisantes" : progress.trend === "improving" ? "En hausse" : progress.trend === "declining" ? "En baisse" : "Stable"}</strong></div>
+            </div>
+            <div className="qcmOverviewGrid">
+              <div className="qcmOverviewPanel">
+                <h3>Chapitres à travailler en priorité</h3>
+                {progress.chapterAssessments.slice(0, 5).map(item => (
+                  <div className="qcmChapterRow" key={item.chapterId}>
+                    <div><strong>{item.chapterId}</strong><span>{item.status === "not-evaluated" ? "À découvrir" : item.status === "mastered" ? "Maîtrisé" : item.status === "to-review" ? "À réviser" : item.status === "fragile" ? "Fragile" : "En progression"}</span></div>
+                    <b>{item.masteryPercent}%</b>
+                  </div>
+                ))}
+              </div>
+              <div className="qcmOverviewPanel">
+                <h3>Dernières séances</h3>
+                {sessions.length === 0 && <p className="qcmEmptyText">Aucune séance enregistrée pour ce parcours.</p>}
+                {sessions.slice(0, 5).map(item => (
+                  <div className="qcmSessionRow" key={item.id}>
+                    <div><strong>{new Date(item.startedAt).toLocaleDateString("fr-FR")}</strong><span>{item.status === "active" ? "En cours" : item.status === "completed" ? "Terminée" : "Abandonnée"} · {item.totalAttempts} réponse(s)</span></div>
+                    <b>{item.accuracyPercent}%</b>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+      </section>
       <p className="authFinePrint">Tes réponses sont enregistrées dans ta session. Le signalement est examiné par l’équipe pédagogique ; seul un éditeur habilité peut modifier une question.</p>
     </main>
   );
