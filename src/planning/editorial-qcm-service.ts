@@ -1,3 +1,4 @@
+import { createServerAuthContext } from "./server-auth";
 import {
   CandidateQcmRpcError,
   moveCandidateQuestionReportIntoReviewRpc,
@@ -191,11 +192,11 @@ async function executeEditorial(
   operation: (actorId: string) => Promise<unknown>
 ): Promise<EditorialQcmServiceResponse> {
   try {
-    const actorId = await dependencies.authenticator.getAuthenticatedUserId();
-    if (!actorId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(actorId)) {
+    const authContext = await createServerAuthContext(dependencies.authenticator);
+    if (!authContext) {
       return errorResponse(401, "unauthenticated", "Une session utilisateur valide est nécessaire.");
     }
-    const data = await operation(actorId.toLowerCase());
+    const data = await operation(authContext.userId);
     return { status: 200, body: { data } };
   } catch (error) {
     return mapFailure(error);

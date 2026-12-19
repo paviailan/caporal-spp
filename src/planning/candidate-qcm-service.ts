@@ -1,3 +1,4 @@
+import { createServerAuthContext, type ServerAuthProvider } from "./server-auth";
 import {
   CandidateQcmRpcError,
   createCandidateQuestionReportRpc,
@@ -16,9 +17,8 @@ import {
   QcmApiValidationError
 } from "./qcm-api-contract";
 
-export interface CandidateQcmServerAuthenticator {
-  /** Must read and validate the user's server-side Supabase Auth session. */
-  getAuthenticatedUserId(): Promise<string | null>;
+export interface CandidateQcmServerAuthenticator extends ServerAuthProvider {
+  /** Must read and validate the user's server-side Better Auth session. */
 }
 
 export interface CandidateQcmServiceDependencies {
@@ -97,11 +97,11 @@ async function executeCandidate(
   operation: (candidateId: string) => Promise<{ status: 200 | 201; data: unknown }>
 ): Promise<CandidateQcmServiceResponse> {
   try {
-    const candidateId = await dependencies.authenticator.getAuthenticatedUserId();
-    if (!isUuid(candidateId)) {
+    const authContext = await createServerAuthContext(dependencies.authenticator);
+    if (!authContext) {
       return errorResponse(401, "unauthenticated", "Une session utilisateur valide est nécessaire.");
     }
-    const result = await operation(candidateId.toLowerCase());
+    const result = await operation(authContext.userId);
     return { status: result.status, body: { data: result.data } };
   } catch (error) {
     return mapRpcFailure(error);
