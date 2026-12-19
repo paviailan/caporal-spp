@@ -1,0 +1,47 @@
+name: Prepare Better Auth dependencies
+
+on:
+  push:
+    branches: [migration/auth-dependencies-stage4]
+    paths:
+      - ".github/workflows/prepare-auth-dependencies.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  resolve-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: migration/auth-dependencies-stage4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Resolve exact production dependencies
+        run: npm install --save-exact better-auth pg kysely
+      - name: Resolve exact PostgreSQL type definitions
+        run: npm install --save-dev --save-exact @types/pg
+      - name: Security audit
+        run: npm audit --audit-level=moderate
+      - name: TypeScript
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Production build
+        run: npm run build
+      - name: Commit generated npm manifest and lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if git diff --cached --quiet; then
+            echo "No dependency changes to commit."
+            exit 0
+          fi
+          git commit -m "build(auth): add pinned Better Auth PostgreSQL dependencies"
+          git push origin HEAD:migration/auth-dependencies-stage4
