@@ -11,6 +11,7 @@ function repositoryWithRoles(roles: readonly string[]) {
       transactionCalls++;
       return operation({
       async getRolesForUser() { return roles; },
+      async listReports(filter) { return { items: [], total: 0, limit: filter.limit, offset: filter.offset }; },
       async getReport() { return null; },
       async getQuestion() { return null; },
       async updateReport() {},
@@ -45,6 +46,41 @@ describe("Neon editorial QCM application service", () => {
     });
     expect(result).toMatchObject({ status: 403, body: { error: { code: "forbidden" } } });
     expect(db.getTransactionCalls()).toBe(1);
+  });
+
+  it("allows editorial roles to read a paginated queue but denies candidates", async () => {
+    const editorDb = repositoryWithRoles(["editor"]);
+    const editorService = createNeonEditorialQcmService({
+      repository: editorDb.repository,
+      authenticator: { async getAuthenticatedUserId() { return "20000000-0000-4000-8000-000000000003"; } }
+    });
+    const allowed = await editorService.listReports({ status: "open", limit: 10, offset: 0 });
+    expect(allowed).toMatchObject({ status: 200, body: { data: { items: [], total: 0, limit: 10, offset: 0 } } });
+
+    const expertDb = repositoryWithRoles(["expert_validator"]);
+    const expertService = createNeonEditorialQcmService({
+      repository: expertDb.repository,
+      authenticator: { async getAuthenticatedUserId() { return "20000000-0000-4000-8000-000000000004"; } }
+    });
+    expect((await expertService.listReports({})).status).toBe(200);
+
+    const candidateDb = repositoryWithRoles(["candidate"]);
+    const candidateService = createNeonEditorialQcmService({
+      repository: candidateDb.repository,
+      authenticator: { async getAuthenticatedUserId() { return "20000000-0000-4000-8000-000000000005"; } }
+    });
+    expect(await candidateService.listReports({})).toMatchObject({ status: 403 });
+  });
+
+  it("rejects unsupported queue filters before opening a transaction", async () => {
+    const db = repositoryWithRoles(["editor"]);
+    const service = createNeonEditorialQcmService({
+      repository: db.repository,
+      authenticator: { async getAuthenticatedUserId() { return "20000000-0000-4000-8000-000000000006"; } }
+    });
+    expect(await service.listReports({ status: "all", limit: 10 })).toMatchObject({ status: 400 });
+    expect(await service.listReports({ limit: 100 })).toMatchObject({ status: 400 });
+    expect(db.getTransactionCalls()).toBe(0);
   });
 
   it("rejects malformed or client-extended resolution payloads before opening a transaction", async () => {

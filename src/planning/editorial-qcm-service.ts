@@ -9,6 +9,7 @@ import type { QuestionVersion, QuestionSourceType } from "./question-bank";
 import type { QuestionReportDecision } from "./question-reports";
 import type { CandidateQcmServerAuthenticator } from "./candidate-qcm-service";
 import {
+  listQuestionReports,
   moveQuestionReportIntoReview,
   resolveEditorialQuestionReport,
   type EditorialReportRepository
@@ -288,6 +289,25 @@ async function executeNeonEditorial(
  */
 export function createNeonEditorialQcmService(dependencies: NeonEditorialQcmServiceDependencies) {
   return {
+    listReports(input: { status?: unknown; limit?: unknown; offset?: unknown }): Promise<EditorialQcmServiceResponse> {
+      return executeNeonEditorial(dependencies, async actorId => {
+        const statuses = ["open", "in-review", "resolved"] as const;
+        const status = input.status === undefined || input.status === "" ? undefined : input.status;
+        if (status !== undefined && !statuses.includes(status as typeof statuses[number])) {
+          fail("status is unsupported");
+        }
+        const limit = input.limit === undefined ? 20 : Number(input.limit);
+        const offset = input.offset === undefined ? 0 : Number(input.offset);
+        if (!Number.isInteger(limit) || limit < 1 || limit > 50) fail("limit must be between 1 and 50");
+        if (!Number.isInteger(offset) || offset < 0 || offset > 10000) fail("offset must be between 0 and 10000");
+        return listQuestionReports({
+          repository: dependencies.repository,
+          authenticatedUserId: actorId,
+          filter: { ...(status ? { status: status as "open" | "in-review" | "resolved" } : {}), limit, offset }
+        });
+      });
+    },
+
     moveReportIntoReview(input: { reportId: unknown }): Promise<EditorialQcmServiceResponse> {
       return executeNeonEditorial(dependencies, async (actorId, now) => {
         const reportId = uuid(input.reportId, "reportId");

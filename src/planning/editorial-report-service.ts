@@ -21,7 +21,21 @@ export interface EditorialReportEvent {
   payload: { decision?: QuestionReportDecision };
 }
 
+export interface EditorialReportQueueFilter {
+  status?: QuestionReport["status"];
+  limit: number;
+  offset: number;
+}
+
+export interface EditorialReportQueuePage {
+  items: QuestionReport[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export interface EditorialReportTransaction extends EditorialAuthorizationRepository {
+  listReports(filter: EditorialReportQueueFilter): Promise<EditorialReportQueuePage>;
   getReport(reportId: string): Promise<QuestionReport | null>;
   getQuestion(questionId: string): Promise<BankQuestion | null>;
   updateReport(report: QuestionReport, expectedStatus: QuestionReport["status"]): Promise<void>;
@@ -154,5 +168,33 @@ export async function resolveEditorialQuestionReport(input: {
       payload: { decision: input.resolution.decision }
     });
     return result;
+  });
+}
+
+
+/** Read-only editorial queue. Authorization and data retrieval share one transaction. */
+export async function listQuestionReports(input: {
+  repository: EditorialReportRepository;
+  authenticatedUserId: string;
+  filter: EditorialReportQueueFilter;
+}): Promise<EditorialReportQueuePage> {
+  assertActorId(input.authenticatedUserId);
+  if (!Number.isInteger(input.filter.limit) || input.filter.limit < 1 || input.filter.limit > 50) {
+    throw new Error("Queue limit must be between 1 and 50");
+  }
+  if (!Number.isInteger(input.filter.offset) || input.filter.offset < 0 || input.filter.offset > 10000) {
+    throw new Error("Queue offset must be between 0 and 10000");
+  }
+  if (input.filter.status !== undefined && !["open", "in-review", "resolved"].includes(input.filter.status)) {
+    throw new Error("Queue status is unsupported");
+  }
+
+  return input.repository.withEditorialTransaction(async transaction => {
+    await authorizeEditorialAction({
+      repository: transaction,
+      authenticatedUserId: input.authenticatedUserId,
+      action: "question-reports.read"
+    });
+    return transaction.listReports(input.filter);
   });
 }
