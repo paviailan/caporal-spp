@@ -98,3 +98,5 @@ jobs:
         run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/candidate_accounts_smoke.sql
       - name: Run Neon candidate diagnostic schema smoke tests
         run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/candidate_diagnostics_smoke.sql
+      - name: Run Neon candidate programme schema smoke tests
+        run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/candidate_programs_smoke.sql

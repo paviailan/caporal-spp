@@ -345,3 +345,36 @@ footer { border-top:1px solid var(--line); padding-top:22px; color:var(--muted);
 .diagnosticActions { display:grid; gap:12px; }
 .diagnosticActions button:disabled { opacity:.45; cursor:not-allowed; }
 @media(max-width:600px) { .diagnosticCounts { grid-template-columns:1fr; } .diagnosticProgress { top:0; } }
+
+/* persisted candidate programme */
+.candidateProgramCard,.candidateProgramGenerate { display:grid; gap:14px; }
+.candidateProgramHeading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.candidateProgramHeading h2,.candidateProgramGenerate h2 { margin:0; }
+.candidateProgramStatus { flex:none; padding:7px 10px; border-radius:20px; background:#e8f2e9; color:#245d35; font-size:11px; font-weight:800; }
+.candidateProgramStatus.proposed { background:#fff0dc; color:#8a4c08; }
+.candidateProgramStats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.candidateProgramStats div { display:grid; gap:3px; padding:12px; border:1px solid var(--line); border-radius:10px; }
+.candidateProgramStats strong { font-size:19px; }
+.candidateProgramStats span { color:var(--muted); font-size:11px; }
+.candidateProgramWarnings { padding:12px; border:1px solid var(--line); border-radius:10px; font-size:12px; }
+.candidateProgramWarnings ul { margin:8px 0 0; padding-left:20px; }
+.candidateProgramWarnings p { margin:6px 0 0; color:var(--muted); }
+.candidateProgramWeeks { display:grid; gap:8px; }
+.candidateProgramWeek { border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+.candidateProgramWeek summary { display:grid; grid-template-columns:1fr auto; gap:4px 10px; padding:13px; cursor:pointer; font-size:12px; font-weight:800; }
+.candidateProgramWeek summary small { grid-column:1 / -1; color:var(--muted); font-size:11px; font-weight:400; }
+.candidateProgramWeek ul { display:grid; gap:0; margin:0; padding:0 13px 10px; list-style:none; }
+.candidateProgramWeek li { display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-top:1px solid var(--line); font-size:12px; }
+.candidateProgramWeek li span { display:grid; gap:4px; }
+.candidateProgramWeek li small { color:var(--muted); font-size:10px; }
+.candidateProgramWeek li b { white-space:nowrap; }
+.candidateProgramDecision { display:flex; flex-wrap:wrap; gap:10px; }
+.candidateProgramGenerate label { font-size:12px; font-weight:700; }
+.candidateProgramGenerate input[type=date] { width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:#fffef9; color:var(--ink); font:inherit; }
+.candidateProgramGenerate button:disabled,.candidateProgramDecision button:disabled { opacity:.45; cursor:not-allowed; }
+@media(max-width:600px) { .candidateProgramStats { grid-template-columns:1fr; } .candidateProgramHeading { flex-direction:column; } }
+
+.candidateProgramHistory { display:grid; gap:0; margin:0; padding:0; list-style:none; }
+.candidateProgramHistory li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 0; border-top:1px solid var(--line); font-size:12px; }
+.candidateProgramHistory li span { display:grid; gap:4px; }
+.candidateProgramHistory li small { color:var(--muted); font-size:10px; }
