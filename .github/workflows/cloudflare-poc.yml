@@ -1,8 +1,12 @@
 name: Cloudflare OpenNext proof of concept
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
-    branches: ["poc/**"]
+    branches: ["poc/**", "product/**"]
   pull_request:
     branches: ["main"]
 
