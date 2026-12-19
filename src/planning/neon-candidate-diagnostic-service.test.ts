@@ -4,7 +4,7 @@ import type { CandidateDiagnosticReadinessRepository } from "../auth/neon-candid
 
 function fixture(userId: string | null, track: "external-classic" | "external-spv" | null = "external-classic") {
   let requestedCandidateId = "";
-  const repository: CandidateDiagnosticRepository = {
+  const repository: CandidateDiagnosticReadinessRepository = {
     async getSnapshot(candidateId, examTrack) {
       requestedCandidateId = candidateId;
       const publishedQuestionCounts: Record<string, number> = examTrack === "external-classic" ? { "MATH-01": 2 } : {};
