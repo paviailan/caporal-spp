@@ -1,0 +1,183 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Pool } from "pg";
+import { readFile } from "node:fs/promises";
+import { getTrackPedagogicalCatalog } from "../planning/catalog";
+import { moveQuestionReportIntoReview, resolveEditorialQuestionReport } from "../planning/editorial-report-service";
+import { createNeonEditorialReportRepository } from "./neon-editorial-report-repository";
+
+const adminUrl = process.env.AUTH_TEST_DATABASE_URL;
+const integration = describe.skipIf(!adminUrl)("Neon editorial report repository", () => {
+  const databaseName = "caporal_neon_editorial_test";
+  const editorId = "20000000-0000-4000-8000-000000000001";
+  const candidateId = "20000000-0000-4000-8000-000000000002";
+  const questionId = "20000000-0000-4000-8000-000000000003";
+  const reportId = "20000000-0000-4000-8000-000000000004";
+  const optionIds = [
+    "20000000-0000-4000-8000-000000000005",
+    "20000000-0000-4000-8000-000000000006",
+    "20000000-0000-4000-8000-000000000007",
+    "20000000-0000-4000-8000-000000000008"
+  ];
+  const adminPool = new Pool({ connectionString: adminUrl });
+  let pool: Pool;
+  let repository: ReturnType<typeof createNeonEditorialReportRepository>;
+
+  beforeAll(async () => {
+    await adminPool.query(`drop database if exists ${databaseName} with (force)`);
+    await adminPool.query(`create database ${databaseName}`);
+    const url = new URL(adminUrl!);
+    url.pathname = `/${databaseName}`;
+    pool = new Pool({ connectionString: url.toString() });
+
+    await pool.query('create schema auth');
+    await pool.query('create table auth."user" (id uuid primary key)');
+    const roleMigration = await readFile(
+      new URL("../../database/neon/migrations/0001_editorial_roles.sql", import.meta.url), "utf8"
+    );
+    const qcmMigration = await readFile(
+      new URL("../../database/neon/migrations/0002_qcm_editorial.sql", import.meta.url), "utf8"
+    );
+    await pool.query(roleMigration);
+    await pool.query(qcmMigration);
+
+    await pool.query('insert into auth."user" (id) values ($1), ($2)', [editorId, candidateId]);
+    await pool.query(
+      `insert into app_private.user_roles (user_id, role)
+       values ($1, 'editor')`,
+      [editorId]
+    );
+
+    const catalog = getTrackPedagogicalCatalog("external-classic");
+    const domain = catalog.domains.find(item => item.id === "math-arithmetic")!;
+    const chapter = domain.chapters[0];
+    const objectiveId = chapter.learningObjectiveIds[0];
+    await pool.query(
+      'insert into app_private.pedagogical_domains (track_id,id,label,requires_expert_validation) values ($1,$2,$3,$4)',
+      [catalog.track, domain.id, domain.officialLabel, domain.requiresExpertValidation]
+    );
+    await pool.query(
+      'insert into app_private.pedagogical_chapters (track_id,domain_id,id,label) values ($1,$2,$3,$4)',
+      [catalog.track, domain.id, chapter.id, chapter.title]
+    );
+    await pool.query(
+      'insert into app_private.learning_objectives (track_id,domain_id,chapter_id,id,label) values ($1,$2,$3,$4,$5)',
+      [catalog.track, domain.id, chapter.id, objectiveId, chapter.learningObjectives[0]]
+    );
+
+    const seedClient = await pool.connect();
+    try {
+      await seedClient.query("begin");
+      await seedClient.query(
+      `insert into app_private.questions
+        (id,stable_key,track_id,domain_id,chapter_id,learning_objective_id,status,current_version)
+       values ($1,'integration-question',$2,$3,$4,$5,'draft',1)`,
+      [questionId, catalog.track, domain.id, chapter.id, objectiveId]
+    );
+    await seedClient.query(
+      `insert into app_private.question_versions
+        (question_id,version,prompt,explanation,difficulty,estimated_seconds,correct_option_id)
+       values ($1,1,'Combien font 2 + 2 ?','La somme vaut quatre.',1,30,$2)`,
+      [questionId, "20000000-0000-4000-8000-000000000005"]
+    );
+    for (let index = 0; index < optionIds.length; index++) {
+      await seedClient.query(
+        'insert into app_private.question_options (id,question_id,version,option_text,position) values ($1,$2,1,$3,$4)',
+        [optionIds[index], questionId, ["4","3","5","6"][index], index + 1]
+      );
+    }
+    await seedClient.query(
+      `insert into app_private.question_sources
+        (question_id,version,source_type,title,issuer,reference,verified_at,license_note)
+       values ($1,1,'original_content','Contenu original','Équipe pédagogique','TEST-001','2026-12-09','Création originale')`,
+      [questionId]
+    );
+    await seedClient.query(
+      `insert into app_private.question_reports
+        (id,reporter_id,question_id,question_version,prompt_snapshot,category,description)
+       values ($1,$2,$3,1,'Combien font 2 + 2 ?','incorrect_answer','La correction semble erronée.')`,
+      [reportId, candidateId, questionId]
+    );
+      await seedClient.query("commit");
+    } catch (error) {
+      await seedClient.query("rollback");
+      throw error;
+    } finally {
+      seedClient.release();
+    }
+    repository = createNeonEditorialReportRepository(pool);
+  });
+
+  afterAll(async () => {
+    if (pool) await pool.end();
+    await adminPool.query(`drop database if exists ${databaseName} with (force)`);
+    await adminPool.end();
+  });
+
+  it("denies a candidate and leaves the report unchanged", async () => {
+    await expect(moveQuestionReportIntoReview({
+      repository, authenticatedUserId: candidateId, reportId, eventAt: "2026-12-09T12:00:00.000Z"
+    })).rejects.toThrow(/Forbidden/);
+    const result = await pool.query('select status from app_private.question_reports where id = $1', [reportId]);
+    expect(result.rows[0].status).toBe("open");
+  });
+
+  it("reviews and resolves a report atomically, persists a new question version and audit history", async () => {
+    const reviewed = await moveQuestionReportIntoReview({
+      repository, authenticatedUserId: editorId, reportId, eventAt: "2026-12-09T12:01:00.000Z"
+    });
+    expect(reviewed.status).toBe("in-review");
+
+    const corrected = await resolveEditorialQuestionReport({
+      repository,
+      authenticatedUserId: editorId,
+      reportId,
+      eventAt: "2026-12-09T12:02:00.000Z",
+      resolution: {
+        decision: "corrected",
+        reviewedAt: "2026-12-09",
+        adminComment: "Correction vérifiée.",
+        correctedVersion: {
+          version: 2,
+          prompt: "Combien font 3 + 1 ?",
+          explanation: "Trois plus un font quatre.",
+          difficulty: 1,
+          estimatedSeconds: 30,
+          correctOptionId: optionIds[0],
+          options: [
+            { id: optionIds[0], text: "4" },
+            { id: optionIds[1], text: "3" },
+            { id: optionIds[2], text: "5" },
+            { id: optionIds[3], text: "6" }
+          ],
+          sources: [{
+            id: "new-source-id",
+            type: "original-content",
+            title: "Contenu original",
+            issuer: "Équipe pédagogique",
+            reference: "TEST-002",
+            verifiedAt: "2026-12-09",
+            licenseNote: "Création originale"
+          }]
+        }
+      }
+    });
+    expect(corrected.report.status).toBe("resolved");
+    expect(corrected.report.decision).toBe("corrected");
+    expect(corrected.question.currentVersion).toBe(2);
+    expect(corrected.question.status).toBe("update-needed");
+    expect(corrected.question.versions).toHaveLength(2);
+
+    const events = await pool.query(
+      'select event_type from app_private.question_report_events where report_id = $1 order by created_at',
+      [reportId]
+    );
+    expect(events.rows.map(row => row.event_type)).toEqual(["review_started", "resolved"]);
+    const stored = await pool.query(
+      'select current_version,status from app_private.questions where id = $1',
+      [questionId]
+    );
+    expect(stored.rows[0]).toMatchObject({ current_version: 2, status: "update_needed" });
+  });
+});
+
+void integration;
