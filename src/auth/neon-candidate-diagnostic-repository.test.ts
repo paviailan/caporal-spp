@@ -25,6 +25,9 @@ function fixture(ownerExists = true) {
           completed_at: null
         }], rowCount: 1 };
       }
+      if (sql.includes("from app_private.questions q") && sql.includes("learning_objective_id")) {
+        return { rows: [{ learning_objective_id: "MATH-01-OBJ-01", published_count: 2 }, { learning_objective_id: "MATH-01-OBJ-02", published_count: "1" }], rowCount: 2 };
+      }
       if (sql.includes("from app_private.questions q")) {
         return { rows: [{ chapter_id: "MATH-01", published_count: 2 }, { chapter_id: "MATH-02", published_count: "1" }], rowCount: 2 };
       }
@@ -70,7 +73,8 @@ describe("Neon candidate diagnostic repository", () => {
 
     expect(result).toEqual({
       activePreparationTrack: "external-classic",
-      publishedQuestionCounts: { "MATH-01": 2, "MATH-02": 1 }
+      publishedQuestionCounts: { "MATH-01": 2, "MATH-02": 1 },
+      publishedQuestionCountsByObjective: { "MATH-01-OBJ-01": 2, "MATH-01-OBJ-02": 1 }
     });
     expect(db.calls[0].sql).toBe("begin");
     expect(db.calls[1].sql).toContain('from auth."user" where id = $1::uuid for share');
@@ -80,6 +84,10 @@ describe("Neon candidate diagnostic repository", () => {
     expect(db.calls[3].sql).toContain("q.status = 'published'");
     expect(db.calls[3].sql).toContain("qv.version = q.current_version");
     expect(db.calls[3].params).toEqual(["external-classic"]);
+    expect(db.calls[4].sql).toContain("q.learning_objective_id");
+    expect(db.calls[4].sql).toContain("q.status = 'published'");
+    expect(db.calls[4].sql).toContain("qv.version = q.current_version");
+    expect(db.calls[4].params).toEqual(["external-classic"]);
     expect(db.calls.at(-1)?.sql).toBe("commit");
     expect(db.client.release).toHaveBeenCalledOnce();
   });

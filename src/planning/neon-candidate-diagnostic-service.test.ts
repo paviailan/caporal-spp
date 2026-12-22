@@ -8,7 +8,9 @@ function fixture(userId: string | null, track: "external-classic" | "external-sp
     async getSnapshot(candidateId, examTrack) {
       requestedCandidateId = candidateId;
       const publishedQuestionCounts: Record<string, number> = examTrack === "external-classic" ? { "MATH-01": 2 } : {};
-      return { activePreparationTrack: track, publishedQuestionCounts };
+      const publishedQuestionCountsByObjective: Record<string, number> = examTrack === "external-classic"
+        ? { "MATH-01-OBJ-01": 1 } : {};
+      return { activePreparationTrack: track, publishedQuestionCounts, publishedQuestionCountsByObjective };
     }
   };
   return {
@@ -37,6 +39,8 @@ describe("candidate diagnostic readiness service", () => {
     if (result.status !== 200) return;
     expect(result.body.data.ready).toBe(false);
     expect(result.body.data.blockingChapterIds).toContain("MATH-02");
+    expect(result.body.data.objectiveBlueprint.ready).toBe(false);
+    expect(result.body.data.objectiveBlueprint.blockingObjectiveIds).toContain("MATH-01-OBJ-02");
     expect(f.requestedCandidateId).toBe("10000000-0000-4000-8000-000000000001");
   });
   it("rejects a diagnostic for a different track than the active preparation", async () => {
