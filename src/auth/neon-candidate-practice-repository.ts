@@ -237,6 +237,17 @@ export function createNeonCandidatePracticeRepository(pool: NeonCandidatePool): 
   return {
     async startSession(candidateId: string, examTrack: ExamTrack): Promise<CandidatePracticeSession> {
       return withTransaction(pool, async client => {
+        const preparation = await client.query(
+          "select track from app_private.candidate_preparations where candidate_id = $1::uuid and status = 'active' for share",
+          [candidateId]
+        );
+        const activeTrack = preparation.rows[0]?.track;
+        if (activeTrack !== "external-classic" && activeTrack !== "external-spv") {
+          throw new CandidatePracticeConflictError("Candidate must complete an active preparation before starting QCM practice");
+        }
+        if (activeTrack !== examTrack) {
+          throw new CandidatePracticeConflictError("Requested QCM track does not match the candidate active preparation");
+        }
         const available = await client.query(
           "select id from app_private.exam_tracks where id = $1 and is_active = true for share",
           [examTrack]
