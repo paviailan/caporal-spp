@@ -8,6 +8,7 @@ L'espace connecté `/admin` permet maintenant de parcourir les files de question
 - Les commandes « Précédent » et « Suivant » sont désactivées lorsqu'il n'existe pas de page correspondante.
 - Le nombre total de résultats et le numéro de page sont affichés.
 - Les filtres de statut et de parcours réinitialisent la pagination des questions à la première page.
+- Le filtre de statut des signalements réinitialise indépendamment la pagination de cette file.
 - Les actualisations et les actions éditoriales conservent la page en cours.
 - Les API existantes restent responsables de la validation des paramètres, de l'autorisation et du calcul des totaux.
 
