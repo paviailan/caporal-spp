@@ -16,6 +16,7 @@ The candidate QCM service is exposed through Node.js, force-dynamic route handle
 - Invalid JSON is rejected with HTTP 400 before the application service is called.
 - The application service performs authentication, strict field validation, ownership checks and status mapping.
 - Starting a QCM session requires an active candidate preparation; the requested track must exactly match that preparation. The repository enforces this inside the same PostgreSQL transaction before inserting a session.
+- A pending delivery is returned only while its question remains published. If editorial status changes after delivery, the pending delivery is consumed and answer submission is rejected with a conflict.
 - Route handlers never accept a candidate ID, role, answer key or explanation as trusted input.
 - The question-delivery response contains only the prompt, options and non-sensitive pedagogical metadata.
 - Answer corrections are returned only after the server has accepted and graded the answer.
