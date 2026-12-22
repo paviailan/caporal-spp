@@ -8,6 +8,7 @@ type Row = Record<string, unknown>;
 export interface CandidateDiagnosticReadinessSnapshot {
   activePreparationTrack: ExamTrack | null;
   publishedQuestionCounts: Record<string, number>;
+  publishedQuestionCountsByObjective: Record<string, number>;
 }
 export interface CandidateDiagnosticReadinessRepository {
   getSnapshot(candidateId: string, track: ExamTrack): Promise<CandidateDiagnosticReadinessSnapshot>;
@@ -206,7 +207,25 @@ export function createNeonCandidateDiagnosticRepository(
           }
           publishedQuestionCounts[chapterId] = count;
         }
-        return { activePreparationTrack, publishedQuestionCounts };
+        const objectiveCoverage = await client.query(
+          `select q.learning_objective_id, count(distinct q.id)::int as published_count
+             from app_private.questions q
+             join app_private.question_versions qv
+               on qv.question_id = q.id and qv.version = q.current_version
+            where q.track_id = $1 and q.status = 'published'
+            group by q.learning_objective_id`,
+          [track]
+        );
+        const publishedQuestionCountsByObjective: Record<string, number> = {};
+        for (const row of objectiveCoverage.rows) {
+          const objectiveId = requiredString(row, "learning_objective_id");
+          const count = Number(row.published_count);
+          if (!Number.isSafeInteger(count) || count < 0) {
+            throw new Error("PostgreSQL returned invalid published question count");
+          }
+          publishedQuestionCountsByObjective[objectiveId] = count;
+        }
+        return { activePreparationTrack, publishedQuestionCounts, publishedQuestionCountsByObjective };
       });
     }
   };

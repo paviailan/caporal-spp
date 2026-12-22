@@ -13,6 +13,22 @@ type Data = {
   coveragePercent: number;
   ready: boolean;
   domains: { domainId: string; label: string; totalChapters: number; readyChapters: number; chapters: Chapter[] }[];
+  objectiveBlueprint: {
+    minimumQuestionsPerObjective: number;
+    totalObjectives: number;
+    readyObjectives: number;
+    coveragePercent: number;
+    ready: boolean;
+    domains: {
+      domainId: string;
+      label: string;
+      chapters: { chapterId: string; title: string; objectives: {
+        objectiveId: string; chapterId: string; title: string; publishedQuestionCount: number; requiredQuestionCount: number; ready: boolean;
+      }[] }[];
+    }[];
+    blockingObjectiveIds: string[];
+    notice: string;
+  };
   notice: string;
 };
 export function CandidateDiagnosticReadiness() {
@@ -62,6 +78,11 @@ export function CandidateDiagnosticReadiness() {
                 ? "La couverture minimale est atteinte. Le diagnostic QCM objectif reste à activer."
                 : "Le diagnostic QCM objectif n'est pas encore lançable : chaque chapitre doit atteindre le seuil interne provisoire de deux questions publiées distinctes."}
             </p>
+            <p className={data.objectiveBlueprint.ready ? "diagnosticReadinessStatus diagnosticReadinessStatusReady" : "diagnosticReadinessStatus diagnosticReadinessStatusBlocked"} role="status">
+              {data.objectiveBlueprint.ready
+                ? "Chaque objectif pédagogique possède une couverture publiée suffisante."
+                : `Couverture par objectif : ${data.objectiveBlueprint.readyObjectives}/${data.objectiveBlueprint.totalObjectives} objectifs atteignent le seuil interne.`}
+            </p>
             {data.domains.map(domain => (
               <section className="diagnosticReadinessDomain" key={domain.domainId}>
                 <div className="diagnosticReadinessDomainHeader"><h2>{domain.label}</h2><span>{domain.readyChapters}/{domain.totalChapters}</span></div>
@@ -75,7 +96,32 @@ export function CandidateDiagnosticReadiness() {
                 </ul>
               </section>
             ))}
+            <section className="diagnosticReadinessDomain">
+              <div className="diagnosticReadinessDomainHeader">
+                <h2>Couverture par objectif pédagogique</h2>
+                <span>{data.objectiveBlueprint.readyObjectives}/{data.objectiveBlueprint.totalObjectives}</span>
+              </div>
+              {data.objectiveBlueprint.domains.map(domain => (
+                <section key={domain.domainId}>
+                  <h3>{domain.label}</h3>
+                  {domain.chapters.map(chapter => (
+                    <div key={chapter.chapterId}>
+                      <h4>{chapter.title}</h4>
+                      <ul>
+                        {chapter.objectives.map(objective => (
+                          <li key={objective.objectiveId}>
+                            <span>{objective.title}</span>
+                            <small>{objective.publishedQuestionCount}/{objective.requiredQuestionCount} questions</small>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </section>
+              ))}
+            </section>
             <p className="onboardingHint">{data.notice}</p>
+            <p className="onboardingHint">{data.objectiveBlueprint.notice}</p>
             <div className="diagnosticReadinessLinks"><Link href="/candidat/diagnostic">Faire mon auto-positionnement initial</Link><Link href="/candidat/qcm">Retour aux QCM</Link></div>
           </>
         ) : null}
