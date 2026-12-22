@@ -63,6 +63,7 @@ export function EditorialAdminWorkspace() {
   const [reportTotal,setReportTotal] = useState(0);
   const [questionOffset,setQuestionOffset] = useState(0);
   const [reportOffset,setReportOffset] = useState(0);
+  const [reportStatus,setReportStatus] = useState("all");
   const [status,setStatus] = useState("all");
   const [track,setTrack] = useState("all");
   const [selectedId,setSelectedId] = useState("");
@@ -95,14 +96,14 @@ export function EditorialAdminWorkspace() {
     params.set("offset",String(questionOffset));
     const [questionPayload,reportPayload] = await Promise.all([
       readJson<{data:{items:QuestionRow[];total:number}}>(await fetch("/api/admin/questions?"+params.toString(),{cache:"no-store"})),
-      readJson<{data:{items:Report[];total:number}}>(await fetch("/api/admin/question-reports?limit=50&offset="+reportOffset,{cache:"no-store"}))
+      readJson<{data:{items:Report[];total:number}}>(await fetch("/api/admin/question-reports?"+new URLSearchParams({limit:"50",offset:String(reportOffset),...(reportStatus!=="all"?{status:reportStatus}:{})}).toString(),{cache:"no-store"}))
     ]);
     setQuestions(questionPayload.data.items);
     setQuestionTotal(questionPayload.data.total);
     setReports(reportPayload.data.items);
     setReportTotal(reportPayload.data.total);
     if (selectedId && !questionPayload.data.items.some(item=>item.id===selectedId)) setSelectedId("");
-  },[status,track,selectedId,questionOffset,reportOffset]);
+  },[status,track,selectedId,questionOffset,reportOffset,reportStatus]);
 
   useEffect(() => {
     let active = true;
@@ -303,15 +304,22 @@ export function EditorialAdminWorkspace() {
       </div>
     </section>}
     <section style={panelStyle}>
-      <h2 style={{fontSize:19,margin:"0 0 6px"}}>Signalements des candidats</h2>
-      <p style={{fontSize:11,color:"#77766d",margin:"0 0 14px"}}>{reportTotal===0?"Aucun signalement":`Signalements ${reportOffset+1} à ${reportOffset+reports.length} sur ${reportTotal}`} · les propositions des candidats ne modifient jamais directement les corrigés.</p>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+        <div><h2 style={{fontSize:19,margin:"0 0 6px"}}>Signalements des candidats</h2>
+          <p style={{fontSize:11,color:"#77766d",margin:"0 0 14px"}}>{reportTotal===0?"Aucun signalement":`Signalements ${reportOffset+1} à ${reportOffset+reports.length} sur ${reportTotal}`} · les propositions des candidats ne modifient jamais directement les corrigés.</p></div>
+        <label style={{fontSize:11,fontWeight:700}}>État <select value={reportStatus} onChange={event=>{setReportStatus(event.target.value);setReportOffset(0);}} style={{marginLeft:5,padding:8,borderRadius:8,border:"1px solid #ded9cc"}}>
+          <option value="all">Tous</option><option value="open">À examiner</option><option value="in-review">En cours d’examen</option><option value="resolved">Traités</option>
+        </select></label>
+      </div>
       {reports.map(report=><article key={report.id} style={{borderTop:"1px solid #eee9df",padding:"14px 0"}}>
         <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}>
           <strong style={{fontSize:12}}>Question {report.questionId.slice(0,8).toUpperCase()} · version {report.questionVersion}</strong>
           <span style={{fontSize:10,fontWeight:800,color:report.status==="resolved"?"#426b39":report.status==="in-review"?"#354f91":"#8a4b13"}}>{report.status==="in-review"?"En cours d’examen":report.status==="resolved"?"Traité":"À examiner"}</span>
         </div>
+        <p style={{fontSize:11,color:"#77766d",margin:"7px 0 3px"}}>Énoncé signalé : {report.questionPromptSnapshot}</p>
         <p style={{fontSize:12,lineHeight:1.5,margin:"7px 0"}}>{report.description}</p>
         <p style={{fontSize:10,color:"#77766d",margin:"4px 0"}}>{report.category} · {report.submittedAt}{report.suggestedAnswer?" · Proposition : "+report.suggestedAnswer:""}</p>
+        {report.status==="resolved"&&<p style={{fontSize:10,color:"#77766d",margin:"6px 0"}}>Décision : {report.decision??"—"}{report.adminComment?" · Commentaire éditorial : "+report.adminComment:""}</p>}
         {report.status!=="resolved"&&<div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",marginTop:9}}>
           {(canEdit||isAdmin)&&report.status==="open"&&<button disabled={busy} style={buttonStyle} onClick={()=>markReport(report.id)}>Prendre en charge</button>}
           {isAdmin&&report.status==="in-review"&&<><select value={reportDecision} onChange={event=>setReportDecision(event.target.value)} style={{padding:8,borderRadius:8,border:"1px solid #ded9cc",fontSize:11}}><option value="confirmed-no-change">Aucune correction nécessaire</option><option value="suspended">Suspendre la question</option><option value="rejected">Signalement rejeté</option><option value="duplicate">Doublon</option></select><input aria-label="Commentaire administrateur" value={reportComment} onChange={event=>setReportComment(event.target.value)} placeholder="Commentaire obligatoire" style={{minWidth:180,padding:8,borderRadius:8,border:"1px solid #ded9cc",fontSize:11}}/><button disabled={busy||!reportComment.trim()} style={buttonStyle} onClick={()=>resolveReport(report.id)}>Traiter</button><button disabled={busy} style={buttonStyle} onClick={()=>prepareCorrection(report)}>Préparer une correction</button></>}
