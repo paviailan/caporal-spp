@@ -20,6 +20,8 @@ Cette règle est une règle de qualité éditoriale interne. Elle n'est ni une e
 - Le service applique le blueprint au catalogue correspondant à la préparation active et à l'identité issue de la session authentifiée.
 - L'API `GET /api/candidate/diagnostic/readiness` retourne la couverture par chapitre et par objectif.
 - L'écran de préparation du diagnostic affiche les objectifs couverts et ceux qui restent à compléter.
+- La disponibilité effective est vraie uniquement si le seuil par chapitre **et** le seuil par objectif sont tous deux atteints.
+- L'API expose séparément `chapterReadinessReady` et `objectiveReadinessReady`, en plus du champ global `ready`.
 - Les tests vérifient le filtrage sur la voie, le statut publié, la version courante et le périmètre du candidat.
 
 ## Limites
