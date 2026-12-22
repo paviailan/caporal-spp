@@ -33,6 +33,71 @@ describe("buildLearningProgress", () => {
     expect(result.trend).toBe("insufficient-data");
   });
 
+  it("calculates objective-level evidence without treating sparse answers as mastery", () => {
+    const objective = { objectiveId: "MATH-01-OBJ-01", chapterId: "MATH-01", title: "Comparer des nombres" };
+    const attempts = [
+      { ...answer("o1", "OS1", "2026-12-01", false, "OQ1"), learningObjectiveId: objective.objectiveId },
+      { ...answer("o2", "OS1", "2026-12-01", true, "OQ2"), learningObjectiveId: objective.objectiveId },
+      { ...answer("o3", "OS2", "2026-12-02", false, "OQ3"), learningObjectiveId: objective.objectiveId }
+    ];
+    const result = buildLearningProgress("external-classic", attempts, [chapters[0]], "2026-12-04", [objective]);
+    expect(result.objectiveAssessments).toMatchObject([{
+      objectiveId: objective.objectiveId, status: "needs-work", confidence: "medium",
+      validAttemptCount: 3, distinctQuestionCount: 3, accuracyPercent: 33
+    }]);
+  });
+
+  it("uses the latest calendar date even when answers arrive out of order", () => {
+    const objective = { objectiveId: "MATH-01-OBJ-01", chapterId: "MATH-01", title: "Comparer des nombres" };
+    const attempts = [
+      { ...answer("newer", "S2", "2026-12-03", true), learningObjectiveId: objective.objectiveId },
+      { ...answer("older", "S1", "2026-12-01", false), learningObjectiveId: objective.objectiveId }
+    ];
+    const result = buildLearningProgress("external-classic", attempts, [chapters[0]], "2026-12-04", [objective]);
+    expect(result.objectiveAssessments[0].lastPracticedOn).toBe("2026-12-03");
+  });
+
+  it("requires repeated evidence across questions and sessions before consolidating an objective", () => {
+    const objective = { objectiveId: "MATH-01-OBJ-01", chapterId: "MATH-01", title: "Comparer des nombres" };
+    const attempts = [
+      { ...answer("c1", "CS1", "2026-12-01", true, "CQ1"), learningObjectiveId: objective.objectiveId },
+      { ...answer("c2", "CS1", "2026-12-01", true, "CQ2"), learningObjectiveId: objective.objectiveId },
+      { ...answer("c3", "CS1", "2026-12-01", true, "CQ3"), learningObjectiveId: objective.objectiveId },
+      { ...answer("c4", "CS2", "2026-12-02", true, "CQ4"), learningObjectiveId: objective.objectiveId },
+      { ...answer("c5", "CS2", "2026-12-02", false, "CQ5"), learningObjectiveId: objective.objectiveId },
+      { ...answer("c6", "CS2", "2026-12-02", false, "CQ6"), learningObjectiveId: objective.objectiveId, invalidated: true }
+    ];
+    const result = buildLearningProgress("external-classic", attempts, [chapters[0]], "2026-12-04", [
+      objective,
+      { objectiveId: "MATH-01-OBJ-02", chapterId: "MATH-01", title: "Ordonner des nombres" }
+    ]);
+    expect(result.objectiveAssessments.find(item => item.objectiveId === objective.objectiveId)).toMatchObject({
+      status: "consolidated", validAttemptCount: 5, distinctQuestionCount: 5, accuracyPercent: 80
+    });
+    expect(result.objectiveAssessments.find(item => item.objectiveId === "MATH-01-OBJ-02")).toMatchObject({
+      status: "not-evaluated", validAttemptCount: 0
+    });
+  });
+
+  it("rejects attempts linked to an unknown or mismatched learning objective", () => {
+    const item = { ...answer("1", "S", "2026-12-01", true), learningObjectiveId: "UNKNOWN" };
+    expect(() => buildLearningProgress("external-classic", [item], [chapters[0]], "2026-12-04", [
+      { objectiveId: "KNOWN", chapterId: "MATH-01", title: "Objectif connu" }
+    ])).toThrow(/Unknown or mismatched learning objective/);
+  });
+
+  it("rejects duplicate or malformed learning objective catalogue entries", () => {
+    const objective = { objectiveId: "MATH-01-OBJ-01", chapterId: "MATH-01", title: "Comparer des nombres" };
+    expect(() => buildLearningProgress("external-classic", [], [chapters[0]], "2026-12-04", [objective, objective]))
+      .toThrow(/unique/);
+    expect(() => buildLearningProgress("external-classic", [], [chapters[0]], "2026-12-04", [
+      { ...objective, chapterId: "UNKNOWN" }
+    ])).toThrow(/Unknown chapter/);
+    expect(() => buildLearningProgress("external-classic", [], [chapters[0]], "2026-12-04", [
+      { ...objective, title: "  " }
+    ])).toThrow(/title/);
+  });
+
   it("detects a declining trend across six valid sessions", () => {
     const scores = [100, 100, 100, 50, 50, 50];
     const attempts = scores.flatMap((score, index) => [

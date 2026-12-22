@@ -11,6 +11,7 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
   const databaseName = "caporal_neon_editorial_test";
   const editorId = "20000000-0000-4000-8000-000000000001";
   const candidateId = "20000000-0000-4000-8000-000000000002";
+  const secondCandidateId = "20000000-0000-4000-8000-000000000011";
   const adminId = "20000000-0000-4000-8000-000000000010";
   const questionId = "20000000-0000-4000-8000-000000000003";
   const reportId = "20000000-0000-4000-8000-000000000004";
@@ -59,16 +60,18 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
     await pool.query(editorialEventsMigration);
     await pool.query(candidateAccountsMigration);
 
-    await pool.query('insert into auth."user" (id) values ($1), ($2), ($3)', [editorId, candidateId, adminId]);
+    await pool.query('insert into auth."user" (id) values ($1), ($2), ($3), ($4)', [editorId, candidateId, adminId, secondCandidateId]);
     await pool.query(
-      "insert into app_private.candidate_profiles (id, display_name) values ($1, 'Candidate integration')",
-      [candidateId]
+      "insert into app_private.candidate_profiles (id, display_name) values ($1, 'Candidate One'), ($2, 'Candidate Two')",
+      [candidateId, secondCandidateId]
     );
     await pool.query(
       `insert into app_private.candidate_preparations
-        (candidate_id, track, status, weekly_availability, weekly_target_minutes)
-       values ($1, 'external-classic', 'active', $2::jsonb, 300)`,
-      [candidateId, JSON.stringify([{ weekday: 1, minutes: 60 }])]
+        (candidate_id, track, weekly_availability, weekly_target_minutes)
+       values
+        ($1, 'external-classic', '[{"weekday":1,"minutes":60}]'::jsonb, 120),
+        ($2, 'external-classic', '[{"weekday":2,"minutes":60}]'::jsonb, 120)`,
+      [candidateId, secondCandidateId]
     );
     await pool.query(
       `insert into app_private.user_roles (user_id, role)
@@ -327,6 +330,10 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
       "update app_private.questions set status = 'published' where id = $1",
       [questionId]
     );
+    await expect(candidateRepository.startSession(candidateId, "external-spv"))
+      .rejects.toThrow("Requested QCM track does not match the candidate active preparation");
+    await expect(candidateRepository.startSession(editorId, "external-classic"))
+      .rejects.toThrow("Candidate must complete an active preparation before starting QCM practice");
     const session = await candidateRepository.startSession(candidateId, "external-classic");
     expect(session).toMatchObject({ track: "external-classic", status: "active" });
 
@@ -339,6 +346,32 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
     expect(JSON.stringify(issued)).not.toContain("correctOptionId");
     expect(JSON.stringify(issued)).not.toContain("explanation");
     expect(issued.question.options).toHaveLength(4);
+
+    // A second real candidate must not be able to enumerate, mutate or answer in the first candidate's session.
+    const secondCandidateSession = await candidateRepository.startSession(secondCandidateId, "external-classic");
+    expect(secondCandidateSession.id).not.toBe(session.id);
+    await expect(candidateRepository.issueNextQuestion(secondCandidateId, session.id))
+      .rejects.toThrow("Candidate practice session was not found");
+    await expect(candidateRepository.closeSession(secondCandidateId, session.id, "completed"))
+      .rejects.toThrow("Candidate practice session was not found");
+    await expect(candidateRepository.submitAnswer({
+      candidateId: secondCandidateId,
+      sessionId: session.id,
+      deliveryToken: issued.deliveryToken,
+      selectedOptionId: optionIds[1],
+      idempotencyKey: "20000000-0000-4000-8000-000000000032"
+    })).rejects.toThrow("Candidate practice session was not found");
+    await expect(candidateRepository.submitReport({
+      candidateId: secondCandidateId,
+      sessionId: session.id,
+      deliveryToken: issued.deliveryToken,
+      category: "incorrect-answer",
+      description: "Cross-account report attempt."
+    })).rejects.toThrow("Candidate practice session was not found");
+    expect(await candidateRepository.listSessions(secondCandidateId, "external-classic"))
+      .toEqual([expect.objectContaining({ id: secondCandidateSession.id })]);
+    expect((await candidateRepository.getProgress(secondCandidateId, "external-classic", "2026-12-09")).totalAttempts)
+      .toBe(0);
 
     const wrongOption = optionIds[1];
     const idempotencyKey = "20000000-0000-4000-8000-000000000030";
@@ -410,6 +443,10 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
       category: "incorrect-answer",
       description: "Deuxième signalement."
     })).rejects.toThrow("A report already exists for this question delivery");
+
+    const ownReports = await candidateRepository.listOwnReports(candidateId);
+    expect(ownReports).toEqual(expect.arrayContaining([expect.objectContaining({ id: report.id, questionVersion: 2, promptSnapshot: "Combien font 3 + 1 ?", status: "open" })]));
+    expect(await candidateRepository.listOwnReports(secondCandidateId)).toEqual([]);
 
     const sessions = await candidateRepository.listSessions(candidateId, "external-classic");
     expect(sessions.some(item => item.id === session.id && item.status === "active")).toBe(true);
