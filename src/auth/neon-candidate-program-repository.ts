@@ -1,4 +1,4 @@
-import type { CandidateProgramRepository, CandidateProgramTransaction, CandidateProgramRecord } from "../planning/candidate-program-service";
+import type { CandidateProgramRepository, CandidateProgramTransaction, CandidateProgramRecord, CandidateProgramSessionState } from "../planning/candidate-program-service";
 import type { CandidatePreparation } from "../planning/candidate-account";
 import type { CandidateDiagnosticRecord } from "../planning/candidate-diagnostic-service";
 import type { CandidateDiagnosticResponse } from "../planning/candidate-diagnostic";
@@ -63,6 +63,24 @@ function mapDiagnostic(row: Row): CandidateDiagnosticRecord {
     preparationId: requiredString(row, "preparation_id"), track, catalogVersion: requiredString(row, "catalog_version"),
     status, createdAt: timestamp(row.created_at), updatedAt: timestamp(row.updated_at),
     ...(row.completed_at ? { completedAt: timestamp(row.completed_at) } : {})
+  };
+}
+function mapSessionState(row: Row): CandidateProgramSessionState {
+  const status = requiredString(row, "status");
+  if (!["pending", "completed", "missed", "skipped"].includes(status)) throw new Error("PostgreSQL returned invalid programme session status");
+  return {
+    programId: requiredString(row, "program_id"),
+    sessionId: requiredString(row, "session_id"),
+    status: status as CandidateProgramSessionState["status"],
+    originalDate: dateOnly(row.original_date),
+    scheduledDate: dateOnly(row.scheduled_date),
+    title: requiredString(row, "title"),
+    sessionType: requiredString(row, "session_type"),
+    durationMinutes: requiredNumber(row, "duration_minutes"),
+    ...(row.actual_duration_minutes !== null && row.actual_duration_minutes !== undefined
+      ? { actualDurationMinutes: requiredNumber(row, "actual_duration_minutes") } : {}),
+    ...(row.completed_at ? { completedAt: timestamp(row.completed_at) } : {}),
+    updatedAt: timestamp(row.updated_at)
   };
 }
 function mapProgram(row: Row): CandidateProgramRecord {
@@ -172,7 +190,16 @@ function createTransaction(client: NeonCandidateClient, candidateId: string): Ca
         [candidateId, preparationId, programId, updatedAt]
       );
       if (!result.rows[0]) throw new Error("Stale programme proposal not found");
-      return mapProgram(result.rows[0]);
+      const approved = mapProgram(result.rows[0]);
+      for (const week of approved.program.weeks) {
+        for (const session of week.sessions) {
+          await client.query(
+            "insert into app_private.candidate_program_session_states (program_id, candidate_id, session_id, original_date, scheduled_date, title, session_type, duration_minutes, updated_at) values ($1::uuid, $2::uuid, $3, $4::date, $4::date, $5, $6, $7, $8::timestamptz)",
+            [approved.id, candidateId, session.id, session.date, session.title, session.type, session.durationMinutes, updatedAt]
+          );
+        }
+      }
+      return approved;
     },
     async rejectProgram(preparationId, programId, updatedAt) {
       const result = await client.query(
@@ -181,6 +208,21 @@ function createTransaction(client: NeonCandidateClient, candidateId: string): Ca
       );
       if (!result.rows[0]) throw new Error("Stale programme proposal not found");
       return mapProgram(result.rows[0]);
+    },
+    async listSessionStates(programId) {
+      const result = await client.query(
+        "select program_id, session_id, status, original_date, scheduled_date, title, session_type, duration_minutes, actual_duration_minutes, completed_at, updated_at from app_private.candidate_program_session_states where candidate_id = $1::uuid and program_id = $2::uuid order by scheduled_date, session_id",
+        [candidateId, programId]
+      );
+      return result.rows.map(mapSessionState);
+    },
+    async updateSessionState(preparationId, programId, sessionId, status, actualDurationMinutes, updatedAt) {
+      const result = await client.query(
+        "update app_private.candidate_program_session_states set status = $5, actual_duration_minutes = case when $5 = 'completed' then coalesce($6, duration_minutes) else null end, completed_at = case when $5 = 'completed' then $7::timestamptz else null end, updated_at = $7::timestamptz, version = version + 1 where candidate_id = $1::uuid and program_id = $2::uuid and session_id = $3 and $4::uuid = (select id from app_private.candidate_preparations where id = $4::uuid and candidate_id = $1::uuid and status = 'active') and status in ('pending','missed') returning program_id, session_id, status, original_date, scheduled_date, title, session_type, duration_minutes, actual_duration_minutes, completed_at, updated_at",
+        [candidateId, programId, sessionId, preparationId, status, actualDurationMinutes, updatedAt]
+      );
+      if (!result.rows[0]) throw new Error("Candidate programme session is immutable or not found");
+      return mapSessionState(result.rows[0]);
     }
   };
 }
