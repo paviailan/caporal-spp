@@ -13,6 +13,8 @@ type Data = {
   coveragePercent: number;
   ready: boolean;
   domains: { domainId: string; label: string; totalChapters: number; readyChapters: number; chapters: Chapter[] }[];
+  chapterReadinessReady: boolean;
+  objectiveReadinessReady: boolean;
   objectiveBlueprint: {
     minimumQuestionsPerObjective: number;
     totalObjectives: number;
@@ -75,8 +77,11 @@ export function CandidateDiagnosticReadiness() {
             </div>
             <p className={data.ready ? "diagnosticReadinessStatus diagnosticReadinessStatusReady" : "diagnosticReadinessStatus diagnosticReadinessStatusBlocked"} role="status">
               {data.ready
-                ? "La couverture minimale est atteinte. Le diagnostic QCM objectif reste à activer."
-                : "Le diagnostic QCM objectif n'est pas encore lançable : chaque chapitre doit atteindre le seuil interne provisoire de deux questions publiées distinctes."}
+                ? "La couverture minimale des chapitres et des objectifs est atteinte. Le diagnostic interactif reste à activer."
+                : "Le diagnostic interactif est bloqué tant que la couverture des chapitres et des objectifs pédagogiques n'est pas suffisante."}
+            </p>
+            <p className={data.chapterReadinessReady ? "diagnosticReadinessStatus diagnosticReadinessStatusReady" : "diagnosticReadinessStatus diagnosticReadinessStatusBlocked"}>
+              {data.chapterReadinessReady ? "Couverture par chapitre : suffisante." : "Couverture par chapitre : incomplète."}
             </p>
             <p className={data.objectiveBlueprint.ready ? "diagnosticReadinessStatus diagnosticReadinessStatusReady" : "diagnosticReadinessStatus diagnosticReadinessStatusBlocked"} role="status">
               {data.objectiveBlueprint.ready
