@@ -64,9 +64,13 @@ function repositoryMock() {
         id: "20000000-0000-4000-8000-000000000022",
         questionId: "20000000-0000-4000-8000-000000000020",
         questionVersion: 3, category: "incorrect-answer",
-        description: "La réponse est incorrecte.", status: "open",
+        description: "La réponse est incorrecte.", promptSnapshot: "Combien font 2 + 2 ?", status: "open",
         submittedAt: "2026-12-09T12:02:00.000Z"
       } satisfies CandidateQuestionReport;
+    },
+    async listOwnReports(...args) {
+      calls.push({ method: "listOwnReports", args });
+      return [{ id: "20000000-0000-4000-8000-000000000022", questionId: "20000000-0000-4000-8000-000000000020", questionVersion: 3, category: "incorrect-answer", description: "La réponse est incorrecte.", promptSnapshot: "Combien font 2 + 2 ?", status: "open", submittedAt: "2026-12-09T12:02:00.000Z" }];
     },
     async listSessions(...args) {
       calls.push({ method: "listSessions", args });
@@ -160,6 +164,22 @@ describe("Neon candidate QCM service", () => {
     });
   });
 
+  it("does not list candidate reports without a server session", async () => {
+    const db = repositoryMock();
+    const service = createNeonCandidateQcmService({ repository: db.repository, authenticator: { async getAuthenticatedUserId() { return null; } } });
+    const result = await service.listOwnReports();
+    expect(result).toMatchObject({ status: 401, body: { error: { code: "unauthenticated" } } });
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it("lists only the authenticated candidate's own reports", async () => {
+    const db = repositoryMock();
+    const service = createNeonCandidateQcmService({ repository: db.repository, authenticator: { async getAuthenticatedUserId() { return candidateId; } } });
+    const result = await service.listOwnReports();
+    expect(result).toMatchObject({ status: 200, body: { data: [{ status: "open", questionVersion: 3 }] } });
+    expect(db.calls).toEqual([{ method: "listOwnReports", args: [candidateId] }]);
+  });
+
   it("lists only the authenticated candidate's sessions", async () => {
     const db = repositoryMock();
     const service = createNeonCandidateQcmService({
@@ -180,6 +200,20 @@ describe("Neon candidate QCM service", () => {
     const result = await service.getProgress({ track: "internal" });
     expect(result).toMatchObject({ status: 400 });
     expect(db.calls).toHaveLength(0);
+  });
+
+  it("loads objective and chapter progress only for the authenticated candidate track", async () => {
+    const db = repositoryMock();
+    const service = createNeonCandidateQcmService({
+      repository: db.repository,
+      authenticator: { async getAuthenticatedUserId() { return candidateId; } }
+    });
+    const result = await service.getProgress({ track: "external-classic" });
+    expect(result).toMatchObject({ status: 200, body: { data: { totalAttempts: 0 } } });
+    expect(db.calls).toHaveLength(1);
+    expect(db.calls[0].method).toBe("getProgress");
+    expect(db.calls[0].args[0]).toBe(candidateId);
+    expect(db.calls[0].args[1]).toBe("external-classic");
   });
 
   it("closes a candidate-owned session through the server identity", async () => {

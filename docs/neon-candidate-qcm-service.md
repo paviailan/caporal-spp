@@ -31,9 +31,15 @@ This stage replaces the candidate practice RPC dependency with a standard Postgr
 - Unit tests cover unauthenticated access, trusted identity, strict request fields, safe question projection, answer submission and report submission.
 - PostgreSQL integration tests cover session creation, delivery secrecy, answer grading, idempotent retry, conflicting retry, consumed delivery, ownership isolation and duplicate reporting.
 
-## Not included yet
+## Candidate progress and report history
 
-- Candidate HTTP route handlers and frontend integration.
-- Session history/progress read endpoints or explicit completion/abandon operations.
+- `GET /api/candidate/progress?track=...` returns chapter and learning-objective assessments for the authenticated candidate and requested active track.
+- `GET /api/candidate/question-reports` returns the latest 100 reports owned by the authenticated candidate.
+- The report history uses the immutable prompt snapshot stored at submission time and exposes the final decision, but never internal editorial comments or reviewer identities.
+- The QCM workspace displays objective-level learning indicators and the candidate's report history.
+- The report endpoint does not accept a candidate ID from the browser; the repository scopes the query to the Better Auth user ID.
+
+## Still not included
+
 - Removal of old Supabase RPCs or Supabase-specific migrations.
 - Applying migrations to a real Neon project or production deployment.
