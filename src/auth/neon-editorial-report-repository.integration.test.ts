@@ -49,13 +49,27 @@ const integration = describe.skipIf(!adminUrl)("Neon editorial report repository
     const editorialEventsMigration = await readFile(
       new URL("../../database/neon/migrations/0005_question_editorial_events.sql", import.meta.url), "utf8"
     );
+    const candidateAccountsMigration = await readFile(
+      new URL("../../database/neon/migrations/0006_candidate_accounts.sql", import.meta.url), "utf8"
+    );
     await pool.query(roleMigration);
     await pool.query(qcmMigration);
     await pool.query(candidatePracticeMigration);
     await pool.query(pendingDeliveryMigration);
     await pool.query(editorialEventsMigration);
+    await pool.query(candidateAccountsMigration);
 
     await pool.query('insert into auth."user" (id) values ($1), ($2), ($3)', [editorId, candidateId, adminId]);
+    await pool.query(
+      "insert into app_private.candidate_profiles (id, display_name) values ($1, 'Candidate integration')",
+      [candidateId]
+    );
+    await pool.query(
+      `insert into app_private.candidate_preparations
+        (candidate_id, track, status, weekly_availability, weekly_target_minutes)
+       values ($1, 'external-classic', 'active', $2::jsonb, 300)`,
+      [candidateId, JSON.stringify([{ weekday: 1, minutes: 60 }])]
+    );
     await pool.query(
       `insert into app_private.user_roles (user_id, role)
        values ($1, 'editor'), ($2, 'admin')`,
