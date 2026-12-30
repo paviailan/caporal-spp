@@ -119,7 +119,6 @@ export function buildLearningProgress(
   }
 
   const attemptIds = new Set<string>();
-  const sessionDates = new Map<string, string>();
   const attemptsByChapter = new Map<string, LearningAttempt[]>();
   const validAttemptsBySession = new Map<string, PracticeAttempt[]>();
   const errorCounts: Record<LearningErrorCategory, number> = {
@@ -139,9 +138,6 @@ export function buildLearningProgress(
     }
 
     const date = attempt.answeredAt.slice(0, 10);
-    const previousDate = sessionDates.get(attempt.sessionId);
-    if (previousDate && previousDate !== date) throw new Error(`Session ${attempt.sessionId} cannot span multiple dates`);
-    sessionDates.set(attempt.sessionId, date);
 
     const learningAttempt: LearningAttempt = {
       track, id: attempt.id, questionId: attempt.questionId, sessionId: attempt.sessionId,
@@ -174,7 +170,7 @@ export function buildLearningProgress(
     const total = sessionAttempts.length;
     const correct = sessionAttempts.filter(attempt => attempt.correct).length;
     return {
-      sessionId, date: sessionAttempts[0].answeredAt.slice(0, 10), total, correct,
+      sessionId, date: sessionAttempts.reduce((latest, attempt) => attempt.answeredAt > latest ? attempt.answeredAt : latest, sessionAttempts[0].answeredAt).slice(0, 10), total, correct,
       accuracyPercent: Math.round(correct / total * 100)
     };
   }).sort((a, b) => a.date.localeCompare(b.date) || a.sessionId.localeCompare(b.sessionId));

@@ -135,11 +135,13 @@ describe("assessChapterMastery", () => {
     expect(spv.chapterId).toBe("SPV-INC");
   });
 
-  it("rejects a session identifier reused across different dates", () => {
+  it("counts a resumed session across days as one session, without inflating confidence", () => {
     const evidence = goodEvidence();
     evidence.attempts.push(attempt("a9", "s1", "2026-11-25", true, 2, "q9"));
-    expect(() => assessChapterMastery(evidence, "2026-11-25"))
-      .toThrow(/cannot span multiple dates/);
+    const result = assessChapterMastery(evidence, "2026-11-25");
+    expect(result.sessionCount).toBe(2);
+    expect(result.validAttemptCount).toBe(9);
+    expect(result.lastPracticedOn).toBe("2026-11-25");
   });
 
   it("rejects an unsupported exam track", () => {

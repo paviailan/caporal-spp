@@ -131,12 +131,19 @@ describe("buildLearningProgress", () => {
     expect(result.errorCounts.calculation).toBe(0);
   });
 
-  it("rejects cross-track, unknown chapter, duplicate IDs and sessions spanning dates", () => {
+  it("rejects cross-track, unknown chapter and duplicate IDs", () => {
     const item = answer("1", "S", "2026-12-01", true);
     expect(() => buildLearningProgress("external-spv", [item], chapters, "2026-12-04")).toThrow(/different exam track/);
     expect(() => buildLearningProgress("external-classic", [{ ...item, chapterId: "NO" }], chapters, "2026-12-04")).toThrow(/Unknown chapter/);
     expect(() => buildLearningProgress("external-classic", [item, item], chapters, "2026-12-04")).toThrow(/unique/);
-    expect(() => buildLearningProgress("external-classic", [item, { ...item, id: "2", answeredAt: "2026-12-02T10:00:00.000Z" }], chapters, "2026-12-04")).toThrow(/cannot span multiple dates/);
+  });
+  it("summarizes a resumed session by its most recent valid answer, regardless of input order", () => {
+    const first = answer("1", "S", "2026-12-01", true);
+    const second = answer("2", "S", "2026-12-02", false);
+    const result = buildLearningProgress("external-classic", [second, first], chapters, "2026-12-04");
+    expect(result.sessions).toEqual([{ sessionId: "S", date: "2026-12-02", total: 2, correct: 1, accuracyPercent: 50 }]);
+    expect(result.chapterAssessments.find(c => c.chapterId === "MATH-01")?.sessionCount).toBe(1);
+    expect(result).toEqual(buildLearningProgress("external-classic", [first, second], chapters, "2026-12-04"));
   });
 
   it("rejects future answers and duplicate chapter configuration", () => {

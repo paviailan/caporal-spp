@@ -6,6 +6,7 @@ import { authClient } from "@/auth/auth-client";
 import type { CandidatePreparation, CandidateProfile } from "@/planning/candidate-account";
 import type { CandidateProgramRecord, CandidateProgramSessionState } from "@/planning/candidate-program-service";
 import type { LearningProgress } from "@/planning/learning-progress";
+import { buildCandidateWeeklyReview } from "@/planning/candidate-weekly-review";
 import { getTrackPedagogicalCatalog } from "@/planning/catalog";
 
 type Account = { profile: CandidateProfile | null; activePreparation: CandidatePreparation | null };
@@ -63,7 +64,13 @@ export function CandidateHome() {
   const todays = states.filter(state => state.scheduledDate === today);
   const upcoming = states.filter(state => state.scheduledDate > today && state.status === "pending").sort((a,b) => a.scheduledDate.localeCompare(b.scheduledDate)).slice(0,3);
   const chapterNames = new Map(preparation ? getTrackPedagogicalCatalog(preparation.track).domains.flatMap(domain => domain.chapters.map(chapter => [chapter.id, chapter.title] as const)) : []);
-  const reviews = progress?.chapterAssessments.filter(chapter => chapter.isDue).sort((a,b) => b.priorityScore - a.priorityScore).slice(0,3) ?? [];
+  const reviews = progress?.chapterAssessments.filter(chapter => chapter.isDue && chapter.validAttemptCount > 0).sort((a,b) => b.priorityScore - a.priorityScore).slice(0,3) ?? [];
+  let weeklyReview: ReturnType<typeof buildCandidateWeeklyReview> | null = null;
+  let weeklyReviewUnavailable = false;
+  if (preparation && program?.approved && progress) {
+    try { weeklyReview = buildCandidateWeeklyReview({ today, preparation, approved: program.approved, states, progress }); }
+    catch { weeklyReviewUnavailable = true; }
+  }
   const [signingOut, setSigningOut] = useState(false);
   async function signOut() {
     setSigningOut(true);
@@ -97,10 +104,29 @@ export function CandidateHome() {
         <div className="candidateProgramStats">
           <div><strong>{progress.totalAttempts}</strong><span>réponses</span></div>
           <div><strong>{progress.totalAttempts ? progress.accuracyPercent + "%" : "—"}</strong><span>réussite</span></div>
-          <div><strong>{progress.chapterAssessments.filter(c => c.isDue).length}</strong><span>chapitres à revoir</span></div>
+          <div><strong>{progress.chapterAssessments.filter(c => c.isDue && c.validAttemptCount > 0).length}</strong><span>chapitres à revoir</span></div>
         </div>
-        {reviews.length > 0 && <><h3>Priorités de révision</h3><ul className="homeSessions">{reviews.map(chapter => <li key={chapter.chapterId}>{chapterNames.get(chapter.chapterId) ?? chapter.chapterId}</li>)}</ul></>}
+        {reviews.length > 0 && <><h3>Priorités de révision</h3><ul className="homeSessions">{reviews.map(chapter => <li key={chapter.chapterId}><Link href={`/candidat/qcm?chapter=${encodeURIComponent(chapter.chapterId)}`}>{chapterNames.get(chapter.chapterId) ?? chapter.chapterId} →</Link></li>)}</ul></>}
         <Link className="primaryLink" href="/candidat/qcm">M'entraîner</Link>
+      </section>}
+      {weeklyReviewUnavailable && <section className="qcmCard"><h2>Bilan hebdomadaire</h2><p>Le suivi du programme est incomplet. Les suggestions ne sont pas calculées.</p></section>}
+      {weeklyReview && <section className="qcmCard">
+        <h2>Bilan hebdomadaire</h2>
+        <p>Du {new Date(weeklyReview.previousStart+"T12:00:00").toLocaleDateString("fr-FR")} au {new Date(weeklyReview.previousEnd+"T12:00:00").toLocaleDateString("fr-FR")} · programme actif, états actuels.</p>
+        <div className="candidateProgramStats">
+          <div><strong>{weeklyReview.completedSessions}/{weeklyReview.plannedSessions}</strong><span>séances terminées</span></div>
+          <div><strong>{weeklyReview.actualMinutes} min</strong><span>travail déclaré</span></div>
+          <div><strong>{weeklyReview.accuracy === null ? "—" : weeklyReview.accuracy+"%"}</strong><span>{weeklyReview.validAnswers} réponses QCM valides</span></div>
+        </div>
+        <p>{weeklyReview.missedSessions} manquée(s) · {weeklyReview.skippedSessions} ignorée(s) · {weeklyReview.unreportedSessions} non renseignée(s).{weeklyReview.completedWithoutDuration > 0 && ` ${weeklyReview.completedWithoutDuration} séance(s) terminée(s) sans durée déclarée.`}</p>
+        <h3>Propositions pour cette semaine</h3>
+        <p>{weeklyReview.currentReservedMinutes} min déjà réservées sur {weeklyReview.weeklyBudget} min de disponibilité cible.</p>
+        {weeklyReview.suggestions.length > 0 ? <ul className="weeklySuggestions">{weeklyReview.suggestions.map(item=><li key={item.chapterId}>
+          <strong>{item.title} · {item.minutes} min</strong>
+          <small>{new Date(item.date+"T12:00:00").toLocaleDateString("fr-FR")} · {item.accuracyPercent}% sur {item.validAttempts} réponses · confiance {item.confidence==="low"?"faible":item.confidence==="medium"?"moyenne":"élevée"}</small>
+          <p>{item.reason}</p><Link className="secondaryLink" href={`/candidat/qcm?chapter=${encodeURIComponent(item.chapterId)}`}>Travailler ce chapitre</Link>
+        </li>)}</ul> : <p>Aucune révision supplémentaire proposée : pas de besoin mesuré non planifié ou pas de créneau libre suffisant.</p>}
+        <small>Suggestions indicatives : aucune séance n'est ajoutée, déplacée ou supprimée automatiquement. Le planning actif reste inchangé.</small>
       </section>}
       <nav className="qcmCard candidateHomeNav" aria-label="Modules de préparation">
         <Link href="/candidat/programme">Mon programme <span>→</span></Link>

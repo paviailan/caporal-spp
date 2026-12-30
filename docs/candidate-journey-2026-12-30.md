@@ -22,3 +22,12 @@
 - `database/neon/checks/preflight.sql` ne lit que les métadonnées et indique les tables/colonnes attendues manquantes ou de type incompatible. La casse et le schéma comptent : l'application utilise `auth` et les noms camelCase de Better Auth, pas nécessairement les tables de `public`.
 - Ce contrôle n'applique aucune migration, ne vérifie pas toutes les contraintes ni les permissions du rôle de production et ne remplace pas le test d'inscription.
 - Aucun changement de base de données ni de secret de production n'est effectué dans cette tranche.
+
+## Entraînement ciblé et bilan hebdomadaire
+- Le QCM propose des filtres chapitre et difficulté, limités au catalogue de la préparation active. Les liens depuis l'accueil préremplissent le chapitre ; une question réservée est toujours reprise avant d'en sélectionner une nouvelle.
+- Une séance QCM reprise plusieurs jours plus tard conserve ses tentatives et compte comme une seule séance, datée de sa dernière réponse valide pour l'évaluation.
+- Le bilan hebdomadaire récapitule les états actuels des séances de la semaine civile précédente et les réponses QCM valides de cette période. Il propose au maximum trois révisions de vingt minutes, uniquement pour des chapitres évalués et dus, dans la disponibilité quotidienne et le budget hebdomadaire résiduels. Il ignore les chapitres déjà planifiés et ne propose rien le jour de l'examen ou après.
+- Ces propositions sont indicatives : elles ouvrent un entraînement ciblé sans modifier le programme approuvé. Le bilan refuse les états de suivi incomplets ou associés à une autre préparation/voie. Aucune migration supplémentaire n'est nécessaire pour cette tranche.
+
+## Correctif du contrôle de dépendances
+- La première CI a détecté GHSA-p9q2-3w37-w9wr dans la dépendance transitive `minimatch` 11.0.12. Le verrou npm a été régénéré pour la version 11.0.31 et ses dépendances compatibles ; le seuil de sécurité reste inchangé. `npm audit --audit-level=moderate` ne signale plus de vulnérabilité.

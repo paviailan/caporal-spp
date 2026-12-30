@@ -91,7 +91,6 @@ function assertEvidence(evidence: ChapterAssessmentEvidence): void {
   if (!Array.isArray(evidence.attempts)) throw new Error("attempts must be an array");
 
   const ids = new Set<string>();
-  const sessionDates = new Map<string, string>();
   for (const attempt of evidence.attempts) {
     if (attempt.track !== evidence.track) {
       throw new Error(`attempt ${attempt.id} belongs to a different exam track`);
@@ -107,11 +106,6 @@ function assertEvidence(evidence: ChapterAssessmentEvidence): void {
       throw new Error(`sessionId for attempt ${attempt.id} must be non-empty and trimmed`);
     }
     parseDate(attempt.date, `date for attempt ${attempt.id}`);
-    const existingSessionDate = sessionDates.get(attempt.sessionId);
-    if (existingSessionDate && existingSessionDate !== attempt.date) {
-      throw new Error(`session ${attempt.sessionId} cannot span multiple dates`);
-    }
-    sessionDates.set(attempt.sessionId, attempt.date);
     if (typeof attempt.correct !== "boolean") throw new Error(`correct must be boolean for ${attempt.id}`);
     if (![1, 2, 3, 4].includes(attempt.difficulty)) {
       throw new Error(`difficulty must be between 1 and 4 for ${attempt.id}`);

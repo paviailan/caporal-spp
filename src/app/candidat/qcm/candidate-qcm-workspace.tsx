@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { getTrackPedagogicalCatalog } from "@/planning/catalog";
 import { authClient } from "@/auth/auth-client";
 
 type Track = "external-classic" | "external-spv";
@@ -75,6 +76,11 @@ async function requestJson<T>(url: string, init: RequestInit): Promise<T> {
 export function CandidateQcmWorkspace() {
   const { data: session, isPending, error: sessionError } = authClient.useSession();
   const [track, setTrack] = useState<Track>("external-classic");
+  const [chapterFilter, setChapterFilter] = useState("");
+  const [difficultyFilter, setDifficultyFilter] = useState("");
+  const catalog = getTrackPedagogicalCatalog(track);
+  const knownChapters = catalog.domains.flatMap(domain => domain.chapters);
+  const validChapterFilter = knownChapters.some(chapter => chapter.id === chapterFilter) ? chapterFilter : "";
   const [preparationLoaded, setPreparationLoaded] = useState(false);
   const [preparationError, setPreparationError] = useState("");
   const preparationTrackLoaded = useRef(false);
@@ -159,6 +165,8 @@ export function CandidateQcmWorkspace() {
           throw new Error("Configure une préparation active avant de commencer tes séances QCM.");
         }
         setTrack(preparationTrack);
+        const requestedChapter = new URLSearchParams(window.location.search).get("chapter");
+        if (requestedChapter && getTrackPedagogicalCatalog(preparationTrack).domains.some(domain => domain.chapters.some(chapter => chapter.id === requestedChapter))) setChapterFilter(requestedChapter);
       })
       .catch(caught => {
         if (active) setPreparationError(caught instanceof Error ? caught.message : "Impossible de charger ta préparation.");
@@ -210,7 +218,7 @@ export function CandidateQcmWorkspace() {
     try {
       const result = await requestJson<IssuedQuestion | { question: null; message: string }>(
         `/api/practice-sessions/${encodeURIComponent(id)}/questions/next`,
-        { method: "POST", body: JSON.stringify({}) }
+        { method: "POST", body: JSON.stringify({ ...(validChapterFilter ? { chapterId: validChapterFilter } : {}), ...(difficultyFilter ? { difficulty: Number(difficultyFilter) } : {}) }) }
       );
       if ("question" in result && result.question === null) {
         setIssued(null);
@@ -284,6 +292,23 @@ export function CandidateQcmWorkspace() {
     </main>
   );
 
+  function renderFilters() {
+    return <div className="qcmFilters">
+      <label>Chapitre
+        <select value={validChapterFilter} onChange={event => setChapterFilter(event.target.value)} disabled={loading}>
+          <option value="">Tous les chapitres</option>
+          {catalog.domains.map(domain => <optgroup key={domain.id} label={domain.officialLabel}>{domain.chapters.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</optgroup>)}
+        </select>
+      </label>
+      <label>Difficulté
+        <select value={difficultyFilter} onChange={event => setDifficultyFilter(event.target.value)} disabled={loading}>
+          <option value="">Tous les niveaux</option>{[1,2,3,4].map(level => <option key={level} value={level}>{level}/4</option>)}
+        </select>
+      </label>
+      <small>Les filtres s’appliquent aux nouvelles questions. Une question déjà réservée sera reprise en priorité.</small>
+    </div>;
+  }
+
   return (
     <main className="qcmShell">
       <header className="authTop">
@@ -311,6 +336,7 @@ export function CandidateQcmWorkspace() {
               <p className="onboardingHint">Le parcours utilisé pour les séances correspond à ta préparation active. Pour changer de voie, modifie d'abord ta préparation.</p>
             </>
           )}
+          {preparationLoaded && !preparationError && renderFilters()}
           <button className="primaryLink qcmAction" type="button" onClick={startSession} disabled={loading || !preparationLoaded || Boolean(preparationError)}>{!preparationLoaded ? "Chargement de ta préparation…" : loading ? "Préparation…" : "Commencer"}</button>
         </section>
       ) : (
@@ -319,6 +345,7 @@ export function CandidateQcmWorkspace() {
             <div><p className="eyebrow">SESSION EN COURS</p><h2>{track === "external-classic" ? "Parcours classique" : "Parcours SPV"}</h2></div>
             <div className="qcmSessionControls"><span className="demoPill">Session active</span><button type="button" onClick={() => closeCurrentSession("abandon")} disabled={loading}>Abandonner</button></div>
           </div>
+          {renderFilters()}
           {!issued && !loading && <div className="qcmEmpty"><p>{message || "Aucune question affichée."}</p><div className="qcmCorrectionActions"><button className="secondaryLink" type="button" onClick={() => closeCurrentSession("complete")} disabled={loading}>Terminer la séance</button><button className="primaryLink qcmAction" type="button" onClick={() => loadNextQuestion()} disabled={loading}>Chercher une autre question</button></div></div>}
           {issued && (
             <>
@@ -379,7 +406,7 @@ export function CandidateQcmWorkspace() {
                 <h3>Chapitres à travailler en priorité</h3>
                 {progress.chapterAssessments.slice(0, 5).map(item => (
                   <div className="qcmChapterRow" key={item.chapterId}>
-                    <div><strong>{item.chapterId}</strong><span>{item.status === "not-evaluated" ? "À découvrir" : item.status === "mastered" ? "Maîtrisé" : item.status === "to-review" ? "À réviser" : item.status === "fragile" ? "Fragile" : "En progression"}</span></div>
+                    <div><strong>{knownChapters.find(chapter => chapter.id === item.chapterId)?.title ?? item.chapterId}</strong><span>{item.status === "not-evaluated" ? "À découvrir" : item.status === "mastered" ? "Maîtrisé" : item.status === "to-review" ? "À réviser" : item.status === "fragile" ? "Fragile" : "En progression"}</span></div>
                     <b>{item.masteryPercent}%</b>
                   </div>
                 ))}
