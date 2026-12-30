@@ -1,6 +1,6 @@
 # État de livraison produit — Caporal SPP
 
-Dernière revue : 19 décembre 2026.
+Dernière revue du périmètre : 19 décembre 2026. Pour les ajouts de la tranche du 30 décembre, voir [le suivi complémentaire](candidate-journey-2026-12-30.md).
 
 Ce document distingue les briques présentes dans le dépôt des parcours réellement reliés. « Implémenté » signifie que du code existe et qu'il est couvert par des tests appropriés ; cela ne signifie pas que le service distant est provisionné ni que la fonction est ouverte au public.
 

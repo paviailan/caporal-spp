@@ -25,6 +25,8 @@ type CandidateProgramRecord = {
   startDate: string; catalogVersion: string; createdAt: string; approvedAt?: string;
   program: ProgramSnapshot;
 };
+type SessionState = { programId: string; sessionId: string; status: "pending" | "completed" | "missed" | "skipped"; actualDurationMinutes?: number };
+const sessionStatusLabels = { pending: "À faire", completed: "Terminée", missed: "Manquée", skipped: "Ignorée" };
 type ProgramData = {
   track: "external-classic" | "external-spv";
   preparationId: string;
@@ -33,6 +35,7 @@ type ProgramData = {
   proposed: CandidateProgramRecord | null;
   approved: CandidateProgramRecord | null;
   history: CandidateProgramRecord[];
+  sessionStates: SessionState[];
 };
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { ...init, credentials: "same-origin", headers: { "content-type": "application/json", ...init?.headers } });
@@ -60,6 +63,8 @@ export function CandidateProgram() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
+  const [duration, setDuration] = useState("");
   useEffect(() => {
     let alive = true;
     request<ProgramData>("/api/candidate/program")
@@ -93,7 +98,7 @@ export function CandidateProgram() {
     if (!data?.proposed || busy) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const result = await request<{ program: CandidateProgramRecord }>("/api/candidate/program/decision", {
+      const result = await request<{ program: CandidateProgramRecord; sessionStates: SessionState[] }>("/api/candidate/program/decision", {
         method: "POST", body: JSON.stringify({ programId: data.proposed.id, decision })
       });
       const updated = result.program;
@@ -101,6 +106,7 @@ export function CandidateProgram() {
         ...previous,
         proposed: null,
         approved: decision === "approve" ? updated : previous.approved,
+        sessionStates: result.sessionStates,
         history: previous.history.map(item => item.id === updated.id ? updated : item).map(item =>
           decision === "approve" && previous.approved?.id === item.id ? { ...item, status: "archived" as const } : item
         )
@@ -108,6 +114,45 @@ export function CandidateProgram() {
       setNotice(decision === "approve" ? "Programme approuvé : il devient ton programme actif." : "Proposition refusée. Ton programme actif, s'il existe, n'a pas été modifié.");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible d'enregistrer ta décision."); }
     finally { setBusy(false); }
+  }
+  async function updateSession(sessionId: string, status: Exclude<SessionState["status"], "pending">, actualDurationMinutes?: number) {
+    if (!data?.approved || busy) return;
+    const programId = data.approved.id;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await request<{ sessionState: SessionState }>("/api/candidate/program/session-status", {
+        method: "POST", body: JSON.stringify({ programId, sessionId, status, ...(actualDurationMinutes === undefined ? {} : { actualDurationMinutes }) })
+      });
+      setData(previous => previous?.approved?.id === programId ? {
+        ...previous, sessionStates: previous.sessionStates.map(state => state.sessionId === sessionId ? result.sessionState : state)
+      } : previous);
+      setEditing(null); setNotice("État de la séance enregistré.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible d'enregistrer la séance."); }
+    finally { setBusy(false); }
+  }
+  function renderSession(session: ProgramSession, proposed: boolean) {
+    const state = !proposed ? data?.sessionStates?.find(item => item.sessionId === session.id) : undefined;
+    const editable = state?.status === "pending" || state?.status === "missed";
+    return <li key={session.id} className="programSessionRow">
+      <span><strong>{formatDate(session.date)}</strong> · {session.title}<small>{sessionTypeLabels[session.type] || session.type}</small>
+        {state && <small className={"programSessionStatus " + state.status}>{sessionStatusLabels[state.status]}{state.actualDurationMinutes ? " · " + state.actualDurationMinutes + " min réalisées" : ""}</small>}</span>
+      <b>{session.durationMinutes} min</b>
+      {editable && <div className="programSessionControls">
+        {editing === session.id ? <form onSubmit={event => {
+          event.preventDefault();
+          const minutes = Number(duration);
+          if (Number.isInteger(minutes) && minutes >= 1 && minutes <= 480) void updateSession(session.id, "completed", minutes);
+        }}>
+          <label>Durée réelle (min)<input type="number" min={1} max={480} step={1} required value={duration} onChange={event => setDuration(event.target.value)} disabled={busy} /></label>
+          <button type="submit" className="primaryLink" disabled={busy}>Confirmer</button>
+          <button type="button" className="secondaryLink" disabled={busy} onClick={() => setEditing(null)}>Annuler</button>
+        </form> : <>
+          <button type="button" className="secondaryLink" disabled={busy} onClick={() => { setEditing(session.id); setDuration(String(session.durationMinutes)); }}>Terminée</button>
+          {state.status === "pending" && <button type="button" className="secondaryLink" disabled={busy} onClick={() => void updateSession(session.id, "missed")}>Manquée</button>}
+          <button type="button" className="secondaryLink" disabled={busy} onClick={() => void updateSession(session.id, "skipped")}>Ignorer</button>
+        </>}
+      </div>}
+    </li>;
   }
   function renderProgram(record: CandidateProgramRecord, proposed: boolean) {
     const program = record.program;
@@ -122,6 +167,7 @@ export function CandidateProgram() {
           <div><strong>{Math.round(program.totalPlannedMinutes / 60)} h</strong><span>travail planifié</span></div>
           <div><strong>{formatDate(record.targetExamDate)}</strong><span>date cible</span></div>
         </div>
+        {!proposed && <p className="onboardingHint" role="status">{data?.sessionStates?.filter(state => state.status === "completed").length ?? 0} / {program.weeks.reduce((sum, week) => sum + week.sessions.length, 0)} séances terminées. Les séances manquées restent en place.</p>}
         <p className="diagnosticDisclaimer">Programme généré à partir de tes disponibilités et de ton auto-positionnement déclaratif. Celui-ci oriente les priorités, mais ne constitue pas une mesure de maîtrise. Les résultats des QCM pourront ensuite guider les ajustements.</p>
         {program.warnings.length > 0 && <div className="candidateProgramWarnings"><strong>Points de vigilance</strong><ul>{program.warnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul></div>}
         {(program.unscheduledChapterIds.length > 0 || program.unscheduledReviewChapterIds.length > 0 || program.unscheduledMockExamWeeks.length > 0) && (
@@ -131,7 +177,7 @@ export function CandidateProgram() {
           {program.weeks.map(week => (
             <details className="candidateProgramWeek" key={week.weekNumber}>
               <summary><span>Semaine {week.weekNumber} · {phaseLabels[week.phase] || week.phase}</span><strong>{week.plannedMinutes} min</strong><small>{formatDate(week.startDate)} – {formatDate(week.endDate)}</small></summary>
-              {week.sessions.length ? <ul>{week.sessions.map(session => <li key={session.id}><span><strong>{formatDate(session.date)}</strong> · {session.title}<small>{sessionTypeLabels[session.type] || session.type}</small></span><b>{session.durationMinutes} min</b></li>)}</ul> : <p className="onboardingHint">Aucune séance planifiée cette semaine.</p>}
+              {week.sessions.length ? <ul>{week.sessions.map(session => renderSession(session, proposed))}</ul> : <p className="onboardingHint">Aucune séance planifiée cette semaine.</p>}
             </details>
           ))}
         </div>
@@ -145,7 +191,7 @@ export function CandidateProgram() {
 
   return (
     <main className="qcmShell">
-      <header className="authTop"><Link className="brand" href="/">CAPORAL<span>SPP</span></Link><Link className="backLink" href="/candidat/qcm">Mon espace QCM</Link></header>
+      <header className="authTop"><Link className="brand" href="/">CAPORAL<span>SPP</span></Link><Link className="backLink" href="/candidat">Mon espace candidat</Link></header>
       <section className="qcmIntro">
         <p className="eyebrow">ESPACE CANDIDAT · PLANIFICATION</p>
         <h1>Ton programme de préparation.</h1>
@@ -191,7 +237,7 @@ export function CandidateProgram() {
               <button className="primaryLink" type="button" disabled={busy || !targetDate} onClick={generate}>{busy ? "Génération…" : "Générer une proposition"}</button>
             </section>
           )}
-          <p className="diagnosticDisclaimer">L'approbation enregistre la version du programme et son historique. Le suivi d'exécution des séances sera une étape distincte : aucune séance n'est marquée comme réalisée automatiquement.</p>
+          <p className="diagnosticDisclaimer">L'approbation enregistre la version du programme et son historique. Tu peux renseigner tes séances de façon manuelle ; aucune séance n’est marquée comme réalisée ou déplacée automatiquement.</p>
           <div className="heroActions"><Link className="secondaryLink" href="/candidat/qcm">Retour aux QCM</Link><Link className="secondaryLink" href="/candidat/diagnostic">Mon auto-positionnement</Link></div>
         </>
       )}

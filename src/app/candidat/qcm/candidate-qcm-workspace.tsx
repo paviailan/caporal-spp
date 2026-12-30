@@ -294,8 +294,10 @@ export function CandidateQcmWorkspace() {
         <p className="eyebrow">ESPACE CANDIDAT · ENTRAÎNEMENT</p>
         <h1>À toi de jouer.</h1>
         <p>Les questions sont sélectionnées dans la banque publiée correspondant à ton parcours. Le corrigé reste caché jusqu'à la validation de ta réponse.</p>
+        <p><Link className="secondaryLink" href="/candidat">Mon tableau de bord</Link></p>
         <p><Link className="secondaryLink" href="/candidat/diagnostic">Faire ou consulter mon auto-positionnement initial</Link></p>
         <p><Link className="secondaryLink" href="/candidat/programme">Consulter ou construire mon programme</Link></p>
+        <p><Link className="secondaryLink" href="/candidat/diagnostic/assessment">Faire ou reprendre le diagnostic de connaissances</Link></p>
         <p><Link className="secondaryLink" href="/candidat/diagnostic/readiness">Vérifier la couverture du diagnostic QCM objectif</Link></p>
       </section>
       {!sessionId ? (

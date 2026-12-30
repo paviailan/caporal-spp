@@ -14,3 +14,10 @@ export const neonCandidateDiagnosticReadinessService = createNeonCandidateDiagno
   authenticator: betterAuthServerAuthProvider,
   repository: candidateDiagnosticRepository
 });
+
+import { createCandidateObjectiveDiagnosticService } from "../planning/candidate-objective-diagnostic-service";
+import { createNeonCandidateDiagnosticSessionRepository } from "./neon-candidate-diagnostic-session-repository";
+export const neonCandidateObjectiveDiagnosticService = createCandidateObjectiveDiagnosticService({
+  authenticator: betterAuthServerAuthProvider,
+  repository: createNeonCandidateDiagnosticSessionRepository(authPool)
+});

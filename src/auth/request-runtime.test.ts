@@ -26,6 +26,7 @@ vi.mock("./neon-candidate-program-service", () => ({
 }));
 vi.mock("./neon-candidate-diagnostic-service", () => ({
   neonCandidateDiagnosticService: { marker: "node-diagnostic" },
+  neonCandidateObjectiveDiagnosticService: {},
   neonCandidateDiagnosticReadinessService: { marker: "node-diagnostic-readiness" }
 }));
 vi.mock("./neon-candidate-service", () => ({

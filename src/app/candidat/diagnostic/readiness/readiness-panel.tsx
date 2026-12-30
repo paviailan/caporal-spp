@@ -60,14 +60,14 @@ export function CandidateDiagnosticReadiness() {
   }, []);
   return (
     <main className="qcmShell">
-      <header className="appHeader">
+      <header className="authTop">
         <Link className="brand" href="/">CAPORAL<span>SPP</span></Link>
         <Link className="backLink" href="/candidat/qcm">Retour à mon espace</Link>
       </header>
       <section className="qcmCard diagnosticReadinessPanel">
         <p className="eyebrow">TON PARCOURS · ÉVALUATION INITIALE</p>
         <h1>Préparation du diagnostic QCM objectif</h1>
-        <p className="authIntro">Cette page contrôle la couverture de la banque QCM publiée pour ta voie de concours. Elle prépare un futur diagnostic objectif et ne remplace pas ton auto-positionnement déclaratif, déjà disponible.</p>
+        <p className="authIntro">Cette page contrôle la couverture de la banque QCM publiée pour ta voie de concours. Elle ne remplace pas ton auto-positionnement déclaratif, déjà disponible.</p>
         {loading ? <p>Vérification de la couverture pédagogique…</p> : error ? <p role="alert" className="authError">{error} <Link href="/candidat/onboarding">Configurer ma préparation</Link></p> : data ? (
           <>
             <div className="diagnosticReadinessSummary">
@@ -77,7 +77,7 @@ export function CandidateDiagnosticReadiness() {
             </div>
             <p className={data.ready ? "diagnosticReadinessStatus diagnosticReadinessStatusReady" : "diagnosticReadinessStatus diagnosticReadinessStatusBlocked"} role="status">
               {data.ready
-                ? "La couverture minimale des chapitres et des objectifs est atteinte. Le diagnostic interactif reste à activer."
+                ? "La couverture minimale des chapitres et des objectifs est atteinte. Tu peux commencer le diagnostic."
                 : "Le diagnostic interactif est bloqué tant que la couverture des chapitres et des objectifs pédagogiques n'est pas suffisante."}
             </p>
             <p className={data.chapterReadinessReady ? "diagnosticReadinessStatus diagnosticReadinessStatusReady" : "diagnosticReadinessStatus diagnosticReadinessStatusBlocked"}>
@@ -127,7 +127,7 @@ export function CandidateDiagnosticReadiness() {
             </section>
             <p className="onboardingHint">{data.notice}</p>
             <p className="onboardingHint">{data.objectiveBlueprint.notice}</p>
-            <div className="diagnosticReadinessLinks"><Link href="/candidat/diagnostic">Faire mon auto-positionnement initial</Link><Link href="/candidat/qcm">Retour aux QCM</Link></div>
+            <div className="diagnosticReadinessLinks">{data.ready && <Link className="primaryLink" href="/candidat/diagnostic/assessment">Commencer le diagnostic</Link>}<Link href="/candidat/diagnostic">Faire mon auto-positionnement initial</Link><Link href="/candidat/qcm">Retour aux QCM</Link></div>
           </>
         ) : null}
       </section>

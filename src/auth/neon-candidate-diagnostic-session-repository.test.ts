@@ -63,6 +63,35 @@ describe("Neon candidate diagnostic session repository", () => {
     expect(query.mock.calls.some(call => String(call[0]).includes("insert into app_private.candidate_diagnostic_sessions"))).toBe(false);
   });
 
+  it("does not open a published assessment when coverage is incomplete", async () => {
+    const { pool, query } = poolWith([[{ id: candidateId }], [{ track: "external-classic" }], [], []]);
+    await expect(createNeonCandidateDiagnosticSessionRepository(pool).startPublishedSession(candidateId))
+      .rejects.toBeInstanceOf(CandidateDiagnosticConflictError);
+    expect(query.mock.calls[4][0]).toContain("q.status = 'published'");
+    expect(query.mock.calls[4][0]).toContain("qv.version = q.current_version");
+    expect(query.mock.calls.some(call => String(call[0]).includes("insert into app_private.candidate_diagnostic_sessions"))).toBe(false);
+  });
+
+  it("resumes a published session rather than creating duplicate sessions", async () => {
+    const { pool, query } = poolWith([[{ id: candidateId }], [{ track: "external-classic" }], [{
+      id: sessionId, track_id: "external-classic", status: "active", question_snapshot: [question],
+      started_at: new Date("2026-12-17T06:00:00.000Z")
+    }], []]);
+    const result = await createNeonCandidateDiagnosticSessionRepository(pool).startPublishedSession(candidateId);
+    expect(result.id).toBe(sessionId);
+    expect(result.questions[0]).not.toHaveProperty("correctOptionId");
+    expect(query.mock.calls.some(call => String(call[0]).includes("insert into app_private.candidate_diagnostic_sessions"))).toBe(false);
+  });
+
+  it("requires all answers before storing a final diagnostic score", async () => {
+    const { pool, query } = poolWith([[{
+      id: sessionId, track_id: "external-classic", status: "active", question_snapshot: [question]
+    }], []]);
+    await expect(createNeonCandidateDiagnosticSessionRepository(pool).completeSession(candidateId, sessionId))
+      .rejects.toBeInstanceOf(CandidateDiagnosticConflictError);
+    expect(query.mock.calls.some(call => String(call[0]).includes("result_snapshot ="))).toBe(false);
+  });
+
   it("records an answer only once and keeps the answer out of practice-attempt tables", async () => {
     const { pool, query } = poolWith([
       [{

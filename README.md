@@ -40,6 +40,7 @@ L'application doit accompagner le candidat de son diagnostic initial jusqu'aux r
 La présence d'une brique métier ou d'une API ne signifie pas que le parcours produit complet est déjà relié ou disponible en production. Voir [l'état de livraison détaillé](docs/product-delivery-status.md).
 
 ## Documentation
+- [Tranche parcours candidat du 30 décembre 2026](docs/candidate-journey-2026-12-30.md)
 - [État de livraison produit](docs/product-delivery-status.md)
 - [Spécification fonctionnelle](docs/functional-specification.md)
 - [Architecture technique](docs/technical-architecture.md)

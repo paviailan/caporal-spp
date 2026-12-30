@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { selectPublishedDiagnosticQuestions } from "../planning/diagnostic-published-selection";
 import type { ExamTrack } from "../planning/types";
 import {
   buildDiagnosticQuestionSet,
@@ -107,6 +108,86 @@ function mapSession(row: Row, answers: DiagnosticAnswer[]): CandidateDiagnosticS
  */
 export function createNeonCandidateDiagnosticSessionRepository(pool: DiagnosticPool) {
   return {
+    /** Select and freeze only current published versions, atomically with the start. */
+    async startPublishedSession(candidateId: string): Promise<CandidateDiagnosticSession> {
+      return transaction(pool, async client => {
+        // Same lock order as the candidate account repository; serialize concurrent starts.
+        const owner = await client.query('select id from auth."user" where id = $1::uuid for update', [candidateId]);
+        if (!owner.rows[0]) throw new CandidateDiagnosticNotFoundError("Compte candidat introuvable.");
+        const preparation = await client.query(
+          "select track from app_private.candidate_preparations where candidate_id = $1::uuid and status = 'active' for share",
+          [candidateId]
+        );
+        if (!preparation.rows[0]) throw new CandidateDiagnosticConflictError("Configure d'abord ta préparation.");
+        const track = parseTrack(preparation.rows[0].track);
+        const existing = await client.query(
+          `select id, track_id, status, question_snapshot, result_snapshot, started_at, completed_at
+            from app_private.candidate_diagnostic_sessions where candidate_id = $1::uuid and status = 'active' for update`,
+          [candidateId]
+        );
+        if (existing.rows[0]) {
+          if (existing.rows[0].track_id !== track) throw new CandidateDiagnosticConflictError("Abandonne le diagnostic de ton ancienne voie avant d'en commencer un autre.");
+          const answers = await client.query(
+            "select question_id, selected_option_id from app_private.candidate_diagnostic_answers where session_id = $1::uuid and candidate_id = $2::uuid order by answered_at, id",
+            [existing.rows[0].id, candidateId]
+          );
+          return mapSession(existing.rows[0], parseAnswers(answers.rows));
+        }
+        // At most two questions per objective, same snapshot of published versions and options.
+        const bank = await client.query(
+          `with ranked as (
+             select q.id, q.track_id, q.chapter_id, q.learning_objective_id, qv.version,
+                    qv.difficulty, qv.prompt, qv.explanation, qv.correct_option_id,
+                    row_number() over (partition by q.learning_objective_id order by qv.difficulty, q.id) as rank
+             from app_private.questions q
+             join app_private.question_versions qv on qv.question_id = q.id and qv.version = q.current_version
+             where q.track_id = $1 and q.status = 'published'
+           )
+           select r.*, (
+             select jsonb_agg(jsonb_build_object('id', o.id, 'text', o.option_text) order by o.position)
+             from app_private.question_options o where o.question_id = r.id and o.version = r.version
+           ) as options
+           from ranked r where r.rank <= 2`,
+          [track]
+        );
+        const questions = selectPublishedDiagnosticQuestions(track, bank.rows.map(row => ({
+          id: String(row.id), version: Number(row.version), track: parseTrack(row.track_id),
+          chapterId: String(row.chapter_id), objectiveId: String(row.learning_objective_id),
+          difficulty: Number(row.difficulty) as DiagnosticQuestionCandidate["difficulty"],
+          prompt: String(row.prompt), explanation: String(row.explanation),
+          correctOptionId: String(row.correct_option_id),
+          options: (typeof row.options === "string" ? JSON.parse(row.options) : row.options) as DiagnosticQuestionCandidate["options"]
+        })));
+        if (!questions) throw new CandidateDiagnosticConflictError("La banque publiée ne couvre pas encore tous les chapitres et objectifs de ta voie.");
+        const inserted = await client.query(
+          `insert into app_private.candidate_diagnostic_sessions (candidate_id, track_id, question_snapshot)
+           values ($1::uuid, $2, $3::jsonb)
+           returning id, track_id, status, question_snapshot, result_snapshot, started_at, completed_at`,
+          [candidateId, track, JSON.stringify(questions)]
+        );
+        return mapSession(inserted.rows[0], []);
+      });
+    },
+
+    async getLatestCompletedSession(candidateId: string): Promise<CandidateDiagnosticSession | null> {
+      const client = await pool.connect();
+      try {
+        const session = await client.query(
+          `select s.id, s.track_id, s.status, s.question_snapshot, s.result_snapshot, s.started_at, s.completed_at
+            from app_private.candidate_diagnostic_sessions s
+            join app_private.candidate_preparations p on p.candidate_id = s.candidate_id
+              and p.track = s.track_id and p.status = 'active'
+            where s.candidate_id = $1::uuid and s.status = 'completed'
+            order by s.completed_at desc, s.id desc limit 1`, [candidateId]);
+        if (!session.rows[0]) return null;
+        const answers = await client.query(
+          "select question_id, selected_option_id from app_private.candidate_diagnostic_answers where session_id = $1::uuid and candidate_id = $2::uuid order by answered_at, id",
+          [session.rows[0].id, candidateId]
+        );
+        return mapSession(session.rows[0], parseAnswers(answers.rows));
+      } finally { client.release(); }
+    },
+
     async startSession(candidateId: string, track: ExamTrack, questions: DiagnosticQuestionCandidate[]): Promise<CandidateDiagnosticSession> {
       if (!Array.isArray(questions) || questions.length < 1 || questions.length > 100) {
         throw new CandidateDiagnosticValidationError("Le diagnostic doit contenir entre 1 et 100 questions.");
@@ -274,6 +355,7 @@ export function createNeonCandidateDiagnosticSessionRepository(pool: DiagnosticP
           [sessionId, candidateId]
         );
         const result = scoreDiagnostic(parseTrack(session.track_id), parseSnapshot(session.question_snapshot), parseAnswers(answersResult.rows));
+        if (result.answeredQuestions !== result.totalQuestions) throw new CandidateDiagnosticConflictError("Réponds à toutes les questions avant de terminer le diagnostic.");
         await client.query(
           `update app_private.candidate_diagnostic_sessions
               set status = 'completed', result_snapshot = $1::jsonb, completed_at = now()

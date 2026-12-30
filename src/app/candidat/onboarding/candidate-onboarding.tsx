@@ -31,7 +31,7 @@ export function CandidateOnboarding() {
         if (!alive) return;
         if (response.status === 401) { router.replace("/connexion"); return; }
         if (!response.ok) throw new Error(payload?.error?.message || "Impossible de charger votre espace.");
-        if (payload.data.activePreparation) { router.replace("/candidat/diagnostic"); return; }
+        if (payload.data.activePreparation) { router.replace("/candidat"); return; }
         if (payload.data.profile?.displayName) setDisplayName(payload.data.profile.displayName);
       })
       .catch(reason => { if (alive) setError(reason instanceof Error ? reason.message : "Erreur de chargement."); })
@@ -64,7 +64,7 @@ export function CandidateOnboarding() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.error?.message || "Impossible d'enregistrer votre préparation.");
-      router.replace("/candidat/qcm");
+      router.replace("/candidat");
       router.refresh();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Une erreur est survenue.");

@@ -1,3 +1,5 @@
+import { createCandidateObjectiveDiagnosticService } from "../planning/candidate-objective-diagnostic-service";
+import { createNeonCandidateDiagnosticSessionRepository } from "./neon-candidate-diagnostic-session-repository";
 import type { Pool } from "pg";
 import { createBetterAuth, type BetterAuthConfiguration } from "./create-auth";
 import { createBetterAuthServerAuthProvider, type RequestHeadersProvider } from "./better-auth-provider";
@@ -65,6 +67,7 @@ export function createRequestScopedServices(input: {
     candidateAccountService,
     candidateDiagnosticService,
     candidateDiagnosticReadinessService,
+    candidateObjectiveDiagnosticService: createCandidateObjectiveDiagnosticService({ authenticator, repository: createNeonCandidateDiagnosticSessionRepository(input.pool) }),
     candidateProgramService,
     editorialQcmService,
     editorialAdminService
