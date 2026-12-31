@@ -9,7 +9,8 @@ Dernière revue du périmètre : 31 décembre 2026. Le tableau historique du 19 
 - [Séries chronométrées](timed-practice.md) de 10 questions/15 minutes avec correction différée et historique paginé, distinctes d’un sujet complet réglementaire ; tests réels en prévisualisation sur mobile. L’examen blanc complet nécessite des sujets et modalités validés.
 - [Préparation orale](oral-practice.md) : première tranche de simulation guidée autonome, chronométrée, sans audio ni notation automatique, auto-évaluation déclarée. Migrations manuelles uniquement sur environnement isolé.
 - [Suivi physique facultatif](physical-practice.md) : activation/désactivation séparée, format réglementaire, mesures brutes datées par épreuve et historique sans note ni prescription.
-- À poursuivre : intégration contrôlée des séances orales dans les nouvelles propositions, planification physique optionnelle, cours rédigés/validés, sujets d’examens blancs complets et barèmes organisateur, simulation orale IA si souhaitée, essai de charge 500 candidats. Pas de publication commerciale autorisée à ce stade.
+- [Bibliothèque de fiches](lesson-library.md) : catalogue candidat strictement publié, relecture admin par version et dix fiches documentaires originales en brouillon, aucune validation humaine simulée.
+- À poursuivre : intégration contrôlée des séances orales dans les nouvelles propositions, planification physique optionnelle, autres cours rédigés/validés, sujets d’examens blancs complets et barèmes organisateur, simulation orale IA si souhaitée, essai de charge 500 candidats. Pas de publication commerciale autorisée à ce stade.
 
 ## État historique du 19/12/2026
 

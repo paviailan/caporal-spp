@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 type ProgramStatus = "proposed" | "approved" | "rejected" | "archived";
-type ProgramSession = { id: string; date: string; title: string; type: string; durationMinutes: number; priority: number };
+type ProgramSession = { id: string; date: string; title: string; type: string; chapterId?: string; durationMinutes: number; priority: number };
 type ProgramWeek = { weekNumber: number; phase: string; startDate: string; endDate: string; plannedMinutes: number; availableMinutes: number; sessions: ProgramSession[] };
 type ProgramSnapshot = {
   track: "external-classic" | "external-spv";
@@ -137,6 +137,7 @@ export function CandidateProgram() {
     const editable = state?.status === "pending" || state?.status === "missed";
     return <li key={session.id} className="programSessionRow">
       <span><strong>{formatDate(session.date)}</strong> · {session.title}<small>{sessionTypeLabels[session.type] || session.type}</small>
+        {session.type==="learning" && session.chapterId && <small><Link href={"/candidat/apprendre?chapter="+encodeURIComponent(session.chapterId)}>Voir la fiche du chapitre</Link></small>}
         {session.type==="oral-practice" && <small><Link href="/candidat/oral">Simulation guidée (auto-évaluation)</Link></small>}
         {session.type==="mock-exam" && <small>À réaliser sur un sujet externe. <Link href="/candidat/examens">Voir les entraînements disponibles</Link></small>}
         {state && <small className={"programSessionStatus " + state.status}>{sessionStatusLabels[state.status]}{state.actualDurationMinutes ? " · " + state.actualDurationMinutes + " min réalisées" : ""}</small>}</span>

@@ -14,6 +14,11 @@ export type EditorialAction =
   | "questions.approve-expert"
   | "questions.publish"
   | "questions.suspend"
+  | "lessons.read"
+  | "lessons.approve-source"
+  | "lessons.approve-pedagogical"
+  | "lessons.approve-expert"
+  | "lessons.publish"
   | "roles.manage";
 
 export interface EditorialAuthorizationRepository {
@@ -46,13 +51,15 @@ const EDITOR_ACTIONS = new Set<EditorialAction>([
   "question-reports.resolve-duplicate",
   "question-reports.resolve-corrected",
   "questions.approve-source",
-  "questions.approve-pedagogical"
+  "questions.approve-pedagogical",
+  "lessons.read", "lessons.approve-source", "lessons.approve-pedagogical"
 ]);
 
 const EXPERT_ACTIONS = new Set<EditorialAction>([
   "question-reports.read",
   "questions.read",
-  "questions.approve-expert"
+  "questions.approve-expert",
+  "lessons.read", "lessons.approve-expert"
 ]);
 
 const ADMIN_ACTIONS = new Set<EditorialAction>([
@@ -69,6 +76,7 @@ const ADMIN_ACTIONS = new Set<EditorialAction>([
   "questions.approve-expert",
   "questions.publish",
   "questions.suspend",
+  "lessons.read", "lessons.approve-source", "lessons.approve-pedagogical", "lessons.approve-expert", "lessons.publish",
   "roles.manage"
 ]);
 
