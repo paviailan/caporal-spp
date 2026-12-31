@@ -57,3 +57,14 @@ export function lessonCanPublish(status:LessonStatus,reviews:readonly Pick<Lesso
 export function lessonCoverage(track:ExamTrack,published:Set<string>):LessonChapterCoverage[]{
   return getTrackPedagogicalCatalog(track).domains.flatMap(d=>d.chapters.map(c=>({domainId:d.id,domainTitle:d.officialLabel,chapterId:c.id,title:c.title,available:published.has(c.id)})));
 }
+
+export type LessonCoverageFilter="all"|"draft-only"|"with-drafts"|"published"|"missing";
+/** Only filters the authorized coverage metadata, never fetches a draft body. */
+export function filterLessonAdminCoverage(chapters:LessonAdminWorkspace["chapters"],domainId:string,filter:LessonCoverageFilter){
+ return chapters.filter(c=>(!domainId||c.domainId===domainId)&&(
+  filter==="all"||
+  (filter==="draft-only"&&!c.available&&c.draftCount>0)||
+  (filter==="with-drafts"&&c.draftCount>0)||
+  (filter==="published"&&c.available)||
+  (filter==="missing"&&!c.available&&c.draftCount===0)));
+}

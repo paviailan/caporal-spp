@@ -60,3 +60,18 @@ describe("versioned reading lessons",()=>{
    expect(repo.candidateWorkspace).toHaveBeenCalledWith(id,"TEXT-01");
  });
 });
+
+describe("lesson editorial coverage filters",()=>{
+ it("distinguishes draft-only, published with a pending revision, and missing by domain",async()=>{
+  const {filterLessonAdminCoverage}=await import("./lessons");
+  const rows=[
+   {domainId:"text",domainTitle:"Lecture",chapterId:"TEXT-01",title:"Texte 1",available:false,draftCount:1},
+   {domainId:"math",domainTitle:"Maths",chapterId:"MATH-01",title:"Maths 1",available:true,draftCount:1},
+   {domainId:"math",domainTitle:"Maths",chapterId:"MATH-02",title:"Maths 2",available:false,draftCount:0}
+  ];
+  expect(filterLessonAdminCoverage(rows,"","draft-only").map(c=>c.chapterId)).toEqual(["TEXT-01"]);
+  expect(filterLessonAdminCoverage(rows,"math","with-drafts").map(c=>c.chapterId)).toEqual(["MATH-01"]);
+  expect(filterLessonAdminCoverage(rows,"","published").map(c=>c.chapterId)).toEqual(["MATH-01"]);
+  expect(filterLessonAdminCoverage(rows,"math","missing").map(c=>c.chapterId)).toEqual(["MATH-02"]);
+ });
+});

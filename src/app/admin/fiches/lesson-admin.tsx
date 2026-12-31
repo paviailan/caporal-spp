@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import type {ExamTrack} from "@/planning/types";
-import type {LessonAdminWorkspace,LessonEditorial,LessonStage} from "@/planning/lessons";
+import {filterLessonAdminCoverage,type LessonCoverageFilter,type LessonAdminWorkspace,type LessonEditorial,type LessonStage} from "@/planning/lessons";
 import type {LessonMutation} from "@/auth/neon-lesson-repository";
 import {LessonContentView} from "../../candidat/apprendre/lesson-content";
 const endpoint="/api/admin/lessons";
@@ -10,6 +10,7 @@ const stageLabels:Record<LessonStage,string>={source:"Sources",pedagogical:"Péd
 export function LessonAdmin(){
  const [track,setTrack]=useState<ExamTrack>("external-classic"),[chapter,setChapter]=useState(""),[workspace,setWorkspace]=useState<LessonAdminWorkspace|null>(null);
  const [selectedId,setSelectedId]=useState(""),[comment,setComment]=useState(""),[notice,setNotice]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false),[confirm,setConfirm]=useState<LessonMutation|null>(null);
+ const [domain,setDomain]=useState(""),[filter,setFilter]=useState<LessonCoverageFilter>("all");
  const sequence=useRef(0),mutationGuard=useRef(false);
  const load=useCallback(async(t:ExamTrack,ch:string,keep?:string)=>{
   const seq=++sequence.current;setBusy(true);setError("");setWorkspace(null);setSelectedId("");setConfirm(null);setComment("");
@@ -21,8 +22,10 @@ export function LessonAdmin(){
   finally{if(seq===sequence.current)setBusy(false)}
  },[]);
  useEffect(()=>{void load("external-classic","");return()=>{++sequence.current}},[load]);
- function change(t:ExamTrack,ch:string){setTrack(t);setChapter(ch);setNotice("");void load(t,ch)}
+ function change(t:ExamTrack,ch:string){if(t!==track){setDomain("");setFilter("all");}setTrack(t);setChapter(ch);setNotice("");void load(t,ch)}
  const selected=workspace?.selected?.versions.find(v=>v.id===selectedId);
+ const visible=workspace?filterLessonAdminCoverage(workspace.chapters,domain,filter):[];
+ const domains=workspace?Array.from(new Map(workspace.chapters.map(c=>[c.domainId,c.domainTitle])).entries()):[];
  const askReview=(s:LessonEditorial,stage:LessonStage,decision:"approved"|"rejected")=>{setConfirm({action:"review",id:s.id,track:s.track,chapterId:s.chapterId,stage,decision,comment:comment.trim()||null});};
  async function perform(){
   if(!confirm||mutationGuard.current)return;
@@ -44,9 +47,13 @@ export function LessonAdmin(){
    {notice&&<p role="status">{notice}</p>}
    <label>Voie<select aria-label="Voie" value={track} disabled={busy} onChange={e=>change(e.target.value as ExamTrack,"")}><option value="external-classic">Concours externe classique</option><option value="external-spv">Concours externe réservé aux SPV</option></select></label>
    {busy&&<p role="status">Chargement…</p>}
-   {workspace&&<><p><strong>{workspace.chapters.filter(c=>c.available).length}</strong> chapitres publiés · <strong>{workspace.chapters.reduce((sum,c)=>sum+c.draftCount,0)}</strong> versions brouillons.</p>
-   <label>Chapitre<select aria-label="Chapitre" value={chapter} disabled={busy} onChange={e=>change(track,e.target.value)}><option value="">Tous les chapitres</option>{workspace.chapters.map(c=><option key={c.chapterId} value={c.chapterId}>{c.title} · {c.available?"Publié":c.draftCount?"À relire":"Sans fiche"}</option>)}</select></label>
-   {!chapter&&<ul className="homeSessions">{workspace.chapters.map(c=><li key={c.chapterId}><span>{c.title}<small>{c.available?"Publié":c.draftCount?`${c.draftCount} brouillon(s)`:"Sans fiche"}</small></span><button type="button" className="secondaryLink" disabled={busy} onClick={()=>change(track,c.chapterId)}>Consulter</button></li>)}</ul>}</>}
+   {workspace&&<><p><strong>{workspace.chapters.filter(c=>c.available).length}/{workspace.chapters.length}</strong> chapitres publiés · <strong>{workspace.chapters.reduce((sum,c)=>sum+c.draftCount,0)}</strong> versions brouillons · <strong>{workspace.chapters.filter(c=>!c.available&&c.draftCount===0).length}</strong> chapitres sans fiche.</p>
+   <label>Domaine<select aria-label="Domaine" value={domain} disabled={busy||!!confirm} onChange={e=>{setDomain(e.target.value);if(chapter)change(track,"")}}><option value="">Tous les domaines</option>{domains.map(([id,title])=><option key={id} value={id}>{title}</option>)}</select></label>
+   <label>État des fiches<select aria-label="État des fiches" value={filter} disabled={busy||!!confirm} onChange={e=>{setFilter(e.target.value as LessonCoverageFilter);if(chapter)change(track,"")}}><option value="all">Tous les états</option><option value="draft-only">Brouillons sans fiche publiée</option><option value="with-drafts">Avec brouillon</option><option value="published">Avec fiche publiée</option><option value="missing">Sans fiche</option></select></label>
+   <p role="status">{visible.length} chapitre(s) correspondant à ces filtres.</p>
+   <label>Chapitre<select aria-label="Chapitre" value={chapter} disabled={busy} onChange={e=>change(track,e.target.value)}><option value="">Tous les chapitres</option>{visible.map(c=><option key={c.chapterId} value={c.chapterId}>{c.title} · {c.available?"Publié":c.draftCount?"À relire":"Sans fiche"}</option>)}</select></label>
+   {!chapter&&visible.length===0&&<p>Aucun chapitre ne correspond à ces filtres.</p>}
+   {!chapter&&<ul className="homeSessions">{visible.map(c=><li key={c.chapterId}><span>{c.title}<small>{c.available?"Publié":c.draftCount?"Non publié":"Sans fiche"}{c.draftCount>0&&` · ${c.draftCount} brouillon(s)`}</small></span><button type="button" className="secondaryLink" disabled={busy} onClick={()=>change(track,c.chapterId)}>Consulter</button></li>)}</ul>}</>}
   </section>
   {workspace?.selected&&<section className="qcmCard objectiveDiagnostic">
     {workspace.selected.versions.length===0?<p>Aucune version n'a encore été rédigée pour ce chapitre.</p>:<>

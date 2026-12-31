@@ -1,9 +1,10 @@
 import {readingLessonDrafts} from "../src/content/reading-lesson-drafts";
+import {mathsLessonDrafts} from "../src/content/maths-lesson-drafts";
 import {validateLessonDraft} from "../src/planning/lessons";
 
 // Emits SQL only, no connection or automatic publication. Only new draft versions.
 const literal=(s:string)=>"'"+s.replaceAll("'","''")+"'";
-const sql=readingLessonDrafts.map(value=>{
+const sql=[...readingLessonDrafts,...mathsLessonDrafts].map(value=>{
  const d=validateLessonDraft(value);
  return `insert into app_private.lesson_versions(track_id,domain_id,chapter_id,version,content,status)
  values (${literal(d.track)},${literal(d.domainId)},${literal(d.chapterId)},${d.version},${literal(JSON.stringify(d.content))}::jsonb,'draft')
