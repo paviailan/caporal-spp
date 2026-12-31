@@ -7,8 +7,8 @@ import {MockSubjectEditor} from "./mock-subject-editor";
 import {canPublishMock,type MockPublicationAction,type MockPublicationState,type MockPublicationStatus} from "@/planning/full-mock-publication";
 import type {MockReviewState,MockReviewAction,MockReviewDecision,MockReviewStage,MockReviewProgress} from "@/planning/full-mock-review";
 
-const stageLabels:Record<MockReviewStage,string>={source:"Sources et conformité",pedagogical:"Pédagogie et corrections"};
-const progressLabels:Record<MockReviewProgress,string>={"awaiting-source":"Sources à relire","awaiting-pedagogical":"Pédagogie à relire","correction-required":"Correction nécessaire",reviewed:"Deux relectures approuvées"};
+const stageLabels:Record<MockReviewStage,string>={source:"Sources et conformité",pedagogical:"Pédagogie et corrections",expert:"Validation expert SPV"};
+const progressLabels:Record<MockReviewProgress,string>={"awaiting-source":"Sources à relire","awaiting-pedagogical":"Pédagogie à relire","awaiting-expert":"Expertise SPV requise","correction-required":"Correction nécessaire",reviewed:"Relectures requises approuvées"};
 
 const publicationLabels:Record<MockPublicationStatus,string>={unpublished:"Brouillon non publié",active:"Publié · accessible aux candidats",superseded:"Ancienne publication remplacée",withdrawn:"Publication retirée"};
 export function MockDraftAdmin(){
@@ -98,13 +98,13 @@ export function MockDraftAdmin(){
    {notice&&<p role="status">{notice}</p>}
    {drafts===null&&!error&&<p role="status">Chargement…</p>}
    {drafts?.length===0&&<p>Aucun sujet disponible à relire.</p>}
-   {drafts&&drafts.length>0&&<label>Version<select aria-label="Version" disabled={busy||!!confirm||!!publicationConfirm||editorOpen} value={selected} onChange={e=>{setSelected(e.target.value);setPart("text-document-qcm");setShowCorrections(false);setConfirm(null);setPublicationConfirm(null);setWithdrawReason("");setComment("");setNotice("");setError("");setDecision("approved")}}> {drafts.map(d=><option key={d.id+":"+d.version} value={d.id+":"+d.version}>{d.title} · v{d.version} · {publicationLabels[publicationStates.find(s=>s.subjectId===d.id&&s.version===d.version)?.status??"unpublished"]}</option>)}</select></label>}
+   {drafts&&drafts.length>0&&<label>Version<select aria-label="Version" disabled={busy||!!confirm||!!publicationConfirm||editorOpen} value={selected} onChange={e=>{setSelected(e.target.value);setPart("text-document-qcm");setShowCorrections(false);setConfirm(null);setPublicationConfirm(null);setWithdrawReason("");setComment("");setNotice("");setError("");setDecision("approved")}}> {drafts.map(d=><option key={d.id+":"+d.version} value={d.id+":"+d.version}>{d.title} · v{d.version} · {d.track==="external-classic"?"Classique":"SPV"} · {publicationLabels[publicationStates.find(s=>s.subjectId===d.id&&s.version===d.version)?.status??"unpublished"]}</option>)}</select></label>}
    {draft&&<>
-    <h2>{draft.title}</h2><p><strong>{publicationLabels[publication?.status??"unpublished"]} · v{draft.version}</strong> · Externe classique · {draft.authoredAt}</p>
+    <h2>{draft.title}</h2><p><strong>{publicationLabels[publication?.status??"unpublished"]} · v{draft.version}</strong> · {draft.track==="external-classic"?"Externe classique":"Externe SPV"} · {draft.authoredAt}</p>
     <p>{draft.parts.map(p=>p.questions.length+" questions / "+p.durationMinutes+" min "+p.title.toLowerCase()).join(" · ")}</p>
     <p>{draft.scoring.note}</p>
     {canAuthor&&review?.latest&&!editorOpen&&!confirm&&!publicationConfirm&&<button type="button" className="primaryLink" disabled={busy} onClick={()=>{setEditorOpen(true);setError("");setNotice("")}}>Créer une nouvelle version corrigée</button>}
-    <p>Relectures humaines requises : sources et conformité du programme, puis pédagogie, corrections indépendantes et niveau de difficulté.</p>
+    <p>Relectures humaines requises : sources et conformité du programme, puis pédagogie, corrections indépendantes et niveau de difficulté. {draft.track==="external-spv"?"Une validation finale par un expert SPV qualifié est obligatoire.":""}</p>
     {!editorOpen&&<><details><summary>Références de cadrage</summary><ul>{draft.sources.map(s=><li key={s.url+":"+s.reference}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a> — {s.reference}</li>)}</ul></details>
     <label>Épreuve<select aria-label="Épreuve" value={part} onChange={e=>{setPart(e.target.value as FullMockPartId);setShowCorrections(false)}}>{draft.parts.map(p=><option key={p.id} value={p.id}>{p.title} · {p.durationMinutes} min</option>)}</select></label>
     <label><input type="checkbox" checked={showCorrections} onChange={e=>setShowCorrections(e.target.checked)}/> Afficher les corrections</label></>}
@@ -117,10 +117,10 @@ export function MockDraftAdmin(){
    {review.entries.length===0?<p>Aucune relecture enregistrée.</p>:<ul>{review.entries.map(e=><li key={e.stage}><strong>{stageLabels[e.stage]} : {e.decision==="approved"?"Approuvée":"Refusée"}</strong><p>{new Date(e.recordedAt).toLocaleString("fr-FR")}</p>{e.comment&&<p>{e.comment}</p>}</li>)}</ul>}
    {review.isOwnVersion&&<p>L’auteur ne peut pas valider sa propre version.</p>}
    {review.progress==="correction-required"&&<p>Une nouvelle version corrigée nécessitera de nouvelles relectures.</p>}
-   {review.progress==="reviewed"&&<p>Les deux relectures sont enregistrées. La publication relève d’une décision administrative distincte.</p>}
+   {review.progress==="reviewed"&&<p>Les relectures requises sont enregistrées. La publication relève d’une décision administrative distincte.</p>}
    {review.reviewableStage&&!confirm&&!publicationConfirm&&<>
     <h3>{stageLabels[review.reviewableStage]}</h3>
-    <p>{review.reviewableStage==="source"?"Vérifie les références, le périmètre et les modalités d'entraînement non officielles.":"Résous les questions sans la clé, contrôle les choix, explications, indices croisés et niveau de difficulté."}</p>
+    <p>{review.reviewableStage==="source"?"Vérifie les références, le périmètre et les modalités d’entraînement non officielles.":review.reviewableStage==="expert"?"Expertise SPV : contrôle la conformité des connaissances au référentiel en vigueur et la justesse des corrigés.":"Résous les questions sans la clé, contrôle les choix, explications, indices croisés et niveau de difficulté."}</p>
     <label>Décision<select aria-label="Décision" disabled={busy} value={decision} onChange={e=>setDecision(e.target.value as MockReviewDecision)}><option value="approved">Approuver cette étape</option><option value="rejected">Refuser et demander correction</option></select></label>
     <label>Commentaire<textarea aria-label="Commentaire" value={comment} disabled={busy} maxLength={2000} onChange={e=>setComment(e.target.value)} placeholder={decision==="rejected"?"Motif obligatoire":"Commentaire facultatif"}/></label>
     <button type="button" className="primaryLink" disabled={busy||decision==="rejected"&&!comment.trim()} onClick={previewReview}>Prévisualiser la décision</button>
@@ -138,7 +138,7 @@ export function MockDraftAdmin(){
    <p role="status"><strong>{publicationLabels[publication.status]}</strong></p>
    {publication.publishedAt&&<p>Publication : {new Date(publication.publishedAt).toLocaleString("fr-FR")}</p>}
    {publication.withdrawnAt&&<><p>Retrait : {new Date(publication.withdrawnAt).toLocaleString("fr-FR")}</p><p>Motif : {publication.reason}</p></>}
-   {publication.status==="unpublished"&&(!canPublish?<p>Non accessible aux candidats. La dernière version doit avoir deux relectures positives et être publiée explicitement par un administrateur qui n’en est pas l’auteur.</p>:<p>Publication possible : les deux relectures sont positives. Vérifie le sujet et le corrigé avant de confirmer l'accès candidat.</p>)}
+   {publication.status==="unpublished"&&(!canPublish?<p>Non accessible aux candidats. La dernière version doit avoir toutes les relectures requises positives et être publiée explicitement par un administrateur qui n’en est pas l’auteur.</p>:<p>Publication possible : les relectures requises sont positives. Vérifie le sujet et le corrigé avant de confirmer l'accès candidat.</p>)}
    {publication.status==="superseded"&&<p>Cette version n’est plus proposée pour de nouveaux départs. Les épreuves déjà commencées et l’historique sont conservés.</p>}
    {publication.status==="withdrawn"&&<p>Aucun nouveau départ. Une version corrigée devra être validée puis publiée ; aucune ancienne version ne réapparaît automatiquement.</p>}
    {!publicationConfirm&&!confirm&&canPublish&&<button type="button" className="primaryLink" disabled={busy||!!error} onClick={()=>previewPublication("publish")}>Prévisualiser la publication</button>}

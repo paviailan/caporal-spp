@@ -5,7 +5,7 @@ import {syntheticDraft} from "../planning/full-mock-subject.fixture";
 const candidate="11000000-0000-4000-8000-000000000001",prep="21000000-0000-4000-8000-000000000001",other="11000000-0000-4000-8000-000000000002";
 const start="2026-12-31T12:00:00.000Z",at=(s:number)=>new Date(Date.parse(start)+s*1000).toISOString();
 const draft=syntheticDraft();
-function fixture(track="external-classic",published=true){
+function fixture(track="external-classic",published=true,subject=draft){
  let now=start;
  const sessions:Record<string,any>[]=[],calls:{text:string;values:unknown[]|undefined}[]=[];
  const isExpired=(s:Record<string,any>)=>Date.parse(now)>=Date.parse(s.started_at)+3600000;
@@ -14,8 +14,8 @@ function fixture(track="external-classic",published=true){
   if(text.includes('from auth."user"'))rows=[{id:candidate}];
   else if(text.includes("from app_private.candidate_preparations"))rows=[{id:prep,track}];
   else if(text.includes("as server_time"))rows=[{server_time:now}];
-  else if(text.startsWith("select p.subject_id")){if(published&&track==="external-classic")rows=[{subject_id:draft.id,version:1,title:draft.title,parts:draft.parts.map(p=>({id:p.id,title:p.title,durationMinutes:60,questionCount:p.questions.length}))}];}
-  else if(text.startsWith("select d.content")){if(published&&track==="external-classic"&&(values?.length===1||values?.[1]===draft.id&&values?.[2]===1))rows=[{content:draft}];}
+  else if(text.startsWith("select p.subject_id")){if(published&&track===subject.track)rows=[{subject_id:subject.id,version:1,title:subject.title,parts:subject.parts.map(p=>({id:p.id,title:p.title,durationMinutes:60,questionCount:p.questions.length}))}];}
+  else if(text.startsWith("select d.content")){if(published&&track===subject.track&&(values?.length===1||values?.[1]===subject.id&&values?.[2]===1))rows=[{content:subject}];}
   else if(text.startsWith("insert into app_private.candidate_full_mock_sessions")){
    expect(values?.slice(0,3)).toEqual([candidate,prep,track]);
    const s={id:values?.[3],subject_id:values?.[4],version:values?.[5],subject_title:values?.[6],part_id:values?.[7],part_snapshot:JSON.parse(String(values?.[8])),status:"in-progress",answers:{},started_at:now,finished_at:null,result_snapshot:null};sessions.unshift(s);rows=[s];
@@ -61,4 +61,17 @@ describe("candidate full mock persistence",()=>{
   const f=fixture();await expect(f.repo.workspace(candidate,{action:"submit",preparationId:other,sessionId:other})).rejects.toMatchObject({status:404});
   await expect(f.repo.workspace(candidate,{action:"submit",preparationId:prep,sessionId:other})).rejects.toMatchObject({status:404});
  });
+});
+
+it("SPV published scope supports its specialist part; rejects maths and other-track content",async()=>{
+ const spv=syntheticDraft("external-spv"),f=fixture("external-spv",true,spv);
+ const base={action:"start" as const,preparationId:prep,subjectId:spv.id,version:1};
+ await expect(f.repo.workspace(candidate,{...base,partId:"maths-qcm"})).rejects.toMatchObject({status:404});
+ await expect(f.repo.workspace(candidate,{...base,subjectId:draft.id,partId:"spv-competencies-qcm"})).rejects.toMatchObject({status:404});
+ let w=await f.repo.workspace(candidate,{...base,partId:"spv-competencies-qcm"});
+ expect(w.current?.part.questions).toHaveLength(50);expect(w.current?.part.id).toBe("spv-competencies-qcm");
+ const id=w.current!.id;w=await f.repo.workspace(candidate,{action:"answer",preparationId:prep,sessionId:id,questionId:"S01",selectedOptionIds:["A","C"]});
+ expect(w.current?.answers.S01).toEqual(["A","C"]);expect(JSON.stringify(w)).not.toMatch(/correctOptionIds|Correction synthétique/);
+ f.setNow(10);w=await f.repo.workspace(candidate,{action:"submit",preparationId:prep,sessionId:id});expect(w.result?.session).toMatchObject({partId:"spv-competencies-qcm",points:1,total:50});
+ expect((await fixture("external-classic",true,spv).repo.workspace(candidate)).subjects).toEqual([]);
 });

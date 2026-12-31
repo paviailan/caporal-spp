@@ -22,6 +22,7 @@ export type EditorialAction =
   | "lessons.publish"
   | "mock-subjects.read"
   | "mock-subjects.review"
+  | "mock-subjects.review-expert"
   | "mock-subjects.author"
   | "mock-subjects.publish"
   | "roles.manage";
@@ -66,7 +67,7 @@ const EXPERT_ACTIONS = new Set<EditorialAction>([
   "questions.read",
   "questions.approve-expert",
   "lessons.read", "lessons.approve-expert",
-  "mock-subjects.read"
+  "mock-subjects.read", "mock-subjects.review-expert"
 ]);
 
 const ADMIN_ACTIONS = new Set<EditorialAction>([

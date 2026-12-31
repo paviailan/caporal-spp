@@ -1,7 +1,8 @@
 import {getTrackPedagogicalCatalog} from "./catalog";
 import {getOfficialMockExamPolicyRecord} from "./official-exam-policy";
 import {MOCK_OPTION_IDS,validateFullMockDraft,type FullMockDraft,type MockPartDraft,type MockQuestion,type MockOptionId,type MockDocumentSection} from "./full-mock-subject";
-import {MockReviewError} from "./full-mock-review";
+import {MockReviewError,requiredMockReviews} from "./full-mock-review";
+import {isFullMockPartId,fullMockQuestionPrefix,fullMockQuestionRange,type FullMockPartId} from "./full-mock-format";
 
 export type MockEditableContent=Pick<FullMockDraft,"title"|"sources"|"parts">;
 export interface MockRevisionAction{action:"create-version";subjectId:string;baseVersion:number;content:MockEditableContent;confirmed:true}
@@ -32,9 +33,10 @@ function doc(raw:unknown):MockDocumentSection{
  const d=record(raw,["id","title","text"],"les passages du dossier");
  return {id:id(d.id,/^[A-Za-z0-9-]{1,32}$/,"l’identifiant du passage"),title:str(d.title,160,"le titre du passage"),text:str(d.text,14000,"le passage")};
 }
-function question(raw:unknown,reading:boolean):MockQuestion{
+function question(raw:unknown,partId:FullMockPartId):MockQuestion{
+ const reading=partId==="text-document-qcm";
  const q=record(raw,["id","objectiveIds","prompt","options","correctOptionIds","explanation","evidenceSectionIds"],"les champs de la question");
- const qid=id(q.id,reading?/^R[0-9]{2}$/:/^M[0-9]{2}$/,"l’identifiant de question");
+ const qid=id(q.id,new RegExp('^'+fullMockQuestionPrefix(partId)+'[0-9]{2}$'),"l’identifiant de question");
  const options=array(q.options,4,4,"les quatre options").map((o,i)=>{
   const v=record(o,["id","text"],"les options");
   if(v.id!==MOCK_OPTION_IDS[i])return fail("l’ordre des options A à D");
@@ -58,11 +60,12 @@ export function parseMockEditableContent(raw:unknown):MockEditableContent{
  if(new Set(sources.map(s=>s.url+"\u0000"+s.reference)).size!==sources.length)return fail("les références distinctes");
  const parts:MockPartDraft[]=array(b.parts,2,2,"les deux épreuves").map((p,i)=>{
   const v=record(p,["id","durationMinutes","title","instructions","documents","questions"],"les champs de l’épreuve");
-  const reading=i===0,partId=reading?"text-document-qcm":"maths-qcm";
-  if(v.id!==partId||v.durationMinutes!==60)return fail("les deux durées réglementaires de 60 minutes");
+  const reading=i===0,partId=v.id;
+  if(!isFullMockPartId(partId)||(reading?partId!=="text-document-qcm":partId==="text-document-qcm")||v.durationMinutes!==60)return fail("les deux épreuves de 60 minutes");
+  const [min,max]=fullMockQuestionRange(partId);
   return {id:partId,durationMinutes:60,title:str(v.title,180,"le titre de l’épreuve"),instructions:str(v.instructions,3000,"les consignes"),
    documents:array(v.documents,reading?1:0,reading?12:0,"le dossier documentaire").map(doc),
-   questions:array(v.questions,reading?25:20,reading?30:24,"le nombre de questions").map(q=>question(q,reading))};
+   questions:array(v.questions,min,max,"le nombre de questions").map(q=>question(q,partId))};
  });
  return {title:str(b.title,180,"le titre du sujet"),sources,parts};
 }
@@ -80,6 +83,6 @@ export function createMockRevisedDraft(base:FullMockDraft,content:unknown,author
  if(JSON.stringify(previous)===JSON.stringify(next))throw new MockReviewError(409,"Aucune modification de contenu. Corrige le sujet avant de créer une version.");
  if(!/^\d{4}-\d{2}-\d{2}$/.test(authoredAt)||!Number.isFinite(Date.parse(authoredAt))||new Date(authoredAt).toISOString().slice(0,10)!==authoredAt)throw new MockReviewError(400,"Date de rédaction invalide.");
  const catalog=getTrackPedagogicalCatalog(base.track),policy=getOfficialMockExamPolicyRecord(base.track);
- const d:FullMockDraft={id:base.id,version:base.version+1,track:base.track,status:"draft",authoredAt,catalogueVersion:catalog.version,policyVersion:policy.version,scoring:base.scoring,requiredReviews:["source","pedagogical"],...next};
+ const d:FullMockDraft={id:base.id,version:base.version+1,track:base.track,status:"draft",authoredAt,catalogueVersion:catalog.version,policyVersion:policy.version,scoring:base.scoring,requiredReviews:requiredMockReviews(base.track),...next};
  try{return validateFullMockDraft(d)}catch{throw new MockReviewError(400,"Vérifie la structure, les objectifs, les passages, les options et les clés de correction.")}
 }

@@ -99,3 +99,6 @@ Page candidat mobile, choix multiples avec confirmation serveur, chrono et repri
 
 ### Publication et retrait (0024)
 État réel par version, confirmation administrative après relectures, retrait motivé immuable sans retour automatique à la version précédente. Prévisualisation toujours sans publication réelle.
+
+### Généralisation des examens originaux SPV (0025)
+Modèle, moteur, interface et publication compatibles avec lecture + compétences équipier en deux fois 60 min, expertise SPV humaine qualifiée obligatoire en troisième étape. Aucun vrai sujet SPV importé dans cette tranche ; le classique et ses deux relectures restent inchangés.

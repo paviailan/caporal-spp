@@ -14,7 +14,7 @@ async function authorize(c:PoolClient,id:string,action:EditorialAction){
 function mapEntries(raw:unknown):MockReviewEntry[]{
  if(!Array.isArray(raw))throw new Error("Invalid stored mock decisions");
  return raw.map(e=>{
-  if((e.stage!=="source"&&e.stage!=="pedagogical")||(e.decision!=="approved"&&e.decision!=="rejected")||(e.comment!==null&&typeof e.comment!=="string"))throw new Error("Invalid stored mock decision");
+  if((e.stage!=="source"&&e.stage!=="pedagogical"&&e.stage!=="expert")||(e.decision!=="approved"&&e.decision!=="rejected")||(e.comment!==null&&typeof e.comment!=="string"))throw new Error("Invalid stored mock decision");
   return {stage:e.stage,decision:e.decision,comment:e.comment,recordedAt:new Date(e.recordedAt).toISOString()};
  });
 }
@@ -43,7 +43,7 @@ export function createNeonMockEditorialRepository(pool:Pool){
      left join app_private.full_mock_subject_withdrawals w on w.subject_id=d.subject_id and w.version=d.version
      order by d.subject_id,d.version desc limit 50`);
    return {canAuthor:canReview,canManagePublication:access.roles.includes("admin"),publicationStates:result.rows.map(publicationRow),drafts:result.rows.map(r=>validateFullMockDraft(r.content as FullMockDraft)),reviewStates:result.rows.map(r=>buildMockReviewState({
-      subjectId:r.subject_id,version:r.version,latest:r.latest,isOwnVersion:r.authored_by===actor,canReview,entries:mapEntries(r.entries)
+      subjectId:r.subject_id,version:r.version,track:((r.content as FullMockDraft).track),latest:r.latest,isOwnVersion:r.authored_by===actor,canReview,canExpert:access.roles.includes("expert_validator"),entries:mapEntries(r.entries)
    }))};
   }),
   publication:(actor:string,body:unknown)=>transaction(pool,async c=>{
@@ -66,7 +66,7 @@ export function createNeonMockEditorialRepository(pool:Pool){
    const draft=validateFullMockDraft(row.content);
    parseMockEditableContent(editableMockContent(draft));
    const events=await c.query(`select (${reviewRows} where r.subject_id=$1 and r.version=$2) as entries`,[action.subjectId,action.version]);
-   const review=buildMockReviewState({subjectId:action.subjectId,version:action.version,latest:true,isOwnVersion:row.authored_by===actor,canReview:false,entries:mapEntries(events.rows[0].entries)});
+   const review=buildMockReviewState({subjectId:action.subjectId,version:action.version,track:draft.track,latest:true,isOwnVersion:row.authored_by===actor,canReview:false,entries:mapEntries(events.rows[0].entries)});
    const current=latestPublished?.version===action.version?publicationRow({...latestPublished,latest_published:true}):buildMockPublicationState({subjectId:action.subjectId,version:action.version,publishedAt:null,latestPublished:false,withdrawnAt:null,reason:null});
    assertMockPublicationAllowed(review,current);
    const result=await c.query("insert into app_private.full_mock_subject_publications(subject_id,version,track,published_by) values($1,$2,$3,$4::uuid) returning subject_id,version,published_at",[draft.id,draft.version,draft.track,actor]);
@@ -81,24 +81,25 @@ export function createNeonMockEditorialRepository(pool:Pool){
    if(row.version!==action.baseVersion)throw new MockReviewError(409,"Version de base obsolète. Actualise.");
    const draft=createMockRevisedDraft(validateFullMockDraft(row.content),action.content,row.authored_at);
    await c.query("insert into app_private.full_mock_subject_drafts(subject_id,version,track,content,authored_by) values($1,$2,$3,$4::jsonb,$5::uuid)",[draft.id,draft.version,draft.track,JSON.stringify(draft),actor]);
-   return {draft,reviewState:buildMockReviewState({subjectId:draft.id,version:draft.version,latest:true,isOwnVersion:true,canReview:true,entries:[]})};
+   return {draft,reviewState:buildMockReviewState({subjectId:draft.id,version:draft.version,track:draft.track,latest:true,isOwnVersion:true,canReview:true,entries:[]})};
   }),
   review:(actor:string,body:unknown)=>transaction(pool,async c=>{
-   await authorize(c,actor,"mock-subjects.review");
+   const expert=body!==null&&typeof body==="object"&&!Array.isArray(body)&&Object.hasOwn(body,"stage")&&(body as {stage:unknown}).stage==="expert";
+   const access=await authorize(c,actor,expert?"mock-subjects.review-expert":"mock-subjects.review");
    const action=parseMockReviewAction(body);
    await c.query("select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('full-mock:'||$1::text,0))",[action.subjectId]);
    const version=await c.query("select version,authored_by,content from app_private.full_mock_subject_drafts where subject_id=$1 order by version desc limit 1 for share",[action.subjectId]);
    const row=version.rows[0];if(!row)throw new MockReviewError(404,"Sujet introuvable.");
    if(row.version!==action.version)throw new MockReviewError(409,"Version obsolète. Actualise.");
-   validateFullMockDraft(row.content);
+   const draft=validateFullMockDraft(row.content);
    const events=await c.query(`select (${reviewRows} where r.subject_id=$1 and r.version=$2) as entries`,[action.subjectId,action.version]);
    const entries=mapEntries(events.rows[0].entries);
-   assertMockReviewAllowed(buildMockReviewState({subjectId:action.subjectId,version:action.version,latest:true,
-    isOwnVersion:row.authored_by===actor,canReview:true,entries}),action);
+   assertMockReviewAllowed(buildMockReviewState({subjectId:action.subjectId,version:action.version,track:draft.track,latest:true,
+    isOwnVersion:row.authored_by===actor,canReview:access.roles.some(r=>r==="editor"||r==="admin"),canExpert:access.roles.includes("expert_validator"),entries}),action);
    const result=await c.query(`insert into app_private.full_mock_subject_reviews(subject_id,version,stage,decision,reviewer_id,comment)
       values($1,$2,$3,$4,$5::uuid,$6) returning stage,decision,comment,recorded_at as "recordedAt"`,
       [action.subjectId,action.version,action.stage,action.decision,actor,action.comment]);
-   return buildMockReviewState({subjectId:action.subjectId,version:action.version,latest:true,isOwnVersion:false,canReview:true,entries:[...entries,...mapEntries(result.rows)]});
+   return buildMockReviewState({subjectId:action.subjectId,version:action.version,track:draft.track,latest:true,isOwnVersion:false,canReview:access.roles.some(r=>r==="editor"||r==="admin"),canExpert:access.roles.includes("expert_validator"),entries:[...entries,...mapEntries(result.rows)]});
   })
  };
 }

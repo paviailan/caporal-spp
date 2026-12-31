@@ -5,10 +5,11 @@ import {useRouter} from "next/navigation";
 import type {FullMockWorkspace,FullMockSessionView,FullMockSubjectCard,FullMockSummary} from "@/planning/full-mock-session";
 import type {FullMockAction} from "@/auth/neon-candidate-full-mock-repository";
 import type {FullMockPartId,MockOptionId} from "@/planning/full-mock-subject";
+import {fullMockPartAllowed,fullMockPartLabel,fullMockSpecialty} from "@/planning/full-mock-format";
 import {displayedMockRemaining,formatMockRemaining,mockPlayerProgress,toggledMockChoice,type FullMockClockAnchor} from "@/planning/full-mock-player";
 
 const endpoint="/api/candidate/full-mock";
-const partLabel=(id:FullMockPartId)=>id==="text-document-qcm"?"Compréhension documentaire":"Mathématiques";
+const partLabel=fullMockPartLabel;
 const date=(v:string)=>new Intl.DateTimeFormat("fr-FR",{dateStyle:"medium",timeStyle:"short"}).format(new Date(v));
 type StartChoice={subject:FullMockSubjectCard;part:FullMockSubjectCard["parts"][number]};
 const stateLabel=(s:FullMockSummary)=>s.status==="expired"?"Temps écoulé":"Épreuve remise";
@@ -82,7 +83,7 @@ export function CandidateFullMock({preferredPart}:{preferredPart?:FullMockPartId
   return()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",visible)};
  },[active,error,refresh]);
  const locked=busy||!!error||remaining===0||confirmEnd;
- const selection=workspace?.track==="external-spv"?"all":filter;
+ const selection=filter==="all"||!workspace||fullMockPartAllowed(workspace.track,filter)?filter:"all";
  return <main className="qcmShell fullMockShell">
   <header className="authTop"><Link className="brand" href="/">CAPORAL<span>SPP</span></Link><Link href="/candidat/examens" className="backLink">Retour aux examens</Link></header>
   <section className="qcmCard objectiveDiagnostic">
@@ -103,7 +104,7 @@ export function CandidateFullMock({preferredPart}:{preferredPart?:FullMockPartId
   {!active&&workspace&&<section className="qcmCard objectiveDiagnostic">
    <h2>Choisir un sujet · {workspace.track==="external-classic"?"voie classique":"voie SPV"}</h2>
    {workspace.subjects.length===0?<><p><strong>Aucun sujet blanc original publié pour ta voie pour le moment.</strong></p><p>Tu peux t’entraîner sur les annales officielles ou les séries courtes en attendant.</p><div className="fullMockLinks"><Link className="primaryLink" href="/candidat/annales">Ouvrir les annales</Link><Link className="secondaryLink" href="/candidat/examens#serie">Faire une série courte</Link></div></>:<>
-    {workspace.track==="external-classic"&&<label>Épreuve<select aria-label="Épreuve des sujets blancs" value={selection} disabled={busy||!!confirmStart} onChange={e=>setFilter(e.target.value as FullMockPartId|"all")}><option value="all">Les deux épreuves</option><option value="text-document-qcm">Compréhension documentaire</option><option value="maths-qcm">Mathématiques</option></select></label>}
+    {<label>Épreuve<select aria-label="Épreuve des sujets blancs" value={selection} disabled={busy||!!confirmStart} onChange={e=>setFilter(e.target.value as FullMockPartId|"all")}><option value="all">Les deux épreuves</option><option value="text-document-qcm">Compréhension documentaire</option><option value={fullMockSpecialty(workspace.track)}>{fullMockPartLabel(fullMockSpecialty(workspace.track))}</option></select></label>}
     {confirmStart&&<div className="candidateProgramWarnings" role="group" aria-label="Confirmation du démarrage">
      <strong>{confirmStart.subject.title} · {confirmStart.part.title}</strong><p>{confirmStart.part.questionCount} questions · 60 minutes. Le chrono démarre après confirmation et continue même si tu fermes la page. Tu peux modifier tes choix jusqu’à la remise ou à l’échéance.</p>
      <div className="assessmentActions"><button type="button" className="primaryLink" disabled={busy||!!error} onClick={()=>void refresh({action:"start",preparationId:workspace.preparationId,subjectId:confirmStart.subject.id,version:confirmStart.subject.version,partId:confirmStart.part.id})}>Démarrer 60 minutes</button><button type="button" className="secondaryLink" disabled={busy} onClick={()=>setConfirmStart(null)}>Annuler</button></div>

@@ -6,14 +6,14 @@ import {editableMockContent,type MockRevisionAction} from "../planning/full-mock
 import {parseMockReviewAction,type MockReviewAction,type MockReviewEntry} from "../planning/full-mock-review";
 const actor="10000000-0000-4000-8000-000000000001",other="10000000-0000-4000-8000-000000000002",timestamp="2026-12-31T12:00:00.000Z";
 const action:MockReviewAction={action:"review",subjectId:"test-original",version:1,stage:"source",decision:"approved",comment:null,confirmed:true};
-function fixture(role="editor",author=other,latest=1){
- const content={...syntheticDraft(),version:latest};const entries:MockReviewEntry[]=[],calls:{sql:string;params?:unknown[]}[]=[];
+function fixture(role="editor",author=other,latest=1,track:"external-classic"|"external-spv"="external-classic"){
+ const content={...syntheticDraft(track),version:latest};const entries:MockReviewEntry[]=[],calls:{sql:string;params?:unknown[]}[]=[];
  let publication:Record<string,unknown>|null=null;
  const client={query:vi.fn(async(sql:string,params?:unknown[])=>{
   calls.push({sql,params});
   if(sql.includes("from app_private.user_roles"))return {rows:[{role}]};
   if(sql.startsWith("select version,authored_by,content"))return {rows:[{version:latest,authored_by:author,content,authored_at:"2026-12-31"}]};
-  if(sql.includes("select d.content"))return {rows:[{subject_id:action.subjectId,version:latest,authored_by:author,content,latest:true,entries:[...entries],...(publication?.version===latest?{...publication,latest_published:true}:{})}]};
+  if(sql.includes("select d.content"))return {rows:[{subject_id:content.id,version:latest,authored_by:author,content,latest:true,entries:[...entries],...(publication?.version===latest?{...publication,latest_published:true}:{})}]};
   if(sql.startsWith("select p.subject_id"))return {rows:publication?[publication]:[]};
   if(sql.startsWith("insert into app_private.full_mock_subject_publications")){
    publication={subject_id:params![0],version:params![1],published_at:timestamp,withdrawn_at:null,reason:null};return {rows:[publication]};
@@ -120,5 +120,26 @@ describe("administrative full mock publication and withdrawal",()=>{
   expect(f.calls.filter(c=>c.sql.startsWith("insert into app_private.full_mock_subject_publications"))).toHaveLength(1);
   expect(f.calls.filter(c=>c.sql.startsWith("insert into app_private.full_mock_subject_withdrawals"))).toHaveLength(1);
   expect(f.calls.some(c=>/update app_private.full_mock_subject_drafts|update app_private.candidate_full_mock_sessions/.test(c.sql))).toBe(false);
+ });
+});
+
+describe("SPV expert review and publication guard",()=>{
+ const subjectId="test-original-spv",expertAction={...action,subjectId,stage:"expert" as const};
+ const approved:MockReviewEntry[]=[{stage:"source",decision:"approved",comment:null,recordedAt:timestamp},{stage:"pedagogical",decision:"approved",comment:null,recordedAt:timestamp}];
+ it("only expert_validator with two previous approvals can review SPV expertise, not own content",async()=>{
+  for(const role of ["editor","admin","candidate"]){const f=fixture(role,other,1,"external-spv");f.entries.push(...approved);await expect(f.repo.review(actor,expertAction)).rejects.toThrow(/insufficient editorial permissions/);expect(f.entries).toHaveLength(2);}
+  const early=fixture("expert_validator",other,1,"external-spv");await expect(early.repo.review(actor,expertAction)).rejects.toMatchObject({status:409});
+  const expert=fixture("expert_validator",other,1,"external-spv");expert.entries.push(...approved);expect((await expert.repo.read(actor)).reviewStates[0].reviewableStage).toBe("expert");
+  expect((await expert.repo.review(actor,expertAction)).progress).toBe("reviewed");
+  const own=fixture("expert_validator",actor,1,"external-spv");own.entries.push(...approved);await expect(own.repo.review(actor,expertAction)).rejects.toMatchObject({status:403});
+  const classical=fixture("expert_validator");classical.entries.push(...approved);await expect(classical.repo.review(actor,{...expertAction,subjectId:"test-original"})).rejects.toMatchObject({status:409});
+ });
+ it("SPV publication fails with only two approvals, succeeds with third qualified fixture",async()=>{
+  const f=fixture("admin",other,1,"external-spv");f.entries.push(...approved);const publish={action:"publish",subjectId,version:1,confirmed:true};
+  await expect(f.repo.publication(actor,publish)).rejects.toMatchObject({status:409});
+  expect(f.calls.some(c=>c.sql.startsWith("insert into app_private.full_mock_subject_publications"))).toBe(false);
+  f.entries.push({stage:"expert",decision:"approved",comment:null,recordedAt:timestamp});
+  expect((await f.repo.publication(actor,publish)).status).toBe("active");
+  expect(f.calls.find(c=>c.sql.startsWith("insert into app_private.full_mock_subject_publications"))?.params).toEqual([subjectId,1,"external-spv",actor]);
  });
 });

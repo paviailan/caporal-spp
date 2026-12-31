@@ -3,6 +3,7 @@ import type {NeonCandidatePool,NeonCandidateClient} from "./neon-candidate-pract
 import {validateFullMockDraft,type FullMockDraft,type FullMockPartId,type MockPartDraft,type MockOptionId} from "../planning/full-mock-subject";
 import {FullMockSessionError,gradeFullMockPart,normalizeMockChoices,projectFullMockSession,setMockAnswer,summarizeFullMock,type FullMockAnswers,type FullMockResult,type FullMockSession,type FullMockSubjectCard,type FullMockSummary,type FullMockWorkspace} from "../planning/full-mock-session";
 import type {ExamTrack} from "../planning/types";
+import {fullMockPartAllowed,fullMockSpecialty,fullMockQuestionRange,isFullMockPartId} from "../planning/full-mock-format";
 
 export type FullMockAction=
  |{action:"start";preparationId:string;subjectId:string;version:number;partId:FullMockPartId}
@@ -34,15 +35,15 @@ async function close(c:NeonCandidateClient,scope:unknown[],s:FullMockSession,onl
  if(!changed.rows[0])throw new FullMockSessionError(409,"Ce chronomètre a changé. Actualise.");
  return mapSession(changed.rows[0]);
 }
-function cardRow(row:Row):FullMockSubjectCard{
+function cardRow(row:Row,track:ExamTrack):FullMockSubjectCard{
  const raw=json<FullMockSubjectCard["parts"]>(row.parts);
- if(!Array.isArray(raw)||raw.length!==2||raw[0].id!=="text-document-qcm"||raw[1].id!=="maths-qcm"||
- raw.some((p,i)=>p.durationMinutes!==60||typeof p.title!=="string"||!p.title||!Number.isInteger(p.questionCount)||p.questionCount<(i===0?25:20)||p.questionCount>(i===0?30:24)))throw new Error("Invalid published subject metadata");
+ if(!Array.isArray(raw)||raw.length!==2||raw[0].id!=="text-document-qcm"||raw[1].id!==fullMockSpecialty(track)||
+ raw.some((p,i)=>p.durationMinutes!==60||typeof p.title!=="string"||!p.title||!Number.isInteger(p.questionCount)||p.questionCount<fullMockQuestionRange(p.id)[0]||p.questionCount>fullMockQuestionRange(p.id)[1]))throw new Error("Invalid published subject metadata");
  return {id:String(row.subject_id),version:Number(row.version),title:String(row.title),parts:raw.map(p=>({id:p.id,title:p.title,durationMinutes:60,questionCount:p.questionCount}))};
 }
 function summaryRow(row:Row):FullMockSummary{
  const status=row.status,partId=row.part_id;
- if((status!=="submitted"&&status!=="expired")||(partId!=="text-document-qcm"&&partId!=="maths-qcm"))throw new Error("Invalid mock history");
+ if((status!=="submitted"&&status!=="expired")||!isFullMockPartId(partId))throw new Error("Invalid mock history");
  return {id:String(row.id),subjectId:String(row.subject_id),version:Number(row.version),subjectTitle:String(row.subject_title),partId,status,startedAt:iso(row.started_at),finishedAt:iso(row.finished_at),points:Number(row.points),total:Number(row.total),percentage:Number(row.percentage)};
 }
 const publishedQuery=`from app_private.full_mock_subject_publications p
@@ -67,6 +68,7 @@ export function createNeonCandidateFullMockRepository(pool:NeonCandidatePool){
    if(active&&r.rows[0].deadline_reached===true){closed=await close(c,scope,active,true);active=null;}
    if(action?.action==="start"){
     if(active)throw new FullMockSessionError(409,"Une épreuve est déjà en cours.");
+    if(!fullMockPartAllowed(track,action.partId))throw new FullMockSessionError(404,"Épreuve introuvable dans ta voie.");
     await c.query("select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('full-mock:'||$1::text,0))",[action.subjectId]);
     const q=await c.query(`select d.content ${publishedQuery} and p.subject_id=$2 and p.version=$3`,[track,action.subjectId,action.version]);
     if(!q.rows[0])throw new FullMockSessionError(404,"Sujet publié introuvable dans ta voie.");
@@ -99,7 +101,7 @@ export function createNeonCandidateFullMockRepository(pool:NeonCandidatePool){
     (select jsonb_agg(jsonb_build_object('id',part->>'id','title',part->>'title','durationMinutes',part->'durationMinutes','questionCount',jsonb_array_length(part->'questions')) order by ord)
       from jsonb_array_elements(d.content->'parts') with ordinality as x(part,ord)) as parts
     ${publishedQuery} order by p.published_at desc,p.subject_id limit 50`,[track]);
-   const subjects=catalog.rows.map(cardRow);
+   const subjects=catalog.rows.map(r=>cardRow(r,track));
    const history=await c.query(`select id,subject_id,version,subject_title,part_id,status,started_at,finished_at,
     result_snapshot->>'points' as points,result_snapshot->>'total' as total,result_snapshot->>'percentage' as percentage
     ${table} and status in ('submitted','expired') order by started_at desc,id desc limit 20`,scope);

@@ -22,8 +22,8 @@ export function assertMockPublicationAllowed(review:MockReviewState,publication:
  if(review.isOwnVersion)throw new MockReviewError(403,"L’auteur ne peut pas publier sa propre version.");
  if(!review.latest)throw new MockReviewError(409,"Cette version n’est plus la plus récente. Actualise.");
  if(publication.status!=="unpublished")throw new MockReviewError(409,"Cette version a déjà été publiée. Crée une nouvelle version pour la republier.");
- if(review.progress!=="reviewed"||review.entries.length!==2)throw new MockReviewError(409,"Les deux relectures humaines positives sont requises avant publication.");
+ if(review.progress!=="reviewed"||review.entries.length!==review.requiredStages.length)throw new MockReviewError(409,"Toutes les relectures humaines requises doivent être positives avant publication.");
 }
 export function canPublishMock(admin:boolean,review:MockReviewState|undefined,publication:MockPublicationState|undefined):boolean{
- return admin&&!!review&&!!publication&&review.latest&&!review.isOwnVersion&&review.progress==="reviewed"&&review.entries.length===2&&publication.status==="unpublished";
+ return admin&&!!review&&!!publication&&review.latest&&!review.isOwnVersion&&review.progress==="reviewed"&&review.entries.length===review.requiredStages.length&&publication.status==="unpublished";
 }
