@@ -287,6 +287,7 @@ export function EditorialAdminWorkspace() {
       <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
         {roles.filter(role=>role!=="candidate").map(role=><span key={role} style={{padding:"6px 9px",borderRadius:99,background:"#f5f0e5",fontSize:10,fontWeight:800}}>{role==="expert_validator"?"EXPERT-VALIDATEUR":role.toUpperCase()}</span>)}
         <Link href="/admin/fiches" style={{fontSize:12,color:"#9e0b24",fontWeight:800}}>Fiches de cours</Link>
+        <Link href="/admin/sujets-blancs" style={{fontSize:12,color:"#9e0b24",fontWeight:800}}>Sujets blancs à relire</Link>
         <Link href="/demo/admin" style={{fontSize:11,color:"#9e0b24",fontWeight:700}}>Voir la démo</Link>
       </div>
     </header>

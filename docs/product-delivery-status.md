@@ -81,3 +81,6 @@ Les six questions pilotes ne sont pas publiées automatiquement. Elles ne doiven
 Un candidat doit pouvoir créer un compte, compléter son profil et sa préparation, faire un auto-positionnement, vérifier que la banque est prête pour un diagnostic QCM objectif, puis réaliser ce diagnostic lorsqu'il sera activé et recevoir une proposition de programme cohérente, l'approuver explicitement, réaliser des QCM, consulter sa progression et retrouver ses données après déconnexion/reconnexion. Ce parcours doit être testé de bout en bout sur un environnement de staging avant d'être présenté comme disponible.
 
 Les étapes nécessitant des ressources externes (compte Cloudflare, base Neon de staging, secrets, domaine ou déploiement) restent bloquées tant que l'environnement n'est pas configuré et autorisé.
+
+### Sujet blanc original complet (brouillon privé)
+Premier sujet classique v1 : 26 questions documentaires, 22 mathématiques, deux parties de 60 min. Consultation éditoriale privée via /admin/sujets-blancs. Pas d'accès candidat, de validation fabriquée ni de publication ; voir [sujets blancs complets](full-mock-subjects.md).

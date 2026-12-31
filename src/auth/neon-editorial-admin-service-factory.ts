@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import {validateFullMockDraft,type FullMockDraft} from "../planning/full-mock-subject";
 import type { ServerAuthProvider } from "../planning/server-auth";
 import { createServerAuthContext } from "../planning/server-auth";
 import { authorizeEditorialAction, type EditorialRole } from "../planning/editorial-authorization";
@@ -42,6 +43,22 @@ function normalizeRoles(values: readonly string[]): EditorialRole[] {
 export function createNeonEditorialAdminService(pool: Pool, authProvider: ServerAuthProvider) {
   const repository = createNeonEditorialReportRepository(pool);
   return {
+  readMockSubjectDrafts(): Promise<EditorialQcmServiceResponse> {
+    return withActor(authProvider, async userId => {
+      const client=await pool.connect();
+      try{
+        await client.query("begin");
+        await authorizeEditorialAction({repository:{async getRolesForUser(id){
+          const result=await client.query("select role from app_private.user_roles where user_id=$1::uuid and revoked_at is null order by role for share",[id]);
+          return result.rows.map((r:{role:string})=>r.role);
+        }},authenticatedUserId:userId,action:"mock-subjects.read"});
+        const result=await client.query("select content from app_private.full_mock_subject_drafts order by subject_id,version desc limit 50");
+        const drafts=result.rows.map((r:{content:FullMockDraft})=>validateFullMockDraft(r.content));
+        await client.query("commit");
+        return {drafts};
+      }catch(e){try{await client.query("rollback")}catch{/* original error */}throw e;}finally{client.release();}
+    });
+  },
   getAccess(): Promise<EditorialQcmServiceResponse> {
     return withActor(authProvider, userId => repository.withEditorialTransaction(async transaction => {
       const roles = normalizeRoles(await transaction.getRolesForUser(userId));

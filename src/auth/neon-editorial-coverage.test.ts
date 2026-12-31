@@ -76,3 +76,22 @@ describe("admin coverage authorization and aggregation",()=>{
     expect(db.calls.at(-1)?.sql).toBe("commit");
   });
 });
+
+describe("private original mock draft access",()=>{
+ it.each([["candidate",true,403],["editor",false,401],["unknown",true,403]] as const)(
+  "does not return drafts to %s (authenticated=%s)",async(role,authenticated,status)=>{
+   const db=fixture(role,authenticated);const result=await db.service.readMockSubjectDrafts();
+   expect(result.status).toBe(status);
+   expect(JSON.stringify(result.body)).not.toMatch(/correctOptionIds|drafts/);
+   expect(db.calls.some(c=>c.sql.includes("full_mock_subject_drafts"))).toBe(false);
+   if(!authenticated)expect(db.calls).toEqual([]);
+  });
+ it.each(["editor","expert_validator","admin"])("returns the private draft to authorized %s",async role=>{
+  const db=fixture(role);const result=await db.service.readMockSubjectDrafts();expect(result.status).toBe(200);
+  expect(result.body).toMatchObject({data:{drafts:[]}});
+  expect(db.calls.some(c=>c.sql.includes("full_mock_subject_drafts"))).toBe(true);
+  expect(db.calls.find(c=>c.sql.includes("user_roles"))?.params).toEqual([userId]);
+  expect(db.calls.at(-1)?.sql).toBe("commit");
+  expect(db.calls.every(c=>!/insert|update|delete/i.test(c.sql))).toBe(true);
+ });
+});
