@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import type { buildEditorialCoverage } from "@/planning/editorial-coverage";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type Role = "candidate" | "editor" | "expert_validator" | "admin";
 type QuestionStatus = "draft" | "source-check" | "pedagogical-review" | "expert-validation" | "published" | "update-needed" | "suspended" | "archived";
 type QuestionRow = {
-  id: string; track: string; domainId: string; chapterId: string;
+  id: string; track: string; domainId: string; chapterId: string; objectiveId:string;
+  domainLabel:string; chapterLabel:string; objectiveLabel:string; promptPreview:string; objectiveUnpublished:boolean;
   status: QuestionStatus; currentVersion: number; updatedAt: string;
 };
 type QuestionDetail = {
@@ -50,6 +51,7 @@ const buttonStyle: React.CSSProperties = {
   border: "1px solid #ded9cc", borderRadius: 999, padding: "9px 13px",
   background: "#fffef8", color: "#292a26", fontWeight: 700, fontSize: 12, cursor: "pointer"
 };
+const filterStyle:React.CSSProperties={display:"block",width:"100%",padding:8,marginTop:5,borderRadius:8,border:"1px solid #ded9cc"};
 const panelStyle: React.CSSProperties = {
   border: "1px solid #e6e1d6", borderRadius: 16, background: "#fff", padding: 18
 };
@@ -68,6 +70,14 @@ export function EditorialAdminWorkspace() {
   const [reportStatus,setReportStatus] = useState("all");
   const [status,setStatus] = useState("all");
   const [track,setTrack] = useState("all");
+  const [domainId,setDomainId] = useState("");
+  const [chapterId,setChapterId] = useState("");
+  const [objectiveId,setObjectiveId] = useState("");
+  const [order,setOrder] = useState("coverage");
+  const [unpublishedOnly,setUnpublishedOnly] = useState(false);
+  const [queueLoading,setQueueLoading] = useState(false);
+  const queueRequest=useRef(0);
+  const detailRequest=useRef(0);
   const [selectedId,setSelectedId] = useState("");
   const [detail,setDetail] = useState<QuestionDetail|null>(null);
   const [loading,setLoading] = useState(false);
@@ -91,22 +101,64 @@ export function EditorialAdminWorkspace() {
   const canExpert = roles.includes("expert_validator") || isAdmin;
 
   const loadQueues = useCallback(async () => {
-    const params = new URLSearchParams();
+    const requestId=++queueRequest.current;
+    setQueueLoading(true);
+    const params = new URLSearchParams({order,unpublishedOnly:String(unpublishedOnly),limit:"50",offset:String(questionOffset)});
     if (status !== "all") params.set("status",status);
     if (track !== "all") params.set("track",track);
-    params.set("limit","50");
-    params.set("offset",String(questionOffset));
-    const [questionPayload,reportPayload] = await Promise.all([
-      readJson<{data:{items:QuestionRow[];total:number;coverage:ReturnType<typeof buildEditorialCoverage>}}>(await fetch("/api/admin/questions?"+params.toString(),{cache:"no-store"})),
-      readJson<{data:{items:Report[];total:number}}>(await fetch("/api/admin/question-reports?"+new URLSearchParams({limit:"50",offset:String(reportOffset),...(reportStatus!=="all"?{status:reportStatus}:{})}).toString(),{cache:"no-store"}))
-    ]);
-    setQuestions(questionPayload.data.items);
-    setQuestionTotal(questionPayload.data.total);
-    setCoverage(questionPayload.data.coverage ?? []);
-    setReports(reportPayload.data.items);
-    setReportTotal(reportPayload.data.total);
-    if (selectedId && !questionPayload.data.items.some(item=>item.id===selectedId)) setSelectedId("");
-  },[status,track,selectedId,questionOffset,reportOffset,reportStatus]);
+    if(domainId)params.set("domainId",domainId);
+    if(chapterId)params.set("chapterId",chapterId);
+    if(objectiveId)params.set("objectiveId",objectiveId);
+    try{
+      const [questionPayload,reportPayload] = await Promise.all([
+        fetch("/api/admin/questions?"+params.toString(),{cache:"no-store"}).then(readJson<{data:{items:QuestionRow[];total:number;coverage:ReturnType<typeof buildEditorialCoverage>}}>),
+        fetch("/api/admin/question-reports?"+new URLSearchParams({limit:"50",offset:String(reportOffset),...(reportStatus!=="all"?{status:reportStatus}:{})}).toString(),{cache:"no-store"}).then(readJson<{data:{items:Report[];total:number}}>)
+      ]);
+      if(requestId!==queueRequest.current)return;
+      setQuestions(questionPayload.data.items);
+      setQuestionTotal(questionPayload.data.total);
+      setCoverage(questionPayload.data.coverage??[]);
+      setReports(reportPayload.data.items);
+      setReportTotal(reportPayload.data.total);
+      // The selected question stays open after a review even if its status
+      // changes and it leaves the filtered queue.
+      if(questionOffset>0&&questionPayload.data.items.length===0)
+        setQuestionOffset(Math.max(0,Math.floor(Math.max(0,questionPayload.data.total-1)/50)*50));
+    }catch(caught){
+      if(requestId===queueRequest.current)setError(caught instanceof Error?caught.message:"Impossible de charger les files.");
+    }finally{
+      if(requestId===queueRequest.current)setQueueLoading(false);
+    }
+  },[status,track,domainId,chapterId,objectiveId,order,unpublishedOnly,questionOffset,reportOffset,reportStatus]);
+
+  function clearSelection(){
+    ++detailRequest.current;
+    setSelectedId("");setDetail(null);setLoading(false);setComment("");setCorrectionReportId("");
+  }
+  function changeFilters(input:{track?:string;domainId?:string;chapterId?:string;objectiveId?:string;status?:string;order?:string;unpublishedOnly?:boolean}){
+    if(busy)return;
+    ++queueRequest.current;
+    setQuestions([]);setQuestionTotal(0);setQueueLoading(true);clearSelection();
+    setQuestionOffset(0);setError("");setNotice("");
+    if(input.track!==undefined){setTrack(input.track);setDomainId(input.domainId??"");setChapterId(input.chapterId??"");setObjectiveId(input.objectiveId??"");}
+    else if(input.domainId!==undefined){setDomainId(input.domainId);setChapterId(input.chapterId??"");setObjectiveId(input.objectiveId??"");}
+    else if(input.chapterId!==undefined){setChapterId(input.chapterId);setObjectiveId(input.objectiveId??"");}
+    else if(input.objectiveId!==undefined)setObjectiveId(input.objectiveId);
+    if(input.status!==undefined)setStatus(input.status);
+    if(input.order!==undefined)setOrder(input.order);
+    if(input.unpublishedOnly!==undefined)setUnpublishedOnly(input.unpublishedOnly);
+  }
+  function browseCoverage(nextTrack:string,nextDomain="",nextChapter="",nextObjective=""){
+    if(nextTrack!==track||nextDomain!==domainId||nextChapter!==chapterId||nextObjective!==objectiveId||status!=="all"||unpublishedOnly)
+      changeFilters({track:nextTrack,domainId:nextDomain,chapterId:nextChapter,objectiveId:nextObjective,status:"all",unpublishedOnly:false});
+    document.getElementById("editorial-questions")?.scrollIntoView({block:"start"});
+  }
+
+  const selectedCoverage=coverage.find(item=>item.track===track);
+  const domainOptions=selectedCoverage?.domains??[];
+  const chapterOptions=domainOptions.find(item=>item.id===domainId)?.chapters??[];
+  const objectiveOptions=chapterOptions.find(item=>item.id===chapterId)?.objectives??[];
+  const selectedIndex=questions.findIndex(question=>question.id===selectedId);
 
   useEffect(() => {
     let active = true;
@@ -127,19 +179,19 @@ export function EditorialAdminWorkspace() {
 
   useEffect(() => {
     if (!canRead) return;
-    let active = true;
-    loadQueues().catch(caught => { if (active) setError(caught instanceof Error ? caught.message : "Impossible de charger les files."); });
-    return () => { active = false; };
+    void loadQueues();
+    return ()=>{++queueRequest.current;};
   },[canRead,loadQueues]);
 
   const loadDetail = useCallback(async (id:string) => {
-    setSelectedId(id); setDetail(null); setError(""); setNotice(""); setLoading(true);
+    const requestId=++detailRequest.current;
+    setSelectedId(id);setDetail(null);setCorrectionReportId("");setComment("");setError("");setNotice("");setLoading(true);
     try {
       const payload = await readJson<{data:QuestionDetail}>(await fetch("/api/admin/questions/"+encodeURIComponent(id),{cache:"no-store"}));
-      setDetail(payload.data);
+      if(requestId===detailRequest.current)setDetail(payload.data);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Impossible de charger la question.");
-    } finally { setLoading(false); }
+      if(requestId===detailRequest.current)setError(caught instanceof Error ? caught.message : "Impossible de charger la question.");
+    } finally { if(requestId===detailRequest.current)setLoading(false); }
   },[]);
 
   const currentVersion = useMemo(
@@ -158,9 +210,9 @@ export function EditorialAdminWorkspace() {
         body:JSON.stringify({stage,decision,...(comment.trim()?{comment:comment.trim()}:{})})
       }));
       setComment("");
-      setNotice("La décision a été enregistrée dans l’historique de la version.");
       await loadDetail(detail.question.id);
       await loadQueues();
+      setNotice("La décision a été enregistrée dans l’historique de la version.");
     } catch (caught) { setError(caught instanceof Error ? caught.message : "La validation a échoué."); }
     finally { setBusy(false); }
   }
@@ -170,9 +222,9 @@ export function EditorialAdminWorkspace() {
     setBusy(true); setError(""); setNotice("");
     try {
       await readJson(await fetch("/api/admin/questions/"+encodeURIComponent(detail.question.id)+"/publish",{method:"POST"}));
-      setNotice("La question a été publiée.");
       await loadDetail(detail.question.id);
       await loadQueues();
+      setNotice("La question a été publiée.");
     } catch (caught) { setError(caught instanceof Error ? caught.message : "La publication a échoué."); }
     finally { setBusy(false); }
   }
@@ -188,6 +240,7 @@ export function EditorialAdminWorkspace() {
   }
 
   async function prepareCorrection(report:Report) {
+    ++detailRequest.current;setLoading(false);setComment("");
     setBusy(true); setError(""); setNotice("");
     try {
       const payload = await readJson<{data:QuestionDetail}>(await fetch("/api/admin/questions/"+encodeURIComponent(report.questionId),{cache:"no-store"}));
@@ -244,42 +297,52 @@ export function EditorialAdminWorkspace() {
     {(error||notice)&&<div role="status" style={{...panelStyle,marginBottom:16,borderColor:error?"#e6b5ad":"#d6e5cf",background:error?"#fff4f1":"#f2f7ef",color:error?"#8e3028":"#3f6236"}}>{error||notice}</div>}
     {coverage.length > 0 && <section style={{...panelStyle,marginBottom:18}}>
       <h2 style={{fontSize:19,margin:"0 0 6px"}}>Couverture pédagogique</h2>
-      <p style={{fontSize:12,color:"#77766d"}}>Un objectif compte une seule fois. Seuls les objectifs avec une question publiée alimentent le diagnostic ; un brouillon n'est pas une validation. Les chiffres couvrent toute la voie, indépendamment du filtre de statut et de la pagination.</p>
+      <p style={{fontSize:12,color:"#77766d"}}>Un objectif compte une seule fois. Seuls les objectifs avec une question publiée alimentent le diagnostic ; un brouillon n'est pas une validation. Les chiffres couvrent toute la voie, indépendamment des filtres de contenu, de statut et de la pagination.</p>
       {coverage.map(item=><div key={item.track} style={{marginTop:16}}>
         <h3 style={{fontSize:15}}>{trackLabels[item.track]} · {item.published}/{item.total} objectifs publiés</h3>
         <progress value={item.published} max={item.total} aria-label={"Objectifs publiés : "+trackLabels[item.track]} style={{width:"100%",accentColor:"#426b39"}} />
         <p style={{fontSize:12}}>{item.pendingOnly} à valider · {item.missing} sans question active</p>
         {item.domains.map(domain=><details key={domain.id} style={{borderTop:"1px solid #eee9df",padding:"9px 0"}}>
           <summary style={{cursor:"pointer",fontSize:12,fontWeight:700}}>{domain.title} · {domain.published}/{domain.total} publiés · {domain.pendingOnly} à valider · {domain.missing} manquants</summary>
+          <button type="button" disabled={busy} style={{...buttonStyle,marginTop:8}} onClick={()=>browseCoverage(item.track,domain.id)}>Examiner ce domaine</button>
           {domain.chapters.map(chapter=><div key={chapter.id} style={{margin:"12px 0 4px 12px"}}>
-            <strong style={{fontSize:12}}>{chapter.title}</strong>
-            <ul style={{fontSize:11,lineHeight:1.55,paddingLeft:20,margin:"5px 0"}}>{chapter.objectives.map(objective=><li key={objective.id}>{objective.title} : {objective.published>0?`${objective.published} publiée(s)`:objective.inReview>0?`${objective.inReview} à valider`:"à rédiger"}</li>)}</ul>
+            <button type="button" disabled={busy} style={{...buttonStyle,textAlign:"left"}} onClick={()=>browseCoverage(item.track,domain.id,chapter.id)}>{chapter.title}</button>
+            <ul style={{fontSize:11,lineHeight:1.55,paddingLeft:20,margin:"5px 0"}}>{chapter.objectives.map(objective=><li key={objective.id}><button type="button" disabled={busy} style={{border:0,background:"none",textDecoration:"underline",color:"#75301b",cursor:"pointer",textAlign:"left",font:"inherit",padding:"4px 0"}} onClick={()=>browseCoverage(item.track,domain.id,chapter.id,objective.id)}>{objective.title}</button> : {objective.published>0?`${objective.published} publiée(s)`:objective.inReview>0?`${objective.inReview} à valider`:"à rédiger"}</li>)}</ul>
           </div>)}
         </details>)}
       </div>)}
     </section>}
-    <section style={{...panelStyle,marginBottom:18}}>
+    <section id="editorial-questions" style={{...panelStyle,marginBottom:18}} aria-busy={queueLoading}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
-        <div><h2 style={{fontSize:19,margin:"0 0 5px"}}>Banque de questions</h2><p style={{fontSize:11,color:"#77766d",margin:0}}>{questionTotal===0?"Aucune question":`Questions ${questionOffset+1} à ${questionOffset+questions.length} sur ${questionTotal}`}</p></div>
-        <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-          <label style={{fontSize:11,fontWeight:700}}>Statut <select value={status} onChange={event=>{setStatus(event.target.value);setQuestionOffset(0);}} style={{marginLeft:5,padding:8,borderRadius:8,border:"1px solid #ded9cc"}}><option value="all">Tous</option>{Object.entries(statusLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
-          <label style={{fontSize:11,fontWeight:700}}>Parcours <select value={track} onChange={event=>{setTrack(event.target.value);setQuestionOffset(0);}} style={{marginLeft:5,padding:8,borderRadius:8,border:"1px solid #ded9cc"}}><option value="all">Tous</option><option value="external-classic">Classique</option><option value="external-spv">SPV</option></select></label>
-          <button style={buttonStyle} onClick={()=>loadQueues().catch(caught=>setError(String(caught)))}>Actualiser</button>
-        </div>
+        <div><h2 style={{fontSize:19,margin:"0 0 5px"}}>Banque de questions</h2><p role="status" style={{fontSize:11,color:"#77766d",margin:0}}>{queueLoading?"Chargement…":questionTotal===0?"Aucune question":`Questions ${questionOffset+1} à ${questionOffset+questions.length} sur ${questionTotal}`}</p></div>
+        <button type="button" disabled={busy||queueLoading} style={buttonStyle} onClick={()=>void loadQueues()}>Actualiser</button>
       </div>
-      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:9,marginTop:16}}>
-        {questions.map(question=><button key={question.id} onClick={()=>loadDetail(question.id)} style={{...buttonStyle,textAlign:"left",borderColor:selectedId===question.id?"#f04b21":"#e6e1d6",background:selectedId===question.id?"#fff4ef":"#fffef8",borderRadius:12,padding:13}}>
-          <strong style={{display:"block",fontSize:12,overflowWrap:"anywhere"}}>{question.id.slice(0,8).toUpperCase()} · V{question.currentVersion}</strong>
-          <span style={{display:"block",fontSize:10,color:"#77766d",marginTop:7}}>{trackLabels[question.track]??question.track}</span>
-          <span style={{display:"block",fontSize:11,marginTop:5}}>{statusLabels[question.status]??question.status}</span>
+      <fieldset disabled={busy} style={{border:0,padding:0,display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:10,margin:"14px 0"}}>
+        <legend style={{fontSize:12,fontWeight:800}}>Filtrer les questions</legend>
+        <label style={{fontSize:11,fontWeight:700}}>Parcours<select value={track} onChange={event=>changeFilters({track:event.target.value})} style={filterStyle}><option value="all">Tous</option><option value="external-classic">Classique</option><option value="external-spv">SPV</option></select></label>
+        <label style={{fontSize:11,fontWeight:700}}>Domaine<select disabled={!selectedCoverage} value={domainId} onChange={event=>changeFilters({domainId:event.target.value})} style={filterStyle}><option value="">Tous les domaines</option>{domainOptions.map(domain=><option key={domain.id} value={domain.id}>{domain.title}</option>)}</select></label>
+        <label style={{fontSize:11,fontWeight:700}}>Chapitre<select disabled={!domainId} value={chapterId} onChange={event=>changeFilters({chapterId:event.target.value})} style={filterStyle}><option value="">Tous les chapitres</option>{chapterOptions.map(chapter=><option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select></label>
+        <label style={{fontSize:11,fontWeight:700}}>Objectif<select disabled={!chapterId} value={objectiveId} onChange={event=>changeFilters({objectiveId:event.target.value})} style={filterStyle}><option value="">Tous les objectifs</option>{objectiveOptions.map(objective=><option key={objective.id} value={objective.id}>{objective.title}</option>)}</select></label>
+        <label style={{fontSize:11,fontWeight:700}}>Statut<select value={status} onChange={event=>changeFilters({status:event.target.value})} style={filterStyle}><option value="all">Tous</option>{Object.entries(statusLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+        <label style={{fontSize:11,fontWeight:700}}>Ordre<select value={order} onChange={event=>changeFilters({order:event.target.value})} style={filterStyle}><option value="coverage">Priorité aux objectifs non publiés</option><option value="recent">Plus récemment modifiées</option></select></label>
+        <label style={{display:"flex",alignItems:"center",gap:7,fontSize:12,fontWeight:700}}><input type="checkbox" checked={unpublishedOnly} onChange={event=>changeFilters({unpublishedOnly:event.target.checked})}/> Objectifs sans question publiée uniquement</label>
+      </fieldset>
+      <p style={{fontSize:11,color:"#77766d"}}>Choisis une voie pour accéder aux domaines, puis aux chapitres et objectifs. Les questions prioritaires restent soumises aux mêmes validations.</p>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(240px,100%),1fr))",gap:9,marginTop:16}}>
+        {questions.map(question=><button type="button" key={question.id} disabled={busy||queueLoading} aria-pressed={selectedId===question.id} onClick={()=>void loadDetail(question.id)} style={{...buttonStyle,textAlign:"left",borderColor:selectedId===question.id?"#f04b21":"#e6e1d6",background:selectedId===question.id?"#fff4ef":"#fffef8",borderRadius:12,padding:13}}>
+          <strong style={{display:"block",fontSize:13,overflowWrap:"anywhere",lineHeight:1.45}}>{question.promptPreview}</strong>
+          <span style={{display:"block",fontSize:10,color:"#77766d",marginTop:7}}>{trackLabels[question.track]??question.track} · {question.domainLabel}</span>
+          <span style={{display:"block",fontSize:11,marginTop:5}}>{question.chapterLabel} · {question.objectiveLabel}</span>
+          <span style={{display:"block",fontSize:11,marginTop:6}}>{statusLabels[question.status]??question.status} · V{question.currentVersion}</span>
+          {question.objectiveUnpublished&&<span style={{display:"block",fontSize:10,color:"#8e3028",marginTop:5}}>Objectif sans question publiée</span>}
         </button>)}
-        {questions.length===0&&<p style={{fontSize:12,color:"#77766d"}}>Aucune question ne correspond à ces filtres.</p>}
+        {!queueLoading&&questions.length===0&&<p style={{fontSize:12,color:"#77766d"}}>Aucune question ne correspond à ces filtres.</p>}
       </div>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,marginTop:16,flexWrap:"wrap"}}>
         <span style={{fontSize:10,color:"#77766d"}}>Page {Math.floor(questionOffset/50)+1} / {Math.max(1,Math.ceil(questionTotal/50))}</span>
         <div style={{display:"flex",gap:8}}>
-          <button type="button" disabled={questionOffset===0} style={{...buttonStyle,opacity:questionOffset===0?0.45:1,cursor:questionOffset===0?"not-allowed":"pointer"}} onClick={()=>setQuestionOffset(value=>Math.max(0,value-50))}>Précédent</button>
-          <button type="button" disabled={questionOffset+50>=questionTotal} style={{...buttonStyle,opacity:questionOffset+50>=questionTotal?0.45:1,cursor:questionOffset+50>=questionTotal?"not-allowed":"pointer"}} onClick={()=>setQuestionOffset(value=>value+50)}>Suivant</button>
+          <button type="button" disabled={busy||queueLoading||questionOffset===0} style={buttonStyle} onClick={()=>{clearSelection();setQuestionOffset(value=>Math.max(0,value-50));}}>Précédent</button>
+          <button type="button" disabled={busy||queueLoading||questionOffset+50>=questionTotal} style={buttonStyle} onClick={()=>{clearSelection();setQuestionOffset(value=>value+50);}}>Suivant</button>
         </div>
       </div>
     </section>
@@ -289,8 +352,13 @@ export function EditorialAdminWorkspace() {
         <div><p style={{fontSize:10,color:"#f04b21",fontWeight:900,letterSpacing:".12em",margin:0}}>QUESTION · VERSION {currentVersion.version}</p>
           <h2 style={{fontSize:20,margin:"8px 0"}}>{detail.domainLabel} · {detail.chapterLabel}</h2>
           <p style={{fontSize:11,color:"#77766d",margin:0}}>{trackLabels[detail.question.track]} · {statusLabels[detail.question.status]}</p></div>
-        <button style={buttonStyle} onClick={()=>loadDetail(detail.question.id)}>Actualiser la fiche</button>
+        <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+          <button type="button" disabled={busy||queueLoading||selectedIndex<=0} style={buttonStyle} onClick={()=>void loadDetail(questions[selectedIndex-1].id)}>Question précédente</button>
+          <button type="button" disabled={busy||queueLoading||selectedIndex<0||selectedIndex>=questions.length-1} style={buttonStyle} onClick={()=>void loadDetail(questions[selectedIndex+1].id)}>Question suivante</button>
+          <button type="button" disabled={busy} style={buttonStyle} onClick={()=>void loadDetail(detail.question.id)}>Actualiser la fiche</button>
+        </div>
       </div>
+      <p style={{fontSize:11,color:"#77766d"}}>{selectedIndex>=0?`Question ${questionOffset+selectedIndex+1} sur ${questionTotal} dans la file actuelle. La navigation n'enregistre aucune décision.`:"Cette question n’est plus dans la file filtrée ; la fiche reste ouverte pour terminer la relecture. Retourne à la liste pour sélectionner la suivante."}</p>
       <h3 style={{fontSize:18,lineHeight:1.5,margin:"24px 0 14px"}}>{currentVersion.prompt}</h3>
       <ol style={{paddingLeft:22,display:"grid",gap:8,fontSize:13}}>{currentVersion.options.map(option=><li key={option.id} style={{fontWeight:option.id===currentVersion.correctOptionId?800:400}}>{option.text}{option.id===currentVersion.correctOptionId?" · Réponse attendue":""}</li>)}</ol>
       <div style={{background:"#f6f2e8",borderRadius:12,padding:14,marginTop:18}}><strong style={{fontSize:12}}>Explication pédagogique</strong><p style={{fontSize:12,lineHeight:1.6,marginBottom:0}}>{currentVersion.explanation}</p></div>
@@ -317,7 +385,7 @@ export function EditorialAdminWorkspace() {
           {canEdit&&!reviewFor("source")&&["draft","source-check"].includes(detail.question.status)&&<><button disabled={busy} style={buttonStyle} onClick={()=>submitReview("source","approved")}>Valider les sources</button><button disabled={busy} style={{...buttonStyle,color:"#9a3832"}} onClick={()=>submitReview("source","rejected")}>Refuser les sources</button></>}
           {canEdit&&!reviewFor("pedagogical")&&reviewFor("source")?.decision==="approved"&&<><button disabled={busy} style={buttonStyle} onClick={()=>submitReview("pedagogical","approved")}>Valider la pédagogie</button><button disabled={busy} style={{...buttonStyle,color:"#9a3832"}} onClick={()=>submitReview("pedagogical","rejected")}>Refuser la pédagogie</button></>}
           {canExpert&&detail.requiresExpertValidation&&!reviewFor("expert")&&reviewFor("source")?.decision==="approved"&&reviewFor("pedagogical")?.decision==="approved"&&<><button disabled={busy} style={buttonStyle} onClick={()=>submitReview("expert","approved")}>Valider l’expertise</button><button disabled={busy} style={{...buttonStyle,color:"#9a3832"}} onClick={()=>submitReview("expert","rejected")}>Refuser l’expertise</button></>}
-          {isAdmin&&detail.question.status!=="published"&&<button disabled={busy} style={{...buttonStyle,background:"#f04b21",color:"#fff",borderColor:"#f04b21"}} onClick={publishQuestion}>Publier cette version</button>}
+          {isAdmin&&detail.question.status!=="published"&&<button disabled={busy||reviewFor("source")?.decision!=="approved"||reviewFor("pedagogical")?.decision!=="approved"||(detail.requiresExpertValidation&&reviewFor("expert")?.decision!=="approved")} style={{...buttonStyle,background:"#f04b21",color:"#fff",borderColor:"#f04b21"}} onClick={publishQuestion}>Publier cette version</button>}
         </div>
         <p style={{fontSize:10,color:"#77766d",lineHeight:1.5,marginTop:10}}>Les boutons reflètent les rôles connus de la session. Le serveur vérifie à nouveau les droits, l’ordre des validations et les prérequis avant toute écriture.</p>
       </div>
@@ -326,7 +394,7 @@ export function EditorialAdminWorkspace() {
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
         <div><h2 style={{fontSize:19,margin:"0 0 6px"}}>Signalements des candidats</h2>
           <p style={{fontSize:11,color:"#77766d",margin:"0 0 14px"}}>{reportTotal===0?"Aucun signalement":`Signalements ${reportOffset+1} à ${reportOffset+reports.length} sur ${reportTotal}`} · les propositions des candidats ne modifient jamais directement les corrigés.</p></div>
-        <label style={{fontSize:11,fontWeight:700}}>État <select value={reportStatus} onChange={event=>{setReportStatus(event.target.value);setReportOffset(0);}} style={{marginLeft:5,padding:8,borderRadius:8,border:"1px solid #ded9cc"}}>
+        <label style={{fontSize:11,fontWeight:700}}>État <select disabled={busy||queueLoading} value={reportStatus} onChange={event=>{setReportStatus(event.target.value);setReportOffset(0);}} style={{marginLeft:5,padding:8,borderRadius:8,border:"1px solid #ded9cc"}}>
           <option value="all">Tous</option><option value="open">À examiner</option><option value="in-review">En cours d’examen</option><option value="resolved">Traités</option>
         </select></label>
       </div>
@@ -358,8 +426,8 @@ export function EditorialAdminWorkspace() {
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,marginTop:12,flexWrap:"wrap"}}>
         <span style={{fontSize:10,color:"#77766d"}}>Page {Math.floor(reportOffset/50)+1} / {Math.max(1,Math.ceil(reportTotal/50))}</span>
         <div style={{display:"flex",gap:8}}>
-          <button type="button" disabled={reportOffset===0} style={{...buttonStyle,opacity:reportOffset===0?0.45:1,cursor:reportOffset===0?"not-allowed":"pointer"}} onClick={()=>setReportOffset(value=>Math.max(0,value-50))}>Précédent</button>
-          <button type="button" disabled={reportOffset+50>=reportTotal} style={{...buttonStyle,opacity:reportOffset+50>=reportTotal?0.45:1,cursor:reportOffset+50>=reportTotal?"not-allowed":"pointer"}} onClick={()=>setReportOffset(value=>value+50)}>Suivant</button>
+          <button type="button" disabled={busy||queueLoading||reportOffset===0} style={{...buttonStyle,opacity:reportOffset===0?0.45:1,cursor:reportOffset===0?"not-allowed":"pointer"}} onClick={()=>setReportOffset(value=>Math.max(0,value-50))}>Précédent</button>
+          <button type="button" disabled={busy||queueLoading||reportOffset+50>=reportTotal} style={{...buttonStyle,opacity:reportOffset+50>=reportTotal?0.45:1,cursor:reportOffset+50>=reportTotal?"not-allowed":"pointer"}} onClick={()=>setReportOffset(value=>value+50)}>Suivant</button>
         </div>
       </div>
     </section>

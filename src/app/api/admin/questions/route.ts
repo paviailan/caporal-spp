@@ -10,6 +10,11 @@ export async function GET(request: Request): Promise<Response> {
   const result: EditorialQcmServiceResponse = await neonEditorialAdminService.listQuestions({
     status: url.searchParams.get("status") ?? undefined,
     track: url.searchParams.get("track") ?? undefined,
+    domainId:url.searchParams.get("domainId")??undefined,
+    chapterId:url.searchParams.get("chapterId")??undefined,
+    objectiveId:url.searchParams.get("objectiveId")??undefined,
+    order:url.searchParams.get("order")??undefined,
+    unpublishedOnly:url.searchParams.get("unpublishedOnly")??undefined,
     limit: url.searchParams.get("limit") ?? undefined,
     offset: url.searchParams.get("offset") ?? undefined
   });
