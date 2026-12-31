@@ -9,8 +9,16 @@ Dernière revue du périmètre : 31 décembre 2026. Le tableau historique du 19 
 - [Séries chronométrées](timed-practice.md) de 10 questions/15 minutes avec correction différée et historique paginé, distinctes d’un sujet complet réglementaire ; tests réels en prévisualisation sur mobile. L’examen blanc complet nécessite des sujets et modalités validés.
 - [Préparation orale](oral-practice.md) : première tranche de simulation guidée autonome, chronométrée, sans audio ni notation automatique, auto-évaluation déclarée. Migrations manuelles uniquement sur environnement isolé.
 - [Suivi physique facultatif](physical-practice.md) : activation/désactivation séparée, format réglementaire, mesures brutes datées par épreuve et historique sans note ni prescription.
-- [Bibliothèque de fiches](lesson-library.md) : catalogue candidat strictement publié, éditeur de versions corrigées et relecture admin par version, dix fiches documentaires et quatorze fiches de mathématiques originales en brouillon, aucune validation humaine simulée.
-- À poursuivre : intégration contrôlée des séances orales dans les nouvelles propositions, planification physique optionnelle, cours SPV rédigés/validés et relecture humaine du corpus existant, sujets d’examens blancs complets et barèmes organisateur, simulation orale IA si souhaitée, essai de charge 500 candidats. Pas de publication commerciale autorisée à ce stade.
+- [Bibliothèque de fiches](lesson-library.md) : catalogue candidat strictement publié, éditeur de versions corrigées et relecture admin par version, 62 fiches originales en brouillon : 19 voie classique (55 objectifs), 43 voie SPV (91 objectifs), couvrant 100 % du catalogue éditorial des deux voies. Aucune fiche publiée ni validation humaine simulée.
+- À poursuivre : intégration contrôlée des séances orales dans les nouvelles propositions, planification physique optionnelle, relecture et publication humaine qualifiée du corpus QCM et fiches, sujets d’examens blancs complets et barèmes organisateur, simulation orale IA si souhaitée, essai de charge 500 candidats. Pas de publication commerciale autorisée à ce stade.
+
+## Conditions d'une ouverture de test à des candidats réels
+
+- Garder le déploiement de prévisualisation et la base isolés ; la production n'est pas modifiée par les travaux de développement.
+- Valider les 62 fiches et les QCM non publiés avec les rôles distincts et les compétences exigées par domaine. Pour la voie SPV, l'ouverture du diagnostic objectif dépend de la couverture publiée suffisante, pas de la couverture éditoriale.
+- Vérifier les sujets d'examen et modalités de notation avant de présenter un entraînement comme examen blanc complet.
+- Réaliser les tests de sécurité et parcours de bout en bout avec comptes de test, puis un test de capacité isolé et budgété avant une montée à 500 profils.
+- Avant une mise en production, soumettre au propriétaire la portée, les migrations, le plan de retour arrière et la décision de publication ; aucune fusion ou action de production automatique.
 
 ## État historique du 19/12/2026
 
