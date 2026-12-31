@@ -53,3 +53,8 @@
 - Une proposition de programme peut utiliser le dernier résultat terminé de cette préparation, de cette voie et de ce catalogue, en complément de l'auto-positionnement. Le moteur valide la couverture et les nombres de réponses avant de pondérer les priorités (75 % pour le résultat initial, 25 % pour le ressenti au sein de l'ajustement de priorité). Les chapitres avec moins de deux réponses conservent le ressenti seul.
 - Les objectifs mesurés n'établissent aucune maîtrise certifiée et ne réduisent pas le temps de préparation. La proposition garde sa provenance dans le snapshot ; le programme approuvé n'est pas modifié automatiquement.
 - Appliquer 0011 uniquement sur l'environnement cible autorisé avant d'y déployer ce code. La production n'est pas migrée par ce changement.
+
+## Brouillons SPV – culture administrative
+- 12 nouvelles questions originales, deux par objectif des trois chapitres de culture administrative. Sources officielles : Constitution (articles 20, 24 et 72), CGCT (L1424-1, L1424-2 et L1424-4), CGFP (L111-1, L121-1, L121-2 et L121-10).
+- Les références et les réponses sont enregistrées dans le corpus de brouillons du dépôt. Tests de couverture, identifiants, cohérence du catalogue et non-publication.
+- Ces questions ne sont ni importées dans la banque Neon ni publiées aux candidats. Elles doivent passer les trois étapes de relecture (source, pédagogie, expert) ; ne résolvent pas à elles seules le blocage de couverture du diagnostic SPV.
