@@ -1,6 +1,16 @@
 # État de livraison produit — Caporal SPP
 
-Dernière revue du périmètre : 19 décembre 2026. Pour les ajouts de la tranche du 30 décembre, voir [le suivi complémentaire](candidate-journey-2026-12-30.md).
+Dernière revue du périmètre : 31 décembre 2026. Le tableau historique du 19 décembre ci-dessous est complété par le statut actualisé en tête de document. Pour les ajouts du 30 décembre, voir [le suivi complémentaire](candidate-journey-2026-12-30.md).
+
+## État de la branche de développement au 31/12/2026
+
+- Prévisualisation Vercel sur la branche de développement uniquement, avec Neon Preview isolé : inscription/connexion, onboarding, diagnostic déclaratif, diagnostic objectif pour la voie classique, QCM, signalements, programme approbation/refus et suivi des séances, adaptations hebdomadaires explicites, relecture admin. Parcours synthétiques vérifiés en prévisualisation ; aucune fusion ni mise en production.
+- Banque SPV : 91/91 objectifs couverts éditorialement, 15 questions publiées (lecture) et 82 brouillons restant à relire/valider. Le diagnostic objectif SPV et l’entraînement de spécialité restent indisponibles.
+- [Séries chronométrées](timed-practice.md) de 10 questions/15 minutes avec correction différée et historique paginé, distinctes d’un sujet complet réglementaire ; tests réels en prévisualisation sur mobile. L’examen blanc complet nécessite des sujets et modalités validés.
+- [Préparation orale](oral-practice.md) : première tranche de simulation guidée autonome, chronométrée, sans audio ni notation automatique, auto-évaluation déclarée. Migrations manuelles uniquement sur environnement isolé.
+- À poursuivre : intégration contrôlée des séances orales dans les nouvelles propositions, préparation physique optionnelle, cours rédigés/validés, sujets d’examens blancs complets et barèmes organisateur, simulation orale IA si souhaitée, essai de charge 500 candidats. Pas de publication commerciale autorisée à ce stade.
+
+## État historique du 19/12/2026
 
 Ce document distingue les briques présentes dans le dépôt des parcours réellement reliés. « Implémenté » signifie que du code existe et qu'il est couvert par des tests appropriés ; cela ne signifie pas que le service distant est provisionné ni que la fonction est ouverte au public.
 

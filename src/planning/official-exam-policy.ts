@@ -62,17 +62,18 @@ const SPV_PROGRAM_SOURCE: OfficialExamSource = {
 const ORAL_EXAM_SOURCE: OfficialExamSource = {
   id: "decree-2020-1474-article-4",
   title: "Décret n° 2020-1474 du 30 novembre 2020",
-  url: "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000042580186",
+  url: "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000042587422",
   reference: "Article 4 — entretien individuel du concours externe de caporal",
   publishedAt: "2020-12-01",
   effectiveFrom: "2020-12-02",
-  verifiedAt: "2026-12-04"
+  verifiedAt: "2026-12-31"
 };
 
 export interface OfficialOralExamFormat {
   track: ExamTrack;
   durationMinutes: 15;
   presentationMaxMinutes: 5;
+  coefficient: 4;
   source: OfficialExamSource;
   purpose: string;
   verifiedAt: string;
@@ -141,9 +142,10 @@ export function getOfficialOralExamFormat(track: ExamTrack): OfficialOralExamFor
     track,
     durationMinutes: 15,
     presentationMaxMinutes: 5,
+    coefficient: 4,
     source: { ...ORAL_EXAM_SOURCE },
     purpose: "Apprécier la personnalité, la motivation, les capacités à exercer les emplois de caporal et les connaissances de l'environnement professionnel.",
-    verifiedAt: "2026-12-04"
+    verifiedAt: "2026-12-31"
   };
 }
 

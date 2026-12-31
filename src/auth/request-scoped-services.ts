@@ -1,3 +1,5 @@
+import { createCandidateOralPracticeService } from "../planning/candidate-oral-practice-service";
+import { createNeonCandidateOralPracticeRepository } from "./neon-candidate-oral-practice-repository";
 import { createCandidateTimedPracticeService } from "../planning/candidate-timed-practice-service";
 import { createNeonCandidateTimedPracticeRepository } from "./neon-candidate-timed-practice-repository";
 import { createCandidateObjectiveDiagnosticService } from "../planning/candidate-objective-diagnostic-service";
@@ -70,6 +72,7 @@ export function createRequestScopedServices(input: {
     candidateDiagnosticService,
     candidateDiagnosticReadinessService,
     candidateObjectiveDiagnosticService: createCandidateObjectiveDiagnosticService({ authenticator, repository: createNeonCandidateDiagnosticSessionRepository(input.pool) }),
+    candidateOralPracticeService: createCandidateOralPracticeService({ authenticator, repository: createNeonCandidateOralPracticeRepository(input.pool) }),
     candidateTimedPracticeService: createCandidateTimedPracticeService({ authenticator, repository: createNeonCandidateTimedPracticeRepository(input.pool) }),
     candidateProgramService,
     editorialQcmService,

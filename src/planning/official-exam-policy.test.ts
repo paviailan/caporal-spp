@@ -77,6 +77,7 @@ describe("official mock exam policies", () => {
       const format = getOfficialOralExamFormat(track);
       expect(format.durationMinutes).toBe(15);
       expect(format.presentationMaxMinutes).toBe(5);
+      expect(format.coefficient).toBe(4);
       expect(format.source.reference).toContain("Article 4");
       expect(format.purpose).toContain("motivation");
     }

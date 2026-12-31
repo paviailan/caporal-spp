@@ -106,3 +106,5 @@ jobs:
         run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/candidate_diagnostic_sessions_smoke.sql
       - name: Run timed practice schema smoke tests
         run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/candidate_timed_practice_smoke.sql
+      - name: Run oral practice schema smoke tests
+        run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/candidate_oral_practice_smoke.sql
