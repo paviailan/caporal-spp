@@ -1,7 +1,8 @@
+import { privateJson } from "@/auth/private-response";
 import {getRequestServices} from "@/auth/request-runtime";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-const respond=(result:{status:number;body:unknown})=>Response.json(result.body,{status:result.status,headers:{"Cache-Control":"private, no-store"}});
+const respond=(result:{status:number;body:unknown})=>privateJson(result.body,{status:result.status});
 export async function GET(request:Request){
  const {candidateFullMockService}=await getRequestServices(request,"full-mock");
  return respond(await candidateFullMockService.getWorkspace());

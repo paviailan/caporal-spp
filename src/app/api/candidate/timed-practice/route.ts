@@ -1,8 +1,9 @@
+import { privateJson } from "@/auth/private-response";
 import { getRequestServices } from "@/auth/request-runtime";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 function respond(result: { status: number; body: unknown }) {
-  return Response.json(result.body, { status: result.status, headers: { "Cache-Control": "private, no-store" } });
+  return privateJson(result.body, { status: result.status });
 }
 export async function GET(request: Request) {
   const { candidateTimedPracticeService } = await getRequestServices(request,"timed-practice");

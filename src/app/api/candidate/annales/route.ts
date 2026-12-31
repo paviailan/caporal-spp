@@ -1,7 +1,8 @@
+import { privateJson } from "@/auth/private-response";
 import {getRequestServices} from "@/auth/request-runtime";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-function respond(result:{status:number;body:unknown}){return Response.json(result.body,{status:result.status,headers:{"Cache-Control":"private, no-store"}})}
+function respond(result:{status:number;body:unknown}){return privateJson(result.body,{status:result.status})}
 export async function GET(request:Request){
  const {candidateAnnaleService}=await getRequestServices(request,"annales");return respond(await candidateAnnaleService.getWorkspace());
 }

@@ -1,3 +1,4 @@
+import { privateJson } from "@/auth/private-response";
 import { getRequestServices } from "@/auth/request-runtime";
 import type { NeonCandidateQcmResponse } from "@/planning/neon-candidate-qcm-service";
 
@@ -9,7 +10,7 @@ export async function GET(request: Request): Promise<Response> {
   const track = url.searchParams.get("track") ?? undefined;
   const { candidateQcmService: neonCandidateQcmService } = await getRequestServices(request, "candidate");
   const result: NeonCandidateQcmResponse = await neonCandidateQcmService.listSessions({ track });
-  return Response.json(result.body, { status: result.status });
+  return privateJson(result.body, { status: result.status });
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -17,12 +18,12 @@ export async function POST(request: Request): Promise<Response> {
   try {
     body = await request.json();
   } catch {
-    return Response.json(
+    return privateJson(
       { error: { code: "invalid_json", message: "Le corps de la requête doit être un JSON valide." } },
       { status: 400 }
     );
   }
   const { candidateQcmService: neonCandidateQcmService } = await getRequestServices(request, "candidate");
   const result: NeonCandidateQcmResponse = await neonCandidateQcmService.startSession({ body });
-  return Response.json(result.body, { status: result.status });
+  return privateJson(result.body, { status: result.status });
 }

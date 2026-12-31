@@ -1,3 +1,4 @@
+import { privateJson } from "@/auth/private-response";
 import { getRequestServices } from "@/auth/request-runtime";
 import type { NeonCandidateQcmResponse } from "@/planning/neon-candidate-qcm-service";
 
@@ -13,7 +14,7 @@ export async function POST(
   try {
     body = await request.json();
   } catch {
-    return Response.json(
+    return privateJson(
       { error: { code: "invalid_json", message: "Le corps de la requête doit être un JSON valide." } },
       { status: 400 }
     );
@@ -22,5 +23,5 @@ export async function POST(
   const result: NeonCandidateQcmResponse = await neonCandidateQcmService.submitReport({
     sessionId, deliveryId, body
   });
-  return Response.json(result.body, { status: result.status });
+  return privateJson(result.body, { status: result.status });
 }

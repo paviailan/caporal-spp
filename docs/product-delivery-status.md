@@ -12,6 +12,14 @@ Dernière revue du périmètre : 31 décembre 2026. Le tableau historique du 19 
 - [Bibliothèque de fiches](lesson-library.md) : catalogue candidat strictement publié, éditeur de versions corrigées et relecture admin par version, 62 fiches originales en brouillon : 19 voie classique (55 objectifs), 43 voie SPV (91 objectifs), couvrant 100 % du catalogue éditorial des deux voies. Aucune fiche publiée ni validation humaine simulée.
 - À poursuivre : éventuelle progression sportive individualisée avec encadrement adapté, relecture et publication humaine qualifiée du corpus QCM et fiches, sujets d’examens blancs complets et barèmes organisateur, simulation orale IA si souhaitée, essai de charge 500 candidats. Pas de publication commerciale autorisée à ce stade.
 
+## Audit de remise en prévisualisation — 31/12/2026
+
+- Deux sujets blancs originaux complets, en brouillon privé dans la base de prévisualisation isolée : classique (26 lecture + 22 maths) et SPV (26 lecture + 50 spécialité couvrant les 38 chapitres). Les énoncés et corrigés de ces deux sujets ne sont pas dans le dépôt. Aucune publication ou relecture humaine simulée.
+- Parcours de deux comptes synthétiques vérifiés : inscription, auto-positionnement, diagnostic objectif classique (57 questions, reprise), indisponibilité SPV assumée, programme approuvé respectant les disponibilités, QCM et idempotence, série de 15 minutes avec correction à la clôture, lectures des modules annales/oral/physique/fiches/sujets. Requêtes croisées entre comptes refusées ; les modules d'entraînement ne modifient pas le programme approuvé. Huit écrans sur mobile (390 px) consultés pour chaque voie, sans débordement horizontal ni erreur JavaScript non interceptée.
+- Une série de 500 calculs de programme synthétiques en mémoire a vérifié la séparation des voies et les plafonds journaliers/hebdomadaires. Ceci ne mesure **pas** la capacité d'hébergement à 500 comptes actifs ; le test de charge réseau + base reste à faire dans un environnement isolé et budgété.
+- Durcissement HTTP : toutes les routes applicatives candidat, QCM et administration utilisent une réponse JSON privée avec `Cache-Control: private, no-store`, y compris les refus et erreurs de validation. Le contrôle de régression couvre ces familles de routes. Authentification : la réponse de session Better Auth indique déjà `no-store`.
+- La validation humaine et la publication des contenus, la capacité mesurée, le durcissement des limites de débit et l'autorisation explicite de la mise en production demeurent des portes de sortie. L'accompagnement physique et l'oral avec IA restent des extensions possibles, pas des fonctionnalités prétendument livrées.
+
 ## Conditions d'une ouverture de test à des candidats réels
 
 - Garder le déploiement de prévisualisation et la base isolés ; la production n'est pas modifiée par les travaux de développement.

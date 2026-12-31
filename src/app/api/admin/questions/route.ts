@@ -1,3 +1,4 @@
+import { privateJson } from "@/auth/private-response";
 import { getRequestServices } from "@/auth/request-runtime";
 import type { EditorialQcmServiceResponse } from "@/planning/editorial-qcm-service";
 
@@ -18,5 +19,5 @@ export async function GET(request: Request): Promise<Response> {
     limit: url.searchParams.get("limit") ?? undefined,
     offset: url.searchParams.get("offset") ?? undefined
   });
-  return Response.json(result.body, { status: result.status, headers:{"Cache-Control":"private, no-store"} });
+  return privateJson(result.body, { status: result.status });
 }

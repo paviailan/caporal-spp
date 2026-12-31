@@ -1,3 +1,4 @@
+import { privateJson } from "@/auth/private-response";
 import { getRequestServices } from "@/auth/request-runtime";
 import type { NeonCandidateQcmResponse } from "@/planning/neon-candidate-qcm-service";
 
@@ -11,5 +12,5 @@ export async function POST(
   const { sessionId } = await context.params;
   const { candidateQcmService: neonCandidateQcmService } = await getRequestServices(request, "candidate");
   const result: NeonCandidateQcmResponse = await neonCandidateQcmService.abandonSession({ sessionId });
-  return Response.json(result.body, { status: result.status });
+  return privateJson(result.body, { status: result.status });
 }

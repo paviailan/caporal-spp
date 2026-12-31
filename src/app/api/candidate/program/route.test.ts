@@ -9,6 +9,7 @@ describe("candidate programme API route", () => {
   it("returns the candidate-owned current and proposed programmes", async () => {
     mocks.get.mockResolvedValue({ status: 200, body: { data: { proposed: null, approved: null } } });
     const response = await GET(new Request("https://example.test/api/candidate/program"));
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ data: { proposed: null, approved: null } });
   });
