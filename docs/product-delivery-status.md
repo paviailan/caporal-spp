@@ -84,3 +84,6 @@ Les étapes nécessitant des ressources externes (compte Cloudflare, base Neon d
 
 ### Sujet blanc original complet (brouillon privé)
 Premier sujet classique v1 : 26 questions documentaires, 22 mathématiques, deux parties de 60 min. Consultation éditoriale privée via /admin/sujets-blancs. Pas d'accès candidat, de validation fabriquée ni de publication ; voir [sujets blancs complets](full-mock-subjects.md).
+
+### Relecture des sujets blancs (0020)
+Deux étapes humaines, source puis pédagogie, décisions immuables par version. Refus motivé et correction nécessaire ; aucune publication, aucune validation fictive. Rencontre du rôle et de l’auteur contrôlée côté serveur et en base. Voir [sujets blancs complets](full-mock-subjects.md).

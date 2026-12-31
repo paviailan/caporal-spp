@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
-import {validateFullMockDraft,type FullMockDraft} from "../planning/full-mock-subject";
+import {MockReviewError} from "../planning/full-mock-review";
+import {createNeonMockEditorialRepository} from "./neon-mock-editorial-repository";
 import type { ServerAuthProvider } from "../planning/server-auth";
 import { createServerAuthContext } from "../planning/server-auth";
 import { authorizeEditorialAction, type EditorialRole } from "../planning/editorial-authorization";
@@ -26,6 +27,7 @@ async function withActor<T>(authProvider: ServerAuthProvider, operation: (userId
     if (!context) return response(401, "unauthenticated", "Connectez-vous avec un compte autorisé.");
     return response(200, "", "", await operation(context.userId));
   } catch (error) {
+    if(error instanceof MockReviewError)return response(error.status,"mock_review_error",error.message);
     const message = error instanceof Error ? error.message : "";
     if (/forbidden|insufficient|access denied|authorized editorial role/i.test(message)) {
       return response(403, "forbidden", "Votre compte ne dispose pas des droits éditoriaux nécessaires.");
@@ -42,22 +44,13 @@ function normalizeRoles(values: readonly string[]): EditorialRole[] {
 
 export function createNeonEditorialAdminService(pool: Pool, authProvider: ServerAuthProvider) {
   const repository = createNeonEditorialReportRepository(pool);
+  const mockRepository=createNeonMockEditorialRepository(pool);
   return {
   readMockSubjectDrafts(): Promise<EditorialQcmServiceResponse> {
-    return withActor(authProvider, async userId => {
-      const client=await pool.connect();
-      try{
-        await client.query("begin");
-        await authorizeEditorialAction({repository:{async getRolesForUser(id){
-          const result=await client.query("select role from app_private.user_roles where user_id=$1::uuid and revoked_at is null order by role for share",[id]);
-          return result.rows.map((r:{role:string})=>r.role);
-        }},authenticatedUserId:userId,action:"mock-subjects.read"});
-        const result=await client.query("select content from app_private.full_mock_subject_drafts order by subject_id,version desc limit 50");
-        const drafts=result.rows.map((r:{content:FullMockDraft})=>validateFullMockDraft(r.content));
-        await client.query("commit");
-        return {drafts};
-      }catch(e){try{await client.query("rollback")}catch{/* original error */}throw e;}finally{client.release();}
-    });
+    return withActor(authProvider,userId=>mockRepository.read(userId));
+  },
+  reviewMockSubjectDraft(body:unknown): Promise<EditorialQcmServiceResponse> {
+    return withActor(authProvider,userId=>mockRepository.review(userId,body));
   },
   getAccess(): Promise<EditorialQcmServiceResponse> {
     return withActor(authProvider, userId => repository.withEditorialTransaction(async transaction => {

@@ -1,0 +1,62 @@
+import {describe,it,expect,vi} from "vitest";
+import type {Pool} from "pg";
+import {createNeonMockEditorialRepository} from "./neon-mock-editorial-repository";
+import {syntheticDraft} from "../planning/full-mock-subject.fixture";
+import {parseMockReviewAction,type MockReviewAction,type MockReviewEntry} from "../planning/full-mock-review";
+const actor="10000000-0000-4000-8000-000000000001",other="10000000-0000-4000-8000-000000000002",timestamp="2026-12-31T12:00:00.000Z";
+const action:MockReviewAction={action:"review",subjectId:"test-original",version:1,stage:"source",decision:"approved",comment:null,confirmed:true};
+function fixture(role="editor",author=other,latest=1){
+ const content={...syntheticDraft(),version:latest};const entries:MockReviewEntry[]=[],calls:{sql:string;params?:unknown[]}[]=[];
+ const client={query:vi.fn(async(sql:string,params?:unknown[])=>{
+  calls.push({sql,params});
+  if(sql.includes("from app_private.user_roles"))return {rows:[{role}]};
+  if(sql.startsWith("select version,authored_by,content"))return {rows:[{version:latest,authored_by:author,content}]};
+  if(sql.includes("select d.content"))return {rows:[{subject_id:action.subjectId,version:latest,authored_by:author,content,latest:true,entries:[...entries]}]};
+  if(sql.includes("select (select coalesce"))return {rows:[{entries:[...entries]}]};
+  if(sql.includes("insert into app_private.full_mock_subject_reviews")){
+   const e={stage:params![2],decision:params![3],comment:params![5],recordedAt:timestamp} as MockReviewEntry;
+   entries.push(e);return {rows:[e]};
+  }
+  return {rows:[]};
+ }),release:vi.fn()};
+ return {calls,entries,repo:createNeonMockEditorialRepository({connect:async()=>client} as unknown as Pool)};
+}
+describe("mock review request validation",()=>{
+ it("requires explicit confirmation and a reason for rejection",()=>{
+  for(const raw of [{...action,confirmed:false},{...action,reviewerId:other},{...action,version:"1"},{...action,decision:"rejected",comment:"  "},{...action,stage:"publish"},{...action,subjectId:"../subject"}])
+   expect(()=>parseMockReviewAction(raw)).toThrow();
+  expect(parseMockReviewAction({...action,decision:"rejected",comment:"  Correction  "}).comment).toBe("Correction");
+ });
+});
+describe("private mock editorial transactions",()=>{
+ it("locks exact version and verifies role before source then pedagogy, never publishing",async()=>{
+  const f=fixture();let state=await f.repo.review(actor,action);
+  expect(state).toMatchObject({progress:"awaiting-pedagogical",reviewableStage:"pedagogical",entries:[{stage:"source",decision:"approved"}]});
+  expect(f.calls.find(c=>c.sql.includes("lock_full_mock_subject"))?.params).toEqual([action.subjectId]);
+  expect(f.calls.find(c=>c.sql.includes("insert into"))?.params).toEqual([action.subjectId,1,"source","approved",actor,null]);
+  state=await f.repo.review(actor,{...action,stage:"pedagogical"});expect(state.progress).toBe("reviewed");expect(state.reviewableStage).toBeNull();
+  expect((await f.repo.read(actor)).drafts[0].status).toBe("draft");
+  expect(f.calls.some(c=>/update app_private.full_mock_subject_drafts|candidate_program|published/i.test(c.sql))).toBe(false);
+ });
+ it("refusal prevents any further approval of that version",async()=>{
+  const f=fixture();const s=await f.repo.review(actor,{...action,decision:"rejected",comment:"Correction requise"});
+  expect(s.progress).toBe("correction-required");expect(s.reviewableStage).toBeNull();
+  await expect(f.repo.review(actor,action)).rejects.toMatchObject({status:409});
+  expect(f.entries).toHaveLength(1);
+ });
+ it("rejects stale version, duplicate stage, wrong order and self-review without insert",async()=>{
+  const stale=fixture("editor",other,2);await expect(stale.repo.review(actor,action)).rejects.toMatchObject({status:409});expect(stale.entries).toHaveLength(0);
+  const own=fixture("editor",actor);await expect(own.repo.review(actor,action)).rejects.toMatchObject({status:403});expect((await own.repo.read(actor)).reviewStates[0].reviewableStage).toBeNull();
+  const next=fixture();await expect(next.repo.review(actor,{...action,stage:"pedagogical"})).rejects.toMatchObject({status:409});expect(next.entries).toHaveLength(0);
+  await next.repo.review(actor,action);await expect(next.repo.review(actor,action)).rejects.toMatchObject({status:409});expect(next.entries).toHaveLength(1);
+ });
+ it.each(["candidate","expert_validator"])("rejects mutation by %s before accessing the subject",async role=>{
+  const f=fixture(role);await expect(f.repo.review(actor,action)).rejects.toThrow(/insufficient editorial permissions/);
+  expect(f.entries).toHaveLength(0);expect(f.calls.some(c=>c.sql.includes("full_mock_subject_drafts"))).toBe(false);
+  expect(f.calls.at(-1)?.sql).toBe("rollback");
+ });
+ it("expert can inspect but cannot review; new version has no inherited states",async()=>{
+  const expert=fixture("expert_validator");expect((await expert.repo.read(actor)).reviewStates[0].reviewableStage).toBeNull();
+  const revised=fixture("editor",other,2);expect((await revised.repo.read(actor)).reviewStates[0]).toMatchObject({version:2,entries:[],progress:"awaiting-source",reviewableStage:"source"});
+ });
+});

@@ -114,6 +114,8 @@ jobs:
         run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/candidate_physical_agenda_smoke.sql
       - name: Run full mock subject draft schema smoke tests
         run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/full_mock_subject_drafts_smoke.sql
+      - name: Run full mock editorial review guards
+        run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/full_mock_subject_reviews_smoke.sql
       - name: Run annale practice schema smoke tests
         run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/candidate_annale_practice_smoke.sql
       - name: Run lesson editorial schema smoke tests
