@@ -23,6 +23,7 @@ export type EditorialAction =
   | "mock-subjects.read"
   | "mock-subjects.review"
   | "mock-subjects.author"
+  | "mock-subjects.publish"
   | "roles.manage";
 
 export interface EditorialAuthorizationRepository {
@@ -83,7 +84,7 @@ const ADMIN_ACTIONS = new Set<EditorialAction>([
   "questions.publish",
   "questions.suspend",
   "lessons.read", "lessons.author", "lessons.approve-source", "lessons.approve-pedagogical", "lessons.approve-expert", "lessons.publish",
-  "mock-subjects.read", "mock-subjects.review", "mock-subjects.author",
+  "mock-subjects.read", "mock-subjects.review", "mock-subjects.author", "mock-subjects.publish",
   "roles.manage"
 ]);
 

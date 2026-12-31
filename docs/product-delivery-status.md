@@ -92,7 +92,10 @@ Deux étapes humaines, source puis pédagogie, décisions immuables par version.
 Éditeur privé structuré, aperçu et création atomique vN+1 d’une révision réellement modifiée, validation stricte du contenu et auteur authentifié. Aucune reprise de relecture, aucune publication.
 
 ### Moteur des examens complets (0023)
-Registre de publication privé (aucune activation), backend candidat, deux durées séparées, réponses multiples, expiration et résultat figé. Catalogue vide tant qu’aucun sujet original n’est réellement publié. Interface et publication administrative restent à construire.
+Registre de publication privé (aucune activation), backend candidat, deux durées séparées, réponses multiples, expiration et résultat figé. Catalogue vide tant qu’aucun sujet original n’est réellement publié. Interface et publication administrative détaillées dans les sections suivantes.
 
 ### Interface des sujets originaux
-Page candidat mobile, choix multiples avec confirmation serveur, chrono et reprise, dossier et navigation, remise explicite et historique corrigé fermé. Aucun sujet réel publié ; afficher les annales/séries en solution d'attente. La publication administrative reste à construire.
+Page candidat mobile, choix multiples avec confirmation serveur, chrono et reprise, dossier et navigation, remise explicite et historique corrigé fermé. Aucun sujet réel publié ; afficher les annales/séries en solution d'attente. La publication administrative requiert une décision humaine explicite.
+
+### Publication et retrait (0024)
+État réel par version, confirmation administrative après relectures, retrait motivé immuable sans retour automatique à la version précédente. Prévisualisation toujours sans publication réelle.

@@ -8,11 +8,19 @@ const actor="10000000-0000-4000-8000-000000000001",other="10000000-0000-4000-800
 const action:MockReviewAction={action:"review",subjectId:"test-original",version:1,stage:"source",decision:"approved",comment:null,confirmed:true};
 function fixture(role="editor",author=other,latest=1){
  const content={...syntheticDraft(),version:latest};const entries:MockReviewEntry[]=[],calls:{sql:string;params?:unknown[]}[]=[];
+ let publication:Record<string,unknown>|null=null;
  const client={query:vi.fn(async(sql:string,params?:unknown[])=>{
   calls.push({sql,params});
   if(sql.includes("from app_private.user_roles"))return {rows:[{role}]};
   if(sql.startsWith("select version,authored_by,content"))return {rows:[{version:latest,authored_by:author,content,authored_at:"2026-12-31"}]};
-  if(sql.includes("select d.content"))return {rows:[{subject_id:action.subjectId,version:latest,authored_by:author,content,latest:true,entries:[...entries]}]};
+  if(sql.includes("select d.content"))return {rows:[{subject_id:action.subjectId,version:latest,authored_by:author,content,latest:true,entries:[...entries],...(publication?.version===latest?{...publication,latest_published:true}:{})}]};
+  if(sql.startsWith("select p.subject_id"))return {rows:publication?[publication]:[]};
+  if(sql.startsWith("insert into app_private.full_mock_subject_publications")){
+   publication={subject_id:params![0],version:params![1],published_at:timestamp,withdrawn_at:null,reason:null};return {rows:[publication]};
+  }
+  if(sql.startsWith("insert into app_private.full_mock_subject_withdrawals")){
+   publication={...publication,withdrawn_at:timestamp,reason:params![3]};return {rows:[{withdrawn_at:timestamp,reason:params![3]}]};
+  }
   if(sql.includes("select (select coalesce"))return {rows:[{entries:[...entries]}]};
   if(sql.includes("insert into app_private.full_mock_subject_reviews")){
    const e={stage:params![2],decision:params![3],comment:params![5],recordedAt:timestamp} as MockReviewEntry;
@@ -37,7 +45,7 @@ describe("private mock editorial transactions",()=>{
   expect(f.calls.find(c=>c.sql.includes("insert into"))?.params).toEqual([action.subjectId,1,"source","approved",actor,null]);
   state=await f.repo.review(actor,{...action,stage:"pedagogical"});expect(state.progress).toBe("reviewed");expect(state.reviewableStage).toBeNull();
   expect((await f.repo.read(actor)).drafts[0].status).toBe("draft");
-  expect(f.calls.some(c=>/update app_private.full_mock_subject_drafts|candidate_program|published/i.test(c.sql))).toBe(false);
+  expect(f.calls.some(c=>/update app_private.full_mock_subject_drafts|candidate_program|insert into app_private.full_mock_subject_publications/i.test(c.sql))).toBe(false);
  });
  it("refusal prevents any further approval of that version",async()=>{
   const f=fixture();const s=await f.repo.review(actor,{...action,decision:"rejected",comment:"Correction requise"});
@@ -83,5 +91,34 @@ describe("private mock subject version authoring",()=>{
  });
  it.each(["candidate","expert_validator"])("rejects authoring by %s before reading the draft",async role=>{
   const f=fixture(role);await expect(f.repo.revise(actor,revision)).rejects.toThrow(/insufficient editorial permissions/);expect(f.calls.some(c=>c.sql.includes("full_mock_subject_drafts"))).toBe(false);
+ });
+});
+
+
+describe("administrative full mock publication and withdrawal",()=>{
+ const publish={action:"publish",subjectId:"test-original",version:1,confirmed:true};
+ const approved:MockReviewEntry[]=[{stage:"source",decision:"approved",comment:null,recordedAt:timestamp},{stage:"pedagogical",decision:"approved",comment:null,recordedAt:timestamp}];
+ it("requires admin role, two actual reviews, latest exact version and nonauthor",async()=>{
+  for(const role of ["candidate","editor","expert_validator"]){const f=fixture(role);await expect(f.repo.publication(actor,publish)).rejects.toThrow(/insufficient editorial permissions/);expect(f.calls.some(c=>c.sql.includes("full_mock_subject_publications"))).toBe(false);}
+  const unreviewed=fixture("admin");await expect(unreviewed.repo.publication(actor,publish)).rejects.toMatchObject({status:409});
+  const own=fixture("admin",actor);own.entries.push(...approved);await expect(own.repo.publication(actor,publish)).rejects.toMatchObject({status:403});
+  const stale=fixture("admin",other,2);stale.entries.push(...approved);await expect(stale.repo.publication(actor,publish)).rejects.toMatchObject({status:409});
+  for(const f of [unreviewed,own,stale])expect(f.calls.some(c=>c.sql.startsWith("insert into app_private.full_mock_subject_publications"))).toBe(false);
+ });
+ it("inserts one publication explicitly, rejects duplicates, withdraws with reason and never republishes same version",async()=>{
+  const f=fixture("admin");f.entries.push(...approved);
+  const s=await f.repo.publication(actor,publish);expect(s).toMatchObject({status:"active",publishedAt:timestamp});
+  expect(f.calls.find(c=>c.sql.includes("pg_advisory_xact_lock"))?.params).toEqual(["test-original"]);
+  expect(f.calls.find(c=>c.sql.startsWith("insert into app_private.full_mock_subject_publications"))?.params).toEqual(["test-original",1,"external-classic",actor]);
+  await expect(f.repo.publication(actor,publish)).rejects.toMatchObject({status:409});
+  expect((await f.repo.read(actor)).publicationStates[0].status).toBe("active");
+  await expect(f.repo.publication(actor,{...publish,action:"withdraw",reason:"  "})).rejects.toMatchObject({status:400});
+  const w=await f.repo.publication(actor,{...publish,action:"withdraw",reason:"Correction requise"});expect(w).toMatchObject({status:"withdrawn",reason:"Correction requise"});
+  expect((await f.repo.read(actor)).publicationStates[0].status).toBe("withdrawn");
+  await expect(f.repo.publication(actor,publish)).rejects.toMatchObject({status:409});
+  await expect(f.repo.publication(actor,{...publish,action:"withdraw",reason:"Encore"})).rejects.toMatchObject({status:409});
+  expect(f.calls.filter(c=>c.sql.startsWith("insert into app_private.full_mock_subject_publications"))).toHaveLength(1);
+  expect(f.calls.filter(c=>c.sql.startsWith("insert into app_private.full_mock_subject_withdrawals"))).toHaveLength(1);
+  expect(f.calls.some(c=>/update app_private.full_mock_subject_drafts|update app_private.candidate_full_mock_sessions/.test(c.sql))).toBe(false);
  });
 });

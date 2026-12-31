@@ -49,6 +49,9 @@ export function createNeonEditorialAdminService(pool: Pool, authProvider: Server
   readMockSubjectDrafts(): Promise<EditorialQcmServiceResponse> {
     return withActor(authProvider,userId=>mockRepository.read(userId));
   },
+  publishMockSubjectDraft(body:unknown): Promise<EditorialQcmServiceResponse> {
+    return withActor(authProvider,userId=>mockRepository.publication(userId,body));
+  },
   reviseMockSubjectDraft(body:unknown): Promise<EditorialQcmServiceResponse> {
     return withActor(authProvider,userId=>mockRepository.revise(userId,body));
   },

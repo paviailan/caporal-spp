@@ -47,7 +47,8 @@ function summaryRow(row:Row):FullMockSummary{
 }
 const publishedQuery=`from app_private.full_mock_subject_publications p
  join app_private.full_mock_subject_drafts d on d.subject_id=p.subject_id and d.version=p.version
- where p.track=$1 and not exists(select from app_private.full_mock_subject_publications newer where newer.subject_id=p.subject_id and newer.version>p.version)`;
+ where p.track=$1 and not exists(select from app_private.full_mock_subject_publications newer where newer.subject_id=p.subject_id and newer.version>p.version)
+ and not exists(select from app_private.full_mock_subject_withdrawals w where w.subject_id=p.subject_id and w.version=p.version)`;
 export function createNeonCandidateFullMockRepository(pool:NeonCandidatePool){
  return {async workspace(candidateId:string,action?:FullMockAction):Promise<FullMockWorkspace>{
   const c=await pool.connect();

@@ -13,7 +13,7 @@ export async function POST(request:Request){
  let body:unknown;
  try{const raw=await request.text();if(raw.length>250000)return Response.json({error:{message:"Sujet trop volumineux."}},{status:413,headers:{"Cache-Control":"private, no-store"}});body=JSON.parse(raw)}catch{return Response.json({error:{message:"Requête JSON invalide."}},{status:400,headers:{"Cache-Control":"private, no-store"}})}
  const {editorialAdminService}=await getRequestServices(request,"admin");
- const isRevision=body!==null&&typeof body==="object"&&!Array.isArray(body)&&Object.hasOwn(body,"action")&&(body as {action:unknown}).action==="create-version";
- const result=isRevision?await editorialAdminService.reviseMockSubjectDraft(body):await editorialAdminService.reviewMockSubjectDraft(body);
+ const action=body!==null&&typeof body==="object"&&!Array.isArray(body)&&Object.hasOwn(body,"action")?(body as {action:unknown}).action:null;
+ const result=action==="create-version"?await editorialAdminService.reviseMockSubjectDraft(body):action==="publish"||action==="withdraw"?await editorialAdminService.publishMockSubjectDraft(body):await editorialAdminService.reviewMockSubjectDraft(body);
  return Response.json(result.body,{status:result.status,headers:{"Cache-Control":"private, no-store"}});
 }
