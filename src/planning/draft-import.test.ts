@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { buildDraftImport } from "./draft-import";
 import { spvSapDrafts } from "../content/spv-sap-drafts";
+import { spvOperationalDrafts } from "../content/spv-operational-drafts";
 import { spvAdministrationDrafts } from "../content/spv-administration-drafts";
 describe("draft import",()=>{
   it("generates first versions, correct answer links and source metadata, with no overwrite",()=>{
-    const pack=[...spvSapDrafts,...spvAdministrationDrafts];
+    const pack=[...spvSapDrafts,...spvAdministrationDrafts,...spvOperationalDrafts];
     const query=buildDraftImport(pack);
     const rows=JSON.parse(query.values[0]);
-    expect(rows).toHaveLength(42);
+    expect(rows).toHaveLength(82);
     expect(query.text).toContain("on conflict (stable_key) do nothing");
     expect(query.text).toContain("'draft',1");
     expect(query.text).not.toContain("update app_private.");
