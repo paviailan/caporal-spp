@@ -32,7 +32,7 @@ describe("private mock editorial transactions",()=>{
  it("locks exact version and verifies role before source then pedagogy, never publishing",async()=>{
   const f=fixture();let state=await f.repo.review(actor,action);
   expect(state).toMatchObject({progress:"awaiting-pedagogical",reviewableStage:"pedagogical",entries:[{stage:"source",decision:"approved"}]});
-  expect(f.calls.find(c=>c.sql.includes("lock_full_mock_subject"))?.params).toEqual([action.subjectId]);
+  expect(f.calls.find(c=>c.sql.includes("pg_advisory_xact_lock"))?.params).toEqual([action.subjectId]);
   expect(f.calls.find(c=>c.sql.includes("insert into"))?.params).toEqual([action.subjectId,1,"source","approved",actor,null]);
   state=await f.repo.review(actor,{...action,stage:"pedagogical"});expect(state.progress).toBe("reviewed");expect(state.reviewableStage).toBeNull();
   expect((await f.repo.read(actor)).drafts[0].status).toBe("draft");

@@ -38,7 +38,7 @@ export function createNeonMockEditorialRepository(pool:Pool){
   review:(actor:string,body:unknown)=>transaction(pool,async c=>{
    await authorize(c,actor,"mock-subjects.review");
    const action=parseMockReviewAction(body);
-   await c.query("select app_private.lock_full_mock_subject($1::text)",[action.subjectId]);
+   await c.query("select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('full-mock:'||$1::text,0))",[action.subjectId]);
    const version=await c.query("select version,authored_by,content from app_private.full_mock_subject_drafts where subject_id=$1 order by version desc limit 1 for share",[action.subjectId]);
    const row=version.rows[0];if(!row)throw new MockReviewError(404,"Sujet introuvable.");
    if(row.version!==action.version)throw new MockReviewError(409,"Version obsolète. Actualise.");
