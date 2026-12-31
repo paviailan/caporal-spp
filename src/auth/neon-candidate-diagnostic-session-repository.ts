@@ -1,3 +1,4 @@
+import {candidateSources,type ContentSource} from "../planning/content-source";
 import type { Pool } from "pg";
 import { selectPublishedDiagnosticQuestions } from "../planning/diagnostic-published-selection";
 import type { ExamTrack } from "../planning/types";
@@ -27,6 +28,7 @@ export interface CandidateDiagnosticSession {
   questions: DiagnosticQuestionDelivery[];
   answers: DiagnosticAnswer[];
   result?: DiagnosticResult;
+  questionSources?:Record<string,ContentSource[]>;
   startedAt: string;
   completedAt?: string;
 }
@@ -107,6 +109,12 @@ function mapSession(row: Row, answers: DiagnosticAnswer[]): CandidateDiagnosticS
   };
 }
 
+async function completedSources(client:Client,session:CandidateDiagnosticSession):Promise<CandidateDiagnosticSession>{
+ if(session.status!=="completed")return session;
+ const rows=await client.query(`select s.question_id::text as question_id,s.version,jsonb_agg(jsonb_build_object('title',s.title,'issuer',s.issuer,'reference',s.reference,'url',s.url,'verifiedAt',s.verified_at::text,'type',s.source_type) order by s.id) as sources from app_private.question_sources s join unnest($1::uuid[],$2::integer[]) as requested(id,version) on requested.id=s.question_id and requested.version=s.version group by s.question_id,s.version`,[session.questions.map(q=>q.questionId),session.questions.map(q=>q.questionVersion)]);
+ const byId=new Map(rows.rows.map(r=>[String(r.question_id)+':'+String(r.version),candidateSources(r.sources)]));
+ return {...session,questionSources:Object.fromEntries(session.questions.map(q=>[q.questionId,byId.get(q.questionId+':'+q.questionVersion)??[]]))};
+}
 /**
  * Dedicated persistence for the initial diagnostic. The full answer key stays
  * in the server-only JSON snapshot; only the projected delivery leaves this repo.
@@ -194,7 +202,7 @@ export function createNeonCandidateDiagnosticSessionRepository(pool: DiagnosticP
           "select question_id, selected_option_id from app_private.candidate_diagnostic_answers where session_id = $1::uuid and candidate_id = $2::uuid order by answered_at, id",
           [session.rows[0].id, candidateId]
         );
-        return mapSession(session.rows[0], parseAnswers(answers.rows));
+        return await completedSources(client,mapSession(session.rows[0], parseAnswers(answers.rows)));
       } finally { client.release(); }
     },
 
@@ -268,7 +276,7 @@ export function createNeonCandidateDiagnosticSessionRepository(pool: DiagnosticP
             order by answered_at, id`,
           [sessionId, candidateId]
         );
-        return mapSession(session.rows[0], parseAnswers(answers.rows));
+        return await completedSources(client,mapSession(session.rows[0], parseAnswers(answers.rows)));
       } finally {
         client.release();
       }

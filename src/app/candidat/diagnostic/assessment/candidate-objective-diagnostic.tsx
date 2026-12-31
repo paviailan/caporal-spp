@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import {ContentSources} from "../../components/content-sources";
+import {ContentReportButton} from "../../components/content-report-button";
 import type { CandidateDiagnosticSession } from "@/auth/neon-candidate-diagnostic-session-repository";
 import { getTrackPedagogicalCatalog } from "@/planning/catalog";
 
@@ -62,7 +64,7 @@ export function CandidateObjectiveDiagnostic() {
           <small>Tu peux quitter cette page et reprendre tes réponses plus tard.</small>
         </div>
         {current ? <>
-          <h2>{current.prompt}</h2>
+          <h2>{current.prompt}</h2><ContentReportButton key={session.id+":"+current.questionId} target={{kind:"diagnostic-question",sessionId:session.id,questionId:current.questionId}}/>
           <div className="qcmOptions" role="group" aria-label="Choisir une réponse">
             {current.options.map((option, i) => <button key={option.id} type="button" className={"qcmOption" + (selected === option.id ? " selected" : "")}
               disabled={busy} aria-pressed={selected === option.id} onClick={() => setSelected(option.id)}><span>{String.fromCharCode(65 + i)}</span>{option.text}</button>)}
@@ -86,6 +88,7 @@ export function CandidateObjectiveDiagnostic() {
             <li key={item.objectiveId}><span><strong>{objectiveTitles.get(item.objectiveId) ?? item.objectiveId}</strong><small>{item.evidence === "insufficient" ? "Indication fragile : moins de deux réponses" : "Indication initiale"}</small></span><strong>{item.correctCount}/{item.answeredCount}</strong></li>)}
         </ul>
         <div className="diagnosticReadinessLinks"><Link className="primaryLink" href="/candidat/programme">Consulter mon programme</Link><button className="secondaryLink" disabled={busy} type="button" onClick={() => void perform({ action: "start" })}>Refaire un diagnostic</button></div>
+        <details><summary>Signaler une question du diagnostic</summary>{session.questions.map(q=><div key={q.questionId} className="qcmCard"><p>{q.prompt}</p><ContentSources sources={session.questionSources?.[q.questionId]} label="Sources de cette question"/><ContentReportButton target={{kind:"diagnostic-question",sessionId:session.id,questionId:q.questionId}}/></div>)}</details>
         <p className="onboardingHint">{session.preparationId && session.catalogVersion
           ? "Les résultats peuvent guider les priorités de ta prochaine proposition, en complément de l’auto-positionnement. Ton planning actif reste inchangé tant que tu n’as pas approuvé la proposition."
           : "Ce diagnostic a été réalisé avant la liaison à une préparation. Tu peux conserver ton bilan ; refais un diagnostic pour orienter une nouvelle proposition."}</p>

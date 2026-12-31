@@ -110,3 +110,6 @@ Page candidat mobile, choix multiples avec confirmation serveur, chrono et repri
 
 ### Généralisation des examens originaux SPV (0025)
 Modèle, moteur, interface et publication compatibles avec lecture + compétences équipier en deux fois 60 min, expertise SPV humaine qualifiée obligatoire en troisième étape. Aucun vrai sujet SPV importé dans cette tranche ; le classique et ses deux relectures restent inchangés.
+
+### Références et signalements étendus (0026)
+La référence exacte d'une version de QCM est désormais visible dans sa correction (y compris les contenus originaux sans lien externe). Les séries nouvelles conservent leurs références avec l'instantané, le diagnostic affiche les références après clôture, le sujet blanc affiche ses références après remise. Le signalement est accessible dès la question et dans le corrigé, sur les fiches, les annales, les thèmes d'oral et les règles sportives. Les retours sont privés, attachés à la version et à la voie vérifiées par le serveur ; le candidat retrouve son historique, les éditeurs disposent d'une file distincte et peuvent clôturer avec une réponse motivée, sans modifier ou publier automatiquement un contenu. Le processus de validation qualifiée reste distinct des signalements. Migration et attribution de privilèges sur la prévisualisation isolée avant livraison.

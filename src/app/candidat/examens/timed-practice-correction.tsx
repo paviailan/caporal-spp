@@ -1,3 +1,5 @@
+import {ContentReportButton} from "../components/content-report-button";
+import { ContentSources } from "../components/content-sources";
 import type { TimedPracticeResult } from "@/planning/candidate-timed-practice";
 
 export function TimedPracticeCorrection({result}: {result:TimedPracticeResult}) {
@@ -12,7 +14,7 @@ export function TimedPracticeCorrection({result}: {result:TimedPracticeResult}) 
       <strong style={{whiteSpace:"pre-wrap"}}>{q.prompt}</strong>
       <p>{q.status==="correct"?"Correct":q.status==="incorrect"?"Incorrect":q.status==="invalidated"?"Neutralisée":"Sans réponse"}</p>
       <p>Ton choix : {q.options.find(o=>o.id===q.selectedOptionId)?.text ?? "Aucun"}</p>
-      {q.correctOptionId && <p>Réponse attendue : {q.options.find(o=>o.id===q.correctOptionId)?.text}</p>}<p>{q.explanation}</p>
+      {q.correctOptionId && <p>Réponse attendue : {q.options.find(o=>o.id===q.correctOptionId)?.text}</p>}<p>{q.explanation}</p><ContentSources sources={q.sources}/><ContentReportButton key={result.sessionId+":"+q.questionId} target={{kind:"timed-question",sessionId:result.sessionId,questionId:q.questionId}}/>
     </li>)}</ul>
   </>;
 }

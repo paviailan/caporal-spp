@@ -4,6 +4,7 @@ import Link from "next/link";
 import {useRouter} from "next/navigation";
 import type {LessonCandidateWorkspace} from "@/planning/lessons";
 import {getTrackPedagogicalCatalog} from "@/planning/catalog";
+import {ContentReportButton} from "../components/content-report-button";
 import {LessonContentView} from "./lesson-content";
 const endpoint="/api/candidate/lessons";
 export function LessonLibrary(){
@@ -38,7 +39,7 @@ export function LessonLibrary(){
     <label>Chapitre<select aria-label="Chapitre" value={chapter} disabled={busy} onChange={event=>select(event.target.value)}><option value="">Tous les chapitres</option>{workspace.chapters.map(c=><option key={c.chapterId} value={c.chapterId}>{c.title} · {c.available?"Disponible":"En préparation"}</option>)}</select></label>
     {selected&&selected.chapterId===chapter?<>
       <h3>Objectifs du chapitre</h3><ul className="weeklySuggestions">{objectiveLabels?.map((t,i)=><li key={i}>{t}</li>)}</ul>
-      {selected.lesson?<LessonContentView content={selected.lesson.content}/>:<p><strong>Fiche en préparation.</strong> Le cours n'est pas encore publié. Tu peux consulter les QCM disponibles pour ce chapitre.</p>}
+      {selected.lesson?<><LessonContentView content={selected.lesson.content}/><ContentReportButton key={selected.lesson.id} target={{kind:"lesson",lessonId:selected.lesson.id}} label="Signaler une erreur dans cette fiche"/></>:<p><strong>Fiche en préparation.</strong> Le cours n'est pas encore publié. Tu peux consulter les QCM disponibles pour ce chapitre.</p>}
       <Link href={"/candidat/qcm?chapter="+encodeURIComponent(chapter)} className="secondaryLink">M'entraîner aux QCM de ce chapitre</Link>
       <button type="button" className="secondaryLink" disabled={busy} onClick={()=>select("")}>Revenir à la bibliothèque</button>
     </>:!busy&&<>

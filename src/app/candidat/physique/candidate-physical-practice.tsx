@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
+import {ContentReportButton} from "../components/content-report-button";
 import {useRouter} from "next/navigation";
 import {physicalMeasureLabel,type PhysicalKind,type PhysicalWorkspace} from "@/planning/physical-practice";
 import {PhysicalAgenda} from "./physical-agenda";
@@ -52,8 +53,8 @@ export function CandidatePhysicalPractice(){
     </section>
     {workspace&&<section className="qcmCard objectiveDiagnostic">
       <h2>Les trois épreuves nationales</h2>
-      <ol className="weeklySuggestions">{workspace.format.events.map(e=><li key={e.kind}><strong>{e.title}</strong><p>{e.description}</p></li>)}</ol>
-      <p>{workspace.format.notice}</p><p>Références réglementaires vérifiées le 31/12/2026 :</p>
+      <ol className="weeklySuggestions">{workspace.format.events.map(e=><li key={e.kind}><strong>{e.title}</strong><p>{e.description}</p><ContentReportButton target={{kind:"physical-format",resourceId:e.kind}}/></li>)}</ol>
+      <p>{workspace.format.notice}</p><ContentReportButton target={{kind:"physical-format",resourceId:"format"}} label="Signaler une erreur dans les règles nationales"/><p>Références réglementaires vérifiées le 31/12/2026 :</p>
       <ul className="weeklySuggestions">{workspace.format.sources.map(s=><li key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></li>)}</ul>
       <h3>S'entraîner en sécurité</h3>
       <p>Travaille progressivement selon ton niveau, avec récupération. Pour un parcours chargé, un test intense ou la natation chronométrée, fais-toi encadrer par un professionnel qualifié. Nage en bassin surveillé, sans apnée ni épreuve maximale en solitaire. Arrête-toi si tu te sens mal ou si une douleur apparaît.</p>

@@ -1,3 +1,4 @@
+import {candidateSources} from "../planning/content-source";
 import { randomUUID } from "node:crypto";
 import type { NeonCandidateClient, NeonCandidatePool } from "./neon-candidate-practice-repository";
 import { createTimedPracticeSession, getMockExamProgress, recordMockExamAnswer, submitMockExam, type MockExamSession, type TimedPracticeSubject } from "../planning/mock-exam-session";
@@ -27,7 +28,7 @@ function fromBank(row: Row): PrivateMockExamQuestionVersion {
     domainId: String(row.domain_id), chapterId: String(row.chapter_id), learningObjectiveId: String(row.learning_objective_id),
     prompt: String(row.prompt), explanation: String(row.explanation), correctOptionId: String(row.correct_option_id),
     estimatedSeconds: Number(row.estimated_seconds), difficulty: Number(row.difficulty) as 1|2|3|4,
-    status: "published", options: parse(row.options)
+    status: "published", options: parse(row.options), ...(row.sources==null?{}:{sources:candidateSources(row.sources)})
   };
 }
 async function finalize(client: NeonCandidateClient, session: MockExamSession, versions: PrivateMockExamQuestionVersion[], now: string) {
@@ -171,7 +172,8 @@ export function createNeonCandidateTimedPracticeRepository(pool: NeonCandidatePo
             where q.track_id=$1 and q.status='published' and (q.domain_id='text-document')=$2
           ), selected as (select * from choices order by chapter_rank,random() limit $3)
           select s.*, (select jsonb_agg(jsonb_build_object('id',o.id,'text',o.option_text) order by random())
-            from app_private.question_options o where o.question_id=s.id and o.version=s.version) as options from selected s`,
+            from app_private.question_options o where o.question_id=s.id and o.version=s.version) as options,
+            (select coalesce(jsonb_agg(jsonb_build_object('title',r.title,'issuer',r.issuer,'reference',r.reference,'url',r.url,'verifiedAt',r.verified_at::text,'type',r.source_type) order by r.id),'[]'::jsonb) from app_private.question_sources r where r.question_id=s.id and r.version=s.version) as sources from selected s`,
             [track, action.subject === "reading", selected.questionCount]);
           if (bank.rows.length !== selected.questionCount) throw new TimedPracticeError(409,"La banque publiée a changé. Actualise la page.");
           const versions = bank.rows.map(fromBank);

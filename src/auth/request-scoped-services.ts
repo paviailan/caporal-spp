@@ -1,3 +1,5 @@
+import {createContentReportService} from "../planning/content-report-service";
+import {createNeonContentReportRepository} from "./neon-content-report-repository";
 import {createCandidateFullMockService} from "../planning/candidate-full-mock-service";
 import {createNeonCandidateFullMockRepository} from "./neon-candidate-full-mock-repository";
 import {createCandidateAnnaleService} from "../planning/candidate-annale-service";
@@ -83,6 +85,7 @@ export function createRequestScopedServices(input: {
     candidateLessonService: createCandidateLessonService({ authenticator, repository: createNeonLessonRepository(input.pool) }),
     candidatePhysicalPracticeService: createCandidatePhysicalPracticeService({ authenticator, repository: createNeonCandidatePhysicalPracticeRepository(input.pool) }),
     candidateOralPracticeService: createCandidateOralPracticeService({ authenticator, repository: createNeonCandidateOralPracticeRepository(input.pool) }),
+    contentReportService:createContentReportService({authenticator,repository:createNeonContentReportRepository(input.pool)}),
     candidateFullMockService: createCandidateFullMockService({authenticator,repository:createNeonCandidateFullMockRepository(input.pool)}),
     candidateAnnaleService: createCandidateAnnaleService({authenticator,repository:createNeonCandidateAnnaleRepository(input.pool)}),
     candidateTimedPracticeService: createCandidateTimedPracticeService({ authenticator, repository: createNeonCandidateTimedPracticeRepository(input.pool) }),

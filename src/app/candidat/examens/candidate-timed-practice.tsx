@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import {ContentReportButton} from "../components/content-report-button";
 import { useRouter } from "next/navigation";
 import type { TimedPracticeWorkspace } from "@/planning/candidate-timed-practice";
 import { TimedPracticeCorrection } from "./timed-practice-correction";
@@ -82,7 +83,7 @@ export function CandidateTimedPractice() {
           <small>Le temps continue même si tu quittes la page. Tu peux modifier tes choix avant la fin.</small>
         </div>
         <h3>Question {index+1}/{questions.length}</h3>
-        <p style={{whiteSpace:"pre-wrap"}}>{question.prompt}</p>
+        <p style={{whiteSpace:"pre-wrap"}}>{question.prompt}</p><ContentReportButton key={session.id+":"+question.id} target={{kind:"timed-question",sessionId:session.id,questionId:question.id}}/>
         <div className="qcmOptions" role="group" aria-label="Choisir une réponse">
           {question.options.map((o,i)=><button key={o.id} type="button" className={"qcmOption"+(session.answers[question.id]===o.id?" selected":"")}
             aria-pressed={session.answers[question.id]===o.id} disabled={busy||remaining===0}

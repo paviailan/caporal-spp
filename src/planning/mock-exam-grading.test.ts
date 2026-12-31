@@ -69,6 +69,15 @@ describe("deferred mock exam grading", () => {
     expect(result.answers[2].explanation).toContain("Aucune réponse enregistrée");
   });
 
+  it("returns exact version source references only after submission, never for a neutralized question",()=>{
+    const {session,privateQuestions}=submitWithAnswers([["TEXT-1","B"]]);
+    const source={title:"Synthetic",reference:"Page 2",url:"https://example.test/a"};
+    const versions=privateQuestions.map(q=>({...q,sources:[source]}));
+    const result=gradeMockExamSession({session,privateQuestionVersions:versions,invalidatedQuestions:[{questionId:"MATH-1",version:1,reason:"retired"}]});
+    expect(result.answers[0].sources).toEqual([source]);expect(result.answers[1].sources).toBeUndefined();expect(result.answers[2].sources).toEqual([source]);
+    expect(JSON.stringify(session)).not.toContain(source.url);
+  });
+
   it("calculates part, domain and chapter breakdowns", () => {
     const { session, privateQuestions, textPart, mathPart } = submitWithAnswers([
       ["TEXT-1", "B"], ["MATH-1", "B"]

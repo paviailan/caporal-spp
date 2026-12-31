@@ -1,3 +1,4 @@
+import {candidateSources} from "../planning/content-source";
 import {randomUUID} from "node:crypto";
 import type {NeonCandidatePool,NeonCandidateClient} from "./neon-candidate-practice-repository";
 import {validateFullMockDraft,type FullMockDraft,type FullMockPartId,type MockPartDraft,type MockOptionId} from "../planning/full-mock-subject";
@@ -110,10 +111,11 @@ export function createNeonCandidateFullMockRepository(pool:NeonCandidatePool){
     const previous=await c.query(`select ${fields} ${table} and id=$4::uuid and status in ('submitted','expired')`,[...scope,recent[0].id]);
     if(previous.rows[0])closed=mapSession(previous.rows[0]);
    }
+   const references=!active&&closed&&closed.result?await c.query(`select d.content->'sources' as sources from app_private.full_mock_subject_drafts d join app_private.full_mock_subject_publications p on p.subject_id=d.subject_id and p.version=d.version and p.track=d.track where d.track=$1 and d.subject_id=$2 and d.version=$3`,[track,closed.subjectId,closed.version]):null;
    const clock=await c.query("select clock_timestamp() as server_time");const now=iso(clock.rows[0].server_time);
    await c.query("commit");
    // While a timer is active, avoid surfacing any previous correction in the same workspace.
-   return {preparationId,track:track as ExamTrack,subjects,current:active?projectFullMockSession(active,now):null,recent,result:!active&&closed&&closed.result?{session:summarizeFullMock(closed),correction:closed.result}:null};
+   return {preparationId,track:track as ExamTrack,subjects,current:active?projectFullMockSession(active,now):null,recent,result:!active&&closed&&closed.result?{session:summarizeFullMock(closed),correction:closed.result,sources:candidateSources(references?.rows[0]?.sources)}:null};
   }catch(e){try{await c.query("rollback")}catch{/* original error */}throw e;}finally{c.release();}
  }};
 }

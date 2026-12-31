@@ -1,3 +1,4 @@
+import {candidateSources,type ContentSource} from "./content-source";
 import type { ExamTrack } from "./types";
 import type { MockExamSession } from "./mock-exam-session";
 import type { PracticeAttempt, PublishedPracticeQuestion } from "./practice-session";
@@ -7,6 +8,7 @@ export interface PrivateMockExamQuestionVersion extends PublishedPracticeQuestio
   learningObjectiveId: string;
   prompt: string;
   estimatedSeconds: number;
+  sources?:ContentSource[];
   options: { id: string; text: string }[];
 }
 
@@ -29,6 +31,7 @@ export interface MockExamAnswerReview {
   correctOptionId: string | null;
   status: MockExamAnswerStatus;
   explanation: string;
+  sources?:ContentSource[];
 }
 
 export interface MockExamBreakdown {
@@ -291,7 +294,8 @@ export function gradeMockExamSession(input: {
         selectedOptionId,
         correctOptionId,
         status,
-        explanation
+        explanation,
+        ...(invalidationReason||!authoritative.sources?{}:{sources:candidateSources(authoritative.sources)})
       };
       answers.push(review);
       addBreakdown(partBreakdowns, part.id, part.title, status);

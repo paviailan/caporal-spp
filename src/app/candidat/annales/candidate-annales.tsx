@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
+import {ContentReportButton} from "../components/content-report-button";
 import {useRouter} from "next/navigation";
 import {annalePartAllowed,ANNALE_MINUTES,ANNALE_CALCULATOR_LABELS,type AnnaleResource,type AnnaleWorkspace} from "@/planning/official-annales";
 import type {AnnaleAction} from "@/auth/neon-candidate-annale-repository";
@@ -74,13 +75,13 @@ export function CandidateAnnales({preferredPart}:{preferredPart?:string}){
     <h3>{set.year} · {set.organizer}</h3>
     <p>{set.parts.filter(p=>finishedIds.has(p.id)).length}/2 chronomètre(s) clôturé(s) dans les 30 derniers. Pas une validation de réussite.</p>
     <ul className="weeklySuggestions">{set.parts.filter(p=>selected==="all"||p.part===selected).map(part=><li key={part.id}><strong>{part.title}</strong><p>{part.durationMinutes} min · coefficient réglementaire 1</p><p>{ANNALE_CALCULATOR_LABELS[part.calculator]} (consigne de cette annale).</p>
-      <a href={part.url} target="_blank" rel="noreferrer">Sujet officiel (PDF)</a>
+      <a href={part.url} target="_blank" rel="noreferrer">Sujet officiel (PDF)</a><ContentReportButton target={{kind:"annale",resourceId:part.id}} label="Signaler une erreur ou un lien"/>
       <div className="assessmentActions"><button className="secondaryLink" disabled={busy||active||!!confirm} onClick={()=>setConfirm(part)}>Préparer le chronomètre</button></div>
     </li>)}</ul>
    </div>)}
    <p><a href={catalogue.publisherIndex} target="_blank" rel="noreferrer">Consulter la page officielle CDG AURA</a></p>
   </section>}
-  {catalogue&&<section className="qcmCard objectiveDiagnostic"><h2>Notes de cadrage et rapports de jury</h2><p>Documents de préparation et retours des organisateurs. Une note de cadrage est indicative ; un rapport de jury concerne sa session.</p><ul className="weeklySuggestions">{catalogue.references.map(r=><li key={r.id}><a href={r.url} target="_blank" rel="noreferrer">{r.title}</a></li>)}</ul></section>}
+  {catalogue&&<section className="qcmCard objectiveDiagnostic"><h2>Notes de cadrage et rapports de jury</h2><p>Documents de préparation et retours des organisateurs. Une note de cadrage est indicative ; un rapport de jury concerne sa session.</p><ul className="weeklySuggestions">{catalogue.references.map(r=><li key={r.id}><a href={r.url} target="_blank" rel="noreferrer">{r.title}</a><ContentReportButton target={{kind:"annale",resourceId:r.id}}/></li>)}</ul></section>}
   {workspace&&<section className="qcmCard objectiveDiagnostic"><h2>Historique · 30 derniers chronomètres</h2>
    {workspace.recent.length===0?<p>Aucun chronomètre clôturé.</p>:<ul className="homeSessions">{workspace.recent.map(s=><li key={s.id}><span>{s.resource.year} · {s.resource.title}<small>{s.resource.organizer} · {s.finishedAt&&date(s.finishedAt)} · {s.status==="expired"?"Temps écoulé":"Arrêt déclaré"}</small></span><strong>{time(Math.floor((Date.parse(s.finishedAt!)-Date.parse(s.startedAt))/1000))}</strong></li>)}</ul>}
    <Link href="/candidat/programme" className="secondaryLink">Renseigner mon programme manuellement</Link>

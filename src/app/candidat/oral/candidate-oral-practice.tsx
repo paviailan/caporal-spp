@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
+import {ContentReportButton} from "../components/content-report-button";
 import {useRouter} from "next/navigation";
 import {ORAL_CRITERIA,type OralAssessment,type OralLevel,type OralWorkspace,type OralTopicId} from "@/planning/oral-practice";
 import type {OralAction} from "@/auth/neon-candidate-oral-practice-repository";
@@ -52,7 +53,7 @@ export function CandidateOralPractice({preferredTopicId}:{preferredTopicId?:Oral
       <p className="eyebrow">ADMISSION · PRÉPARATION</p><h1>Préparer mon oral</h1>
       {workspace&&<><h2>Le format réglementaire</h2><p>{workspace.format.durationMinutes} minutes d'entretien individuel, avec une présentation de {workspace.format.presentationMaxMinutes} minutes au plus. Coefficient {workspace.format.coefficient}. Le jury s'appuie sur une fiche individuelle.</p>
         <p>{workspace.format.purpose} Consulte également les instructions de ton organisateur.</p>
-        <a href={workspace.format.source.url} target="_blank" rel="noreferrer">Décret du 30 novembre 2020, article 4</a></>}
+        <a href={workspace.format.source.url} target="_blank" rel="noreferrer">Décret du 30 novembre 2020, article 4</a><ContentReportButton target={{kind:"oral-topic",resourceId:"format"}}/></>}
       <p>Cette simulation est un entraînement autonome. Aucun audio n'est enregistré, aucune IA n'évalue ta voix, aucun score de jury n'est calculé.</p>
       {error&&<div role="alert" className="authError">{error} <button type="button" className="secondaryLink" disabled={busy} onClick={()=>void refresh()}>Actualiser</button></div>}
       {!workspace&&!error&&<p role="status">Chargement…</p>}
@@ -60,7 +61,7 @@ export function CandidateOralPractice({preferredTopicId}:{preferredTopicId?:Oral
     {workspace&&<section className="qcmCard objectiveDiagnostic" id="simulation">
       <p className="eyebrow">SIMULATION GUIDÉE NON OFFICIELLE</p>
       {active&&current&&session?<>
-        <h2>{session.topic.title}</h2>{suggested&&suggested.id!==session.topic.id&&<p role="status">Une simulation est déjà en cours. Le thème prévu ({suggested.title}) reste accessible ensuite ; aucun changement automatique.</p>}<div className="assessmentProgress">
+        <h2>{session.topic.title}</h2><ContentReportButton key={session.topic.id} target={{kind:"oral-topic",resourceId:session.topic.id}}/>{suggested&&suggested.id!==session.topic.id&&<p role="status">Une simulation est déjà en cours. Le thème prévu ({suggested.title}) reste accessible ensuite ; aucun changement automatique.</p>}<div className="assessmentProgress">
           <strong role="timer" aria-label="Temps total restant">{displayTime(remaining)}</strong><small>Temps total restant</small>
           <strong>{current.phase==="presentation"?"Présentation":"Entretien guidé"} · {displayTime(phaseRemaining)}</strong>
           <progress aria-label="Temps écoulé" value={workspace.format.durationMinutes*60-remaining} max={workspace.format.durationMinutes*60}/>
@@ -79,13 +80,13 @@ export function CandidateOralPractice({preferredTopicId}:{preferredTopicId?:Oral
         {session&&<><h2>Dernière simulation : {session.topic.title}</h2>
           <p>{session.status==="expired"?"Temps écoulé":"Séance terminée"} · {session.finishedAt&&formatDate(session.finishedAt)}</p>
           <h3>Mon auto-évaluation</h3><p>Ce bilan repose uniquement sur ton ressenti, pas sur une notation officielle. Renseigne tes quatre axes sans saisir de données personnelles.</p>
-          {session.assessment?<ul className="weeklySuggestions">{ORAL_CRITERIA.map(c=><li key={c.id}><strong>{c.title} : {levels[session.assessment![c.id]]}</strong><p>{c.tip}</p></li>)}</ul>:
+          {session.assessment?<ul className="weeklySuggestions">{ORAL_CRITERIA.map(c=><li key={c.id}><strong>{c.title} : {levels[session.assessment![c.id]]}</strong><p>{c.tip}</p><ContentReportButton target={{kind:"oral-topic",resourceId:c.id}}/></li>)}</ul>:
             <><div className="qcmOptions">{ORAL_CRITERIA.map(c=><label key={c.id}><strong>{c.title}</strong><p>{c.question}</p><select aria-label={c.title} value={assessment[c.id]??""} onChange={event=>setAssessment(previous=>({...previous,[c.id]:event.target.value as OralLevel}))}><option value="">Choisir un niveau</option>{Object.entries(levels).map(([v,label])=><option key={v} value={v}>{label}</option>)}</select><small>{c.tip}</small></label>)}</div>
             <button type="button" className="primaryLink" disabled={busy||!complete} onClick={()=>void refresh({action:"assess",sessionId:session.id,assessment:assessment as OralAssessment})}>Enregistrer mon auto-évaluation</button></>}
         </>}
         <h2>Choisir un thème</h2><p>15 minutes au total. Le chronomètre commence dès que tu démarres.</p>
         {session&&!session.assessment&&<small>Tu peux aussi passer l'auto-évaluation et commencer une autre séance.</small>}
-        {orderedTopics.map(topic=><div key={topic.id} className="qcmCard">{topic.id===suggested?.id&&<p className="eyebrow">THÈME PRÉVU AU PLANNING</p>}<h3>{topic.title}</h3><p>Présentation puis quatre questions d'entretien guidé.</p><button type="button" className="primaryLink" disabled={busy} onClick={()=>void refresh({action:"start",topicId:topic.id})}>Démarrer : {topic.title}</button></div>)}
+        {orderedTopics.map(topic=><div key={topic.id} className="qcmCard">{topic.id===suggested?.id&&<p className="eyebrow">THÈME PRÉVU AU PLANNING</p>}<h3>{topic.title}</h3><p>Présentation puis quatre questions d'entretien guidé.</p><ContentReportButton target={{kind:"oral-topic",resourceId:topic.id}}/><button type="button" className="primaryLink" disabled={busy} onClick={()=>void refresh({action:"start",topicId:topic.id})}>Démarrer : {topic.title}</button></div>)}
       </>}
     </section>}
     {workspace&&<section className="qcmCard objectiveDiagnostic"><h2>Dernières simulations</h2>

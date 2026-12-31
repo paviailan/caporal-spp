@@ -1,6 +1,8 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
+import {ContentReportButton} from "../components/content-report-button";
+import { ContentSources } from "../components/content-sources";
 import {useRouter} from "next/navigation";
 import type {FullMockWorkspace,FullMockSessionView,FullMockSubjectCard,FullMockSummary} from "@/planning/full-mock-session";
 import type {FullMockAction} from "@/auth/neon-candidate-full-mock-repository";
@@ -29,6 +31,8 @@ function FullMockCorrection({outcome}:{outcome:NonNullable<FullMockWorkspace["re
    <p>Ton choix : {q.selectedOptionIds.join(", ")||"Aucun"}</p><p>Réponse attendue : {q.correctOptionIds.join(", ")}</p>
    <ul>{q.options.map(o=><li key={o.id}>{o.id}. {o.text}{q.correctOptionIds.includes(o.id)?" · Correct":""}{q.selectedOptionIds.includes(o.id)?" · Ton choix":""}</li>)}</ul>
    <p className="fullMockText">{q.explanation}</p>
+   <ContentSources sources={outcome.sources} label="Références du sujet (voir le corrigé pour la référence précise)"/>
+   <ContentReportButton key={session.id+":"+q.id} target={{kind:"mock-question",sessionId:session.id,questionId:q.id}}/>
   </details>)}
  </section>;
 }
@@ -137,7 +141,7 @@ function ActiveMock({session,remaining,index,setIndex,locked,busy,error,confirmE
    <div className="assessmentProgress"><strong>{progress.answered}/{questions.length} questions répondues · {progress.unanswered} sans réponse</strong><progress aria-label="Questions répondues" value={progress.answered} max={questions.length}/></div>
    <p className="fullMockText">{session.part.instructions}</p>
    {session.part.documents.length>0&&<details className="fullMockDossier" open><summary>Dossier de lecture</summary>{session.part.documents.map(d=><article key={d.id}><h3>{d.title}</h3><p className="fullMockText">{d.text}</p></article>)}</details>}
-   <h3>Question {position+1}/{questions.length}</h3><p className="fullMockText">{q.prompt}</p>
+   <h3>Question {position+1}/{questions.length}</h3><p className="fullMockText">{q.prompt}</p><ContentReportButton key={session.id+":"+q.id} target={{kind:"mock-question",sessionId:session.id,questionId:q.id}}/>
    <small>Sélectionne toutes les propositions exactes. Chaque choix est enregistré sur le serveur.</small>
    <div className="qcmOptions fullMockOptions" role="group" aria-label="Choisir les réponses">
     {q.options.map(o=><button type="button" key={o.id} aria-pressed={selected.includes(o.id)} className={"qcmOption"+(selected.includes(o.id)?" selected":"")} disabled={locked} onClick={()=>answer(q.id,toggledMockChoice(selected,o.id))}><span>{o.id}</span>{o.text}{selected.includes(o.id)&&<strong className="fullMockCheck" aria-hidden="true">✓</strong>}</button>)}

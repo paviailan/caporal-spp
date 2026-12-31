@@ -1,3 +1,4 @@
+import {candidateSources,type ContentSource} from "../planning/content-source";
 import type { LearningErrorCategory } from "../planning/assessment";
 import type { QuestionReportCategory } from "../planning/question-reports";
 import type { ExamTrack } from "../planning/types";
@@ -52,7 +53,7 @@ export interface CandidatePracticeAnswer {
   correct: boolean;
   answeredAt: string;
   errorCategory?: LearningErrorCategory;
-  correction: { correctOptionId: string; explanation: string };
+  correction: { correctOptionId: string; explanation: string; sources?: ContentSource[] };
 }
 export interface CandidateQuestionReport {
   id: string;
@@ -178,7 +179,8 @@ function mapAnswer(row: Row): CandidatePracticeAnswer {
     ...(typeof errorCategory === "string" ? { errorCategory: errorCategory as LearningErrorCategory } : {}),
     correction: {
       correctOptionId: requiredString(row, "correct_option_id"),
-      explanation: requiredString(row, "explanation")
+      explanation: requiredString(row, "explanation"),
+      ...(row.sources==null?{}:{sources:candidateSources(row.sources)})
     }
   };
 }
@@ -375,6 +377,7 @@ export function createNeonCandidatePracticeRepository(pool: NeonCandidatePool): 
           `select pa.id as attempt_id, pa.question_id, pa.question_version, q.track_id,
                   q.chapter_id, pa.session_id, pa.selected_option_id, pa.is_correct,
                   pa.answered_at, pa.error_category, qv.correct_option_id, qv.explanation,
+                  (select coalesce(jsonb_agg(jsonb_build_object('title',s.title,'issuer',s.issuer,'reference',s.reference,'url',s.url,'verifiedAt',s.verified_at::text,'type',s.source_type) order by s.id),'[]'::jsonb) from app_private.question_sources s where s.question_id=qv.question_id and s.version=qv.version) as sources,
                   iq.delivery_token
              from app_private.practice_attempts pa
              join app_private.issued_questions iq on iq.id = pa.issued_question_id
@@ -421,8 +424,9 @@ export function createNeonCandidatePracticeRepository(pool: NeonCandidatePool): 
         }
 
         const versionResult = await client.query(
-          `select correct_option_id, explanation from app_private.question_versions
-            where question_id = $1::uuid and version = $2`,
+          `select correct_option_id, explanation,
+            (select coalesce(jsonb_agg(jsonb_build_object('title',s.title,'issuer',s.issuer,'reference',s.reference,'url',s.url,'verifiedAt',s.verified_at::text,'type',s.source_type) order by s.id),'[]'::jsonb) from app_private.question_sources s where s.question_id=qv.question_id and s.version=qv.version) as sources
+            from app_private.question_versions qv where question_id = $1::uuid and version = $2`,
           [delivery.question_id, delivery.question_version]
         );
         const version = versionResult.rows[0];
@@ -458,7 +462,7 @@ export function createNeonCandidatePracticeRepository(pool: NeonCandidatePool): 
           track_id: delivery.track_id,
           chapter_id: delivery.chapter_id,
           correct_option_id: version.correct_option_id,
-          explanation: version.explanation
+          explanation: version.explanation, sources: version.sources
         });
       });
     },

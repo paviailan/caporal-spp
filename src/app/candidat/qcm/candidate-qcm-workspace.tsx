@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { getTrackPedagogicalCatalog } from "@/planning/catalog";
+import { ContentSources } from "../components/content-sources";
+import type {ContentSource} from "@/planning/content-source";
 import { authClient } from "@/auth/auth-client";
 
 type Track = "external-classic" | "external-spv";
@@ -18,7 +20,7 @@ type IssuedQuestion = {
 };
 type AnswerResult = {
   correct: boolean;
-  correction: { correctOptionId: string; explanation: string };
+  correction: { correctOptionId: string; explanation: string; sources?:ContentSource[] };
 };
 type SessionSummary = {
   id: string; track: Track; status: "active" | "completed" | "abandoned";
@@ -359,18 +361,19 @@ export function CandidateQcmWorkspace() {
                 ))}
               </div>
               {!answer ? (
-                <button className="primaryLink qcmAction" type="button" onClick={submitAnswer} disabled={!selected || loading}>{loading ? "Enregistrement…" : "Valider ma réponse"}</button>
+                <div className="qcmCorrectionActions"><button className="reportOpenButton" type="button" onClick={() => setReportOpen(value => !value)}>⚑ Signaler un problème</button><button className="primaryLink qcmAction" type="button" onClick={submitAnswer} disabled={!selected || loading}>{loading ? "Enregistrement…" : "Valider ma réponse"}</button></div>
               ) : (
                 <div className={`qcmCorrection ${answer.correct ? "isCorrect" : "isIncorrect"}`} role="status">
                   <strong>{answer.correct ? "Bonne réponse !" : "Ce n’est pas la bonne réponse."}</strong>
                   <p>{answer.correction.explanation}</p>
+                  <ContentSources sources={answer.correction.sources}/>
                   <div className="qcmCorrectionActions">
                     <button className="reportOpenButton" type="button" onClick={() => setReportOpen(value => !value)}>⚑ Signaler un problème</button>
                     <button className="primaryLink qcmAction" type="button" onClick={() => loadNextQuestion()} disabled={loading}>Question suivante</button>
                   </div>
                 </div>
               )}
-              {reportOpen && answer && !reportSent && (
+              {reportOpen && !reportSent && (
                 <form className="reportForm" onSubmit={submitReport}>
                   <label htmlFor="live-report-category">Nature du problème</label>
                   <select id="live-report-category" value={reportCategory} onChange={event => setReportCategory(event.target.value as typeof reportCategory)}>

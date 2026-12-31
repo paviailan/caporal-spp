@@ -15,6 +15,7 @@ function fixture(track="external-classic",published=true,subject=draft){
   else if(text.includes("from app_private.candidate_preparations"))rows=[{id:prep,track}];
   else if(text.includes("as server_time"))rows=[{server_time:now}];
   else if(text.startsWith("select p.subject_id")){if(published&&track===subject.track)rows=[{subject_id:subject.id,version:1,title:subject.title,parts:subject.parts.map(p=>({id:p.id,title:p.title,durationMinutes:60,questionCount:p.questions.length}))}];}
+  else if(text.startsWith("select d.content->'sources'")){if(track===subject.track&&values?.[1]===subject.id&&values?.[2]===subject.version)rows=[{sources:subject.sources}];}
   else if(text.startsWith("select d.content")){if(published&&track===subject.track&&(values?.length===1||values?.[1]===subject.id&&values?.[2]===1))rows=[{content:subject}];}
   else if(text.startsWith("insert into app_private.candidate_full_mock_sessions")){
    expect(values?.slice(0,3)).toEqual([candidate,prep,track]);
@@ -46,7 +47,7 @@ describe("candidate full mock persistence",()=>{
   await expect(f.repo.workspace(candidate,{action:"start",preparationId:prep,subjectId:draft.id,version:1,partId:"maths-qcm"})).rejects.toMatchObject({status:409});
   await expect(f.repo.workspace(candidate,{action:"result",preparationId:prep,sessionId:id})).rejects.toMatchObject({status:404});
   f.setNow(3610);w=await f.repo.workspace(candidate,{action:"answer",preparationId:prep,sessionId:id,questionId:"R01",selectedOptionIds:["B"]});
-  expect(w.current).toBeNull();expect(w.result?.session).toMatchObject({status:"expired",finishedAt:at(3600),points:1,total:25});expect(w.result?.correction.items[0].selectedOptionIds).toEqual(["A","C"]);
+  expect(w.current).toBeNull();expect(w.result?.session).toMatchObject({status:"expired",finishedAt:at(3600),points:1,total:25});expect(w.result?.correction.items[0].selectedOptionIds).toEqual(["A","C"]);expect(w.result?.sources).toHaveLength(draft.sources.length);
   w=await f.repo.workspace(candidate,{action:"start",preparationId:prep,subjectId:draft.id,version:1,partId:"maths-qcm"});
   const second=w.current!.id;expect(w.current!.part.id).toBe("maths-qcm");expect(w.result).toBeNull();
   w=await f.repo.workspace(candidate,{action:"submit",preparationId:prep,sessionId:id});expect(w.current!.id).toBe(second);expect(w.result).toBeNull();
