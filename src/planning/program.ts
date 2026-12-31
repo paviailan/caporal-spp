@@ -1,5 +1,6 @@
 import type { ChapterAssessment } from "./assessment";
 import type { ExamTrack } from "./types";
+import type { WeeklyAdaptation } from "./candidate-weekly-adaptation";
 
 export interface ProgramChapter {
   id: string;
@@ -60,6 +61,7 @@ export interface InitialProgram {
   unscheduledOralPracticeWeeks: number[];
   /** Optional provenance for candidate-generated snapshots; older plans have no metadata. */
   positioning?: { basis: "self-reported" | "mixed"; objectiveDiagnosticSessionId?: string };
+  weeklyAdaptation?: WeeklyAdaptation;
 }
 
 export interface MockExamPart {

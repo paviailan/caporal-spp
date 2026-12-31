@@ -6,7 +6,7 @@ import { authClient } from "@/auth/auth-client";
 import type { CandidatePreparation, CandidateProfile } from "@/planning/candidate-account";
 import type { CandidateProgramRecord, CandidateProgramSessionState } from "@/planning/candidate-program-service";
 import type { LearningProgress } from "@/planning/learning-progress";
-import { buildCandidateWeeklyReview } from "@/planning/candidate-weekly-review";
+import type { buildCandidateWeeklyReview } from "@/planning/candidate-weekly-review";
 import { getTrackPedagogicalCatalog } from "@/planning/catalog";
 
 type Account = { profile: CandidateProfile | null; activePreparation: CandidatePreparation | null };
@@ -28,6 +28,8 @@ export function CandidateHome() {
   const [account, setAccount] = useState<Account | null>(null);
   const [program, setProgram] = useState<Program | null>(null);
   const [progress, setProgress] = useState<LearningProgress | null>(null);
+  const [weeklyReview, setWeeklyReview] = useState<ReturnType<typeof buildCandidateWeeklyReview> | null>(null);
+  const [weeklyReviewUnavailable, setWeeklyReviewUnavailable] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errors, setErrors] = useState<string[]>([]);
   useEffect(() => {
@@ -38,9 +40,10 @@ export function CandidateHome() {
         if (!active) return;
         if (!profile.activePreparation) { router.replace("/candidat/onboarding"); return; }
         setAccount(profile);
-        const [plan, stats] = await Promise.allSettled([
+        const [plan, stats, review] = await Promise.allSettled([
           load<Program>("/api/candidate/program"),
-          load<LearningProgress>("/api/candidate/progress?track=" + profile.activePreparation.track)
+          load<LearningProgress>("/api/candidate/progress?track=" + profile.activePreparation.track),
+          load<ReturnType<typeof buildCandidateWeeklyReview> | null>("/api/candidate/program/weekly-review")
         ]);
         if (!active) return;
         if (plan.status === "rejected" && plan.reason?.message === "session-expired" || stats.status === "rejected" && stats.reason?.message === "session-expired") {
@@ -48,6 +51,8 @@ export function CandidateHome() {
         }
         if (plan.status === "fulfilled") setProgram(plan.value);
         if (stats.status === "fulfilled") setProgress(stats.value);
+        if (review.status === "fulfilled") setWeeklyReview(review.value);
+        else setWeeklyReviewUnavailable(true);
         setErrors([...(plan.status === "rejected" ? ["Programme indisponible."] : []), ...(stats.status === "rejected" ? ["Progression QCM indisponible."] : [])]);
       } catch (reason) {
         if (!active) return;
@@ -65,12 +70,6 @@ export function CandidateHome() {
   const upcoming = states.filter(state => state.scheduledDate > today && state.status === "pending").sort((a,b) => a.scheduledDate.localeCompare(b.scheduledDate)).slice(0,3);
   const chapterNames = new Map(preparation ? getTrackPedagogicalCatalog(preparation.track).domains.flatMap(domain => domain.chapters.map(chapter => [chapter.id, chapter.title] as const)) : []);
   const reviews = progress?.chapterAssessments.filter(chapter => chapter.isDue && chapter.validAttemptCount > 0).sort((a,b) => b.priorityScore - a.priorityScore).slice(0,3) ?? [];
-  let weeklyReview: ReturnType<typeof buildCandidateWeeklyReview> | null = null;
-  let weeklyReviewUnavailable = false;
-  if (preparation && program?.approved && progress) {
-    try { weeklyReview = buildCandidateWeeklyReview({ today, preparation, approved: program.approved, states, progress }); }
-    catch { weeklyReviewUnavailable = true; }
-  }
   const [signingOut, setSigningOut] = useState(false);
   async function signOut() {
     setSigningOut(true);
@@ -127,6 +126,7 @@ export function CandidateHome() {
           <p>{item.reason}</p><Link className="secondaryLink" href={`/candidat/qcm?chapter=${encodeURIComponent(item.chapterId)}`}>Travailler ce chapitre</Link>
         </li>)}</ul> : <p>Aucune révision supplémentaire proposée : pas de besoin mesuré non planifié ou pas de créneau libre suffisant.</p>}
         <small>Suggestions indicatives : aucune séance n'est ajoutée, déplacée ou supprimée automatiquement. Le planning actif reste inchangé.</small>
+        {!program?.proposed && <p><Link className="primaryLink" href="/candidat/programme#adaptation">Préparer une adaptation à valider</Link></p>}
       </section>}
       <nav className="qcmCard candidateHomeNav" aria-label="Modules de préparation">
         <Link href="/candidat/programme">Mon programme <span>→</span></Link>

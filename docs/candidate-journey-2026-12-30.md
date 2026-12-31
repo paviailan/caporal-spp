@@ -58,3 +58,10 @@
 - 12 nouvelles questions originales, deux par objectif des trois chapitres de culture administrative. Sources officielles : Constitution (articles 20, 24 et 72), CGCT (L1424-1, L1424-2 et L1424-4), CGFP (L111-1, L121-1, L121-2 et L121-10).
 - Les références et les réponses sont enregistrées dans le corpus de brouillons du dépôt. Tests de couverture, identifiants, cohérence du catalogue et non-publication.
 - Ces questions ne sont ni importées dans la banque Neon ni publiées aux candidats. Elles doivent passer les trois étapes de relecture (source, pédagogie, expert) ; ne résolvent pas à elles seules le blocage de couverture du diagnostic SPV.
+
+## Adaptation hebdomadaire contrôlée — 31 décembre 2026
+- Premier lot : ajout de zéro à trois séances de révision ciblées de 20 min dans les créneaux libres, en reprenant le bilan hebdomadaire QCM. Le serveur lit uniquement les résultats du candidat/voie issus de séances démarrées depuis sa préparation active. Pas de suppression ni de déplacement dans cette version.
+- Une adaptation est une nouvelle proposition immuable qui indique les révisions ajoutées et le volume réservé avant/après. Le programme actif reste intact tant que le candidat n'approuve pas.
+- À la validation, le serveur recalcule la proposition et vérifie la version source, la date, la préparation, les états et les données de révision. Si le résultat a changé, refus de la validation sans modifier le programme actif ; refuser puis recalculer la proposition.
+- Lors de l'approbation, une transaction archive l'ancien programme et copie toutes les séances et leurs états (durées réelles et dates incluses), initialisant uniquement les nouvelles séances. Une erreur entraîne une annulation totale.
+- Aucun changement de schéma ; la version originale reste dans l'historique.

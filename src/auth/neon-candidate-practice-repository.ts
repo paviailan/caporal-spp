@@ -526,58 +526,8 @@ export function createNeonCandidatePracticeRepository(pool: NeonCandidatePool): 
 
     async getProgress(candidateId: string, examTrack: ExamTrack, today: string): Promise<LearningProgress> {
       const client = await pool.connect();
-      try {
-        const result = await client.query(
-          `select pa.id, pa.question_id, pa.question_version, q.track_id, q.chapter_id,
-                  q.learning_objective_id, qv.difficulty, pa.session_id, pa.selected_option_id, pa.is_correct,
-                  pa.answered_at, pa.error_category
-             from app_private.practice_attempts pa
-             join app_private.questions q on q.id = pa.question_id
-             join app_private.question_versions qv
-               on qv.question_id = pa.question_id and qv.version = pa.question_version
-             join app_private.practice_sessions ps
-               on ps.id = pa.session_id and ps.candidate_id = pa.candidate_id
-            where pa.candidate_id = $1::uuid and q.track_id = $2
-            order by pa.answered_at, pa.id`,
-          [candidateId, examTrack]
-        );
-        const attempts: PracticeAttempt[] = result.rows.map(row => {
-          const errorCategory = row.error_category;
-          const allowed: LearningErrorCategory[] = ["knowledge-gap","confusion","calculation","misreading","reasoning","rushed"];
-          if (errorCategory !== null && errorCategory !== undefined
-            && (typeof errorCategory !== "string" || !allowed.includes(errorCategory as LearningErrorCategory))) {
-            throw new Error("PostgreSQL returned an unsupported learning error category");
-          }
-          return {
-            id: requiredString(row, "id"),
-            questionId: requiredString(row, "question_id"),
-            questionVersion: requiredNumber(row, "question_version"),
-            track: track(requiredString(row, "track_id")),
-            chapterId: requiredString(row, "chapter_id"),
-            learningObjectiveId: requiredString(row, "learning_objective_id"),
-            difficulty: requiredNumber(row, "difficulty") as 1 | 2 | 3 | 4,
-            sessionId: requiredString(row, "session_id"),
-            selectedOptionId: requiredString(row, "selected_option_id"),
-            correct: row.is_correct === true,
-            answeredAt: iso(row.answered_at),
-            ...(typeof errorCategory === "string" ? { errorCategory: errorCategory as LearningErrorCategory } : {})
-          };
-        });
-        const catalog = getTrackPedagogicalCatalog(examTrack);
-        const chapters = catalog.domains.flatMap(domain =>
-          domain.chapters.map(chapter => ({ chapterId: chapter.id, importance: chapter.importance }))
-        );
-        const objectives = catalog.domains.flatMap(domain =>
-          domain.chapters.flatMap(chapter => chapter.learningObjectives.map((title, index) => ({
-            objectiveId: chapter.learningObjectiveIds[index],
-            chapterId: chapter.id,
-            title
-          })))
-        );
-        return buildLearningProgress(examTrack, attempts, chapters, today, objectives);
-      } finally {
-        client.release();
-      }
+      try { return await readCandidateProgress(client, candidateId, examTrack, today); }
+      finally { client.release(); }
     },
 
     async submitReport(input: {
@@ -652,4 +602,61 @@ export function createNeonCandidatePracticeRepository(pool: NeonCandidatePool): 
       }
     }
   };
+}
+
+/** Preparation-bounded evidence uses sessions started since that preparation began. */
+export async function readCandidateProgress(client: NeonCandidateClient, candidateId: string, examTrack: ExamTrack, today: string, notBefore?: string): Promise<LearningProgress> {
+  const result = await client.query(
+    `select pa.id, pa.question_id, pa.question_version, q.track_id, q.chapter_id,
+            q.learning_objective_id, qv.difficulty, pa.session_id, pa.selected_option_id, pa.is_correct,
+            pa.answered_at, pa.error_category
+       from app_private.practice_attempts pa
+       join app_private.questions q on q.id = pa.question_id
+       join app_private.question_versions qv
+         on qv.question_id = pa.question_id and qv.version = pa.question_version
+       join app_private.practice_sessions ps
+         on ps.id = pa.session_id and ps.candidate_id = pa.candidate_id
+      where pa.candidate_id = $1::uuid and q.track_id = $2
+        and ($3::timestamptz is null or (ps.started_at >= $3::timestamptz and not exists (
+          select 1 from app_private.candidate_preparations newer
+           where newer.candidate_id = $1::uuid and newer.created_at > $3::timestamptz
+             and newer.created_at <= ps.started_at
+        )))
+      order by pa.answered_at, pa.id`,
+    [candidateId, examTrack, notBefore ?? null]
+  );
+  const attempts: PracticeAttempt[] = result.rows.map(row => {
+    const errorCategory = row.error_category;
+    const allowed: LearningErrorCategory[] = ["knowledge-gap","confusion","calculation","misreading","reasoning","rushed"];
+    if (errorCategory !== null && errorCategory !== undefined
+      && (typeof errorCategory !== "string" || !allowed.includes(errorCategory as LearningErrorCategory))) {
+      throw new Error("PostgreSQL returned an unsupported learning error category");
+    }
+    return {
+      id: requiredString(row, "id"),
+      questionId: requiredString(row, "question_id"),
+      questionVersion: requiredNumber(row, "question_version"),
+      track: track(requiredString(row, "track_id")),
+      chapterId: requiredString(row, "chapter_id"),
+      learningObjectiveId: requiredString(row, "learning_objective_id"),
+      difficulty: requiredNumber(row, "difficulty") as 1 | 2 | 3 | 4,
+      sessionId: requiredString(row, "session_id"),
+      selectedOptionId: requiredString(row, "selected_option_id"),
+      correct: row.is_correct === true,
+      answeredAt: iso(row.answered_at),
+      ...(typeof errorCategory === "string" ? { errorCategory: errorCategory as LearningErrorCategory } : {})
+    };
+  });
+  const catalog = getTrackPedagogicalCatalog(examTrack);
+  const chapters = catalog.domains.flatMap(domain =>
+    domain.chapters.map(chapter => ({ chapterId: chapter.id, importance: chapter.importance }))
+  );
+  const objectives = catalog.domains.flatMap(domain =>
+    domain.chapters.flatMap(chapter => chapter.learningObjectives.map((title, index) => ({
+      objectiveId: chapter.learningObjectiveIds[index],
+      chapterId: chapter.id,
+      title
+    })))
+  );
+  return buildLearningProgress(examTrack, attempts, chapters, today, objectives);
 }

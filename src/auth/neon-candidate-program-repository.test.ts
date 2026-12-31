@@ -9,7 +9,7 @@ const now = "2026-12-31T12:00:00.000Z";
 const sessions = Array.from({ length: 150 }, (_, index) => ({
   id: "session-" + index, date: "2027-01-02", title: "Révision " + index, type: "review", durationMinutes: 20
 }));
-function fixture(count = sessions.length, persistedSessions = sessions) {
+function fixture(count = sessions.length, persistedSessions = sessions, revision?: {sourceProgramId:string; additions: {sessionId:string}[]}) {
   const calls: { sql: string; params?: unknown[] }[] = [];
   const client: NeonCandidateClient = {
     query: vi.fn(async (sql: string, params?: unknown[]) => {
@@ -20,7 +20,7 @@ function fixture(count = sessions.length, persistedSessions = sessions) {
           id: programmeId, candidate_id: candidateId, preparation_id: preparationId, diagnostic_id: "diagnostic",
           track: "external-classic", plan_version: 1, catalog_version: "v1", start_date: "2027-01-01",
           target_exam_date: "2027-06-01", status: "approved", created_at: now, updated_at: now, approved_at: now,
-          program_payload: { weeks: [{ sessions: persistedSessions }] }
+          program_payload: { weeks: [{ sessions: persistedSessions }], ...(revision ? {weeklyAdaptation:revision} : {}) }
         }], rowCount: 1
       };
       if (sql.includes("insert into app_private.candidate_program_session_states")) return { rows: [], rowCount: count };
@@ -67,6 +67,42 @@ describe("Neon candidate programme approval", () => {
       .rejects.toThrow("Incomplete programme session snapshot");
     expect(db.calls.at(-1)?.sql).toBe("rollback");
     expect(db.client.release).toHaveBeenCalledOnce();
+  });
+  it("copies completed and missed states into an adjusted snapshot and initializes only the added session", async () => {
+    const sourceProgramId = "40000000-0000-4000-8000-000000000004";
+    const original = sessions.slice(0,2);
+    const added = sessions[2];
+    const db = fixture(3,[...original,added],{sourceProgramId,additions:[{sessionId:added.id}]});
+    const states=original.map((s,i)=>({
+      programId:sourceProgramId,sessionId:s.id,status:i===0?"completed" as const:"missed" as const,
+      originalDate:s.date,scheduledDate:s.date,title:s.title,sessionType:s.type,durationMinutes:s.durationMinutes,
+      ...(i===0?{actualDurationMinutes:25,completedAt:now}:{}),updatedAt:now
+    }));
+    await db.repository.withCandidateTransaction(candidateId,tx=>tx.approveProgram(preparationId,programmeId,now,states));
+    const writes=db.calls.filter(c=>c.sql.includes("insert into app_private.candidate_program_session_states"));
+    expect(writes).toHaveLength(1);
+    expect(JSON.parse(writes[0].params?.[2] as string)).toMatchObject([
+      {session_id:original[0].id,status:"completed",actual_duration_minutes:25,completed_at:now},
+      {session_id:original[1].id,status:"missed",actual_duration_minutes:null,completed_at:null},
+      {session_id:added.id,status:"pending",actual_duration_minutes:null,completed_at:null}
+    ]);
+    expect(db.calls.at(-1)?.sql).toBe("commit");
+  });
+  it("fails atomically when weekly state history is missing", async () => {
+    const db=fixture(3,sessions.slice(0,3),{sourceProgramId:"source",additions:[{sessionId:sessions[2].id}]});
+    await expect(db.repository.withCandidateTransaction(candidateId,tx=>tx.approveProgram(preparationId,programmeId,now,[]))).rejects.toThrow("Weekly adaptation");
+    expect(db.calls.at(-1)?.sql).toBe("rollback");
+    expect(db.calls.some(c=>c.sql.includes("insert into app_private.candidate_program_session_states"))).toBe(false);
+  });
+  it("bounds QCM evidence by candidate, track and preparation start", async () => {
+    const db=fixture();
+    const preparation={id:preparationId,candidateId,track:"external-classic" as const,status:"active" as const,createdAt:now,updatedAt:now,version:1,weeklyAvailability:[],weeklyTargetMinutes:120,physicalPreparationEnabled:false};
+    await db.repository.withCandidateTransaction(candidateId,tx=>tx.getWeeklyProgress(preparation,"2026-12-31"));
+    const read=db.calls.find(c=>c.sql.includes("practice_attempts"))!;
+    expect(read.params).toEqual([candidateId,"external-classic",now]);
+    expect(read.sql).toContain("ps.started_at >= $3::timestamptz");
+    expect(read.sql).toContain("pa.candidate_id = $1::uuid");
+    await expect(db.repository.withCandidateTransaction(candidateId,tx=>tx.getWeeklyProgress({...preparation,candidateId:"other"},"2026-12-31"))).rejects.toThrow("scope mismatch");
   });
   it("does not issue an insert for an empty programme", async () => {
     const db = fixture(0, []);

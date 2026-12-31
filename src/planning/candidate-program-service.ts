@@ -1,4 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
+import type { LearningProgress } from "./learning-progress";
+import { buildWeeklyAdaptation } from "./candidate-weekly-adaptation";
+import { buildCandidateWeeklyReview } from "./candidate-weekly-review";
 import { createServerAuthContext, type ServerAuthProvider } from "./server-auth";
 import type { CandidatePreparation } from "./candidate-account";
 import type { CandidateDiagnosticRecord } from "./candidate-diagnostic-service";
@@ -47,7 +51,8 @@ export interface CandidateProgramTransaction {
   listProgramHistory(preparationId: string): Promise<CandidateProgramRecord[]>;
   getNextPlanVersion(preparationId: string): Promise<number>;
   insertProgram(program: CandidateProgramRecord): Promise<void>;
-  approveProgram(preparationId: string, programId: string, updatedAt: string): Promise<CandidateProgramRecord>;
+  getWeeklyProgress(preparation: CandidatePreparation, today: string): Promise<LearningProgress>;
+  approveProgram(preparationId: string, programId: string, updatedAt: string, preservedStates?: CandidateProgramSessionState[]): Promise<CandidateProgramRecord>;
   rejectProgram(preparationId: string, programId: string, updatedAt: string): Promise<CandidateProgramRecord>;
   listSessionStates(programId: string): Promise<CandidateProgramSessionState[]>;
   updateSessionState(preparationId: string, programId: string, sessionId: string, status: Exclude<CandidateProgramSessionStatus, "pending">, actualDurationMinutes: number | null, updatedAt: string): Promise<CandidateProgramSessionState>;
@@ -83,6 +88,8 @@ function mapFailure(error: unknown): CandidateProgramServiceResponse {
   if (error instanceof Error && /target exam date/i.test(error.message)) {
     return failure(409, "conflict", "Une date cible de concours est nécessaire pour construire le programme.");
   }
+  if (error instanceof Error && /Weekly adaptation has no useful free slot/i.test(error.message)) return failure(409, "conflict", "Aucune révision ciblée à ajouter : pas de besoin mesuré disponible ou de créneau libre suffisant.");
+  if (error instanceof Error && /Weekly adaptation/i.test(error.message)) return failure(409, "conflict", "Cette adaptation n’est plus disponible. Refuse la proposition si nécessaire puis actualise ton bilan.");
   if (error instanceof Error && /already has a proposed programme|catalogue version|belong to this candidate|stale programme|Stale programme|Session updates require|session is immutable|Missed candidate sessions|Completed or skipped candidate sessions|Pending candidate sessions/i.test(error.message)) {
     return failure(409, "conflict", error.message);
   }
@@ -126,13 +133,33 @@ export function createCandidateProgramService(input: {
       } catch (error) { return mapFailure(error); }
     },
 
+    async getWeeklyReview(): Promise<CandidateProgramServiceResponse> {
+      try {
+        const auth = await createServerAuthContext(input.authenticator);
+        if (!auth) return failure(401, "unauthenticated", "Connecte-toi pour accéder à ton bilan.");
+        const date = today();
+        const data = await input.repository.withCandidateTransaction(auth.userId, async transaction => {
+          const preparation = await transaction.getActivePreparation();
+          if (!preparation) throw new Error("No active candidate preparation");
+          const approved = await transaction.getApprovedProgram(preparation.id);
+          if (!approved) return null;
+          const states = await transaction.listSessionStates(approved.id);
+          const progress = await transaction.getWeeklyProgress(preparation,date);
+          return buildCandidateWeeklyReview({today:date,preparation,approved,states,progress});
+        });
+        return {status:200,body:{data}};
+      } catch(error) {return mapFailure(error);}
+    },
+
     async generateProposal(body: unknown): Promise<CandidateProgramServiceResponse> {
       try {
         const auth = await createServerAuthContext(input.authenticator);
         if (!auth) return failure(401, "unauthenticated", "Connecte-toi pour générer ton programme.");
         if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("body must be an object");
         const record = body as Record<string, unknown>;
-        if (Object.keys(record).some(key => key !== "targetExamDate")) throw new Error("body contains unsupported fields");
+        const weekly = record.mode === "weekly";
+        if (Object.keys(record).some(key => key !== "targetExamDate" && key !== "mode") ||
+          (record.mode !== undefined && !weekly) || (weekly && record.targetExamDate !== undefined)) throw new Error("body contains unsupported fields");
         if (record.targetExamDate !== undefined && !isDate(record.targetExamDate)) throw new Error("targetExamDate must be a real YYYY-MM-DD date");
         const now = new Date().toISOString();
         const startDate = today();
@@ -141,6 +168,21 @@ export function createCandidateProgramService(input: {
           if (!preparation) throw new Error("No active candidate preparation");
           const existingProposal = await transaction.getProposedProgram(preparation.id);
           if (existingProposal) throw new Error("Candidate already has a proposed programme");
+          if (weekly) {
+            const source = await transaction.getApprovedProgram(preparation.id);
+            if (!source) throw new Error("Weekly adaptation requires an approved programme");
+            const states = await transaction.listSessionStates(source.id);
+            const progress = await transaction.getWeeklyProgress(preparation, startDate);
+            const nextVersion = await transaction.getNextPlanVersion(preparation.id);
+            const revised = buildWeeklyAdaptation({today:startDate,preparation,approved:source,states,progress,planVersion:nextVersion});
+            if (!revised) throw new Error("Weekly adaptation has no useful free slot");
+            const program: CandidateProgramRecord = {
+              ...source,id:randomUUID(),planVersion:nextVersion,status:"proposed",program:revised,createdAt:now,updatedAt:now
+            };
+            delete program.approvedAt;
+            await transaction.insertProgram(program);
+            return {program,mockExamPolicyIncluded: false};
+          }
           const history = await transaction.listProgramHistory(preparation.id);
           const targetExamDate = (record.targetExamDate as string | undefined) ?? preparation.targetExamDate ?? history[0]?.targetExamDate;
           if (!targetExamDate) throw new Error("A target exam date is required before generating a programme");
@@ -189,8 +231,24 @@ export function createCandidateProgramService(input: {
         const data = await input.repository.withCandidateTransaction(auth.userId, async transaction => {
           const preparation = await transaction.getActivePreparation();
           if (!preparation) throw new Error("No active candidate preparation");
+          let preservedStates: CandidateProgramSessionState[] | undefined;
+          if (record.decision === "approve") {
+            const proposal = await transaction.getProposedProgram(preparation.id);
+            if (!proposal || proposal.id !== record.programId) throw new Error("Stale programme proposal not found");
+            const revision = proposal.program.weeklyAdaptation;
+            if (revision) {
+              const source = await transaction.getApprovedProgram(preparation.id);
+              if (!source || source.id !== revision.sourceProgramId || revision.preparationVersion !== preparation.version || revision.proposedOn !== today()) {
+                throw new Error("Weekly adaptation is stale");
+              }
+              preservedStates = await transaction.listSessionStates(source.id);
+              const progress = await transaction.getWeeklyProgress(preparation,today());
+              const refreshed = buildWeeklyAdaptation({today:today(),preparation,approved:source,states:preservedStates,progress,planVersion:proposal.planVersion});
+              if (!refreshed || !isDeepStrictEqual(refreshed,proposal.program)) throw new Error("Weekly adaptation is stale");
+            }
+          }
           const program = record.decision === "approve"
-            ? await transaction.approveProgram(preparation.id, record.programId as string, now)
+            ? await transaction.approveProgram(preparation.id, record.programId as string, now, preservedStates)
             : await transaction.rejectProgram(preparation.id, record.programId as string, now);
           const approved = await transaction.getApprovedProgram(preparation.id);
           const sessionStates = approved ? await transaction.listSessionStates(approved.id) : [];

@@ -4,7 +4,7 @@ import type { CandidateDiagnosticRecord } from "../planning/candidate-diagnostic
 import type { CandidateDiagnosticResponse } from "../planning/candidate-diagnostic";
 import type { InitialProgram } from "../planning/program";
 import type { DiagnosticResult } from "../planning/diagnostic-session";
-import type { NeonCandidateClient, NeonCandidatePool } from "./neon-candidate-practice-repository";
+import { readCandidateProgress, type NeonCandidateClient, type NeonCandidatePool } from "./neon-candidate-practice-repository";
 
 type Row = Record<string, unknown>;
 function requiredString(row: Row, key: string): string {
@@ -199,7 +199,11 @@ function createTransaction(client: NeonCandidateClient, candidateId: string): Ca
         [program.id, candidateId, program.preparationId, program.diagnosticId, program.track, program.planVersion, program.catalogVersion, program.startDate, program.targetExamDate, program.status, JSON.stringify(program.program), program.createdAt, program.updatedAt]
       );
     },
-    async approveProgram(preparationId, programId, updatedAt) {
+    async getWeeklyProgress(preparation, today) {
+      if (preparation.candidateId !== candidateId || preparation.status !== "active") throw new Error("Weekly adaptation preparation scope mismatch");
+      return readCandidateProgress(client,candidateId,preparation.track,today,preparation.createdAt);
+    },
+    async approveProgram(preparationId, programId, updatedAt, preservedStates) {
       await client.query(
         "update app_private.candidate_programs set status = 'archived', updated_at = $3::timestamptz where candidate_id = $1::uuid and preparation_id = $2::uuid and status = 'approved'",
         [candidateId, preparationId, updatedAt]
@@ -217,7 +221,31 @@ function createTransaction(client: NeonCandidateClient, candidateId: string): Ca
         session_type: session.type,
         duration_minutes: session.durationMinutes
       }));
-      if (sessions.length > 0) {
+      if (approved.program.weeklyAdaptation) {
+        const revision = approved.program.weeklyAdaptation;
+        if (!preservedStates || preservedStates.some(state=>state.programId!==revision.sourceProgramId)) throw new Error("Weekly adaptation missing source states");
+        const byId = new Map(preservedStates.map(state=>[state.sessionId,state]));
+        const additions = new Set(revision.additions.map(item=>item.sessionId));
+        if (byId.size !== preservedStates.length || sessions.length !== byId.size + additions.size ||
+          sessions.some(session=>!byId.has(session.session_id) && !additions.has(session.session_id)) ||
+          preservedStates.some(state=>!sessions.some(session=>session.session_id===state.sessionId))) throw new Error("Weekly adaptation state mismatch");
+        const rows = sessions.map(session=>{
+          const state=byId.get(session.session_id);
+          return {...session,original_date:state?.originalDate ?? session.scheduled_date,
+            status:state?.status ?? "pending",actual_duration_minutes:state?.actualDurationMinutes ?? null,
+            completed_at:state?.completedAt ?? null,updated_at:state?.updatedAt ?? updatedAt};
+        });
+        const inserted = await client.query(
+          `insert into app_private.candidate_program_session_states
+            (program_id,candidate_id,session_id,original_date,scheduled_date,title,session_type,duration_minutes,status,actual_duration_minutes,completed_at,updated_at)
+            select $1::uuid,$2::uuid,item.session_id,item.original_date,item.scheduled_date,item.title,item.session_type,
+              item.duration_minutes,item.status,item.actual_duration_minutes,item.completed_at,item.updated_at
+            from jsonb_to_recordset($3::jsonb) as item(session_id text,original_date date,scheduled_date date,title text,session_type text,
+              duration_minutes integer,status text,actual_duration_minutes integer,completed_at timestamptz,updated_at timestamptz)`,
+          [approved.id,candidateId,JSON.stringify(rows)]
+        );
+        if (inserted.rowCount!==sessions.length) throw new Error("Incomplete programme session snapshot");
+      } else if (sessions.length > 0) {
         // Persist the immutable snapshots in a single database round trip.
         // Constraints and the approval guard still run for every inserted row;
         // any conflict rolls back the entire programme approval transaction.

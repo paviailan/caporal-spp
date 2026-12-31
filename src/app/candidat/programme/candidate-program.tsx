@@ -20,6 +20,7 @@ type ProgramSnapshot = {
   unscheduledMockExamWeeks: number[];
   unscheduledOralPracticeWeeks: number[];
   positioning?: { basis: "self-reported" | "mixed"; objectiveDiagnosticSessionId?: string };
+  weeklyAdaptation?: { sourcePlanVersion: number; beforeMinutes: number; afterMinutes: number; budgetMinutes: number; additions: { sessionId: string; title: string; date: string; minutes: number; reason: string }[] };
 };
 type CandidateProgramRecord = {
   id: string; planVersion: number; status: ProgramStatus; targetExamDate: string;
@@ -79,12 +80,12 @@ export function CandidateProgram() {
     return () => { alive = false; };
   }, [router]);
 
-  async function generate() {
+  async function generate(weekly = false) {
     if (busy) return;
     setBusy(true); setError(""); setNotice("");
     try {
       const result = await request<{ program: CandidateProgramRecord; mockExamPolicyIncluded: boolean }>("/api/candidate/program/generate", {
-        method: "POST", body: JSON.stringify(targetDate ? { targetExamDate: targetDate } : {})
+        method: "POST", body: JSON.stringify(weekly ? { mode: "weekly" } : targetDate ? { targetExamDate: targetDate } : {})
       });
       setData(previous => previous ? {
         ...previous, targetExamDate: result.program.targetExamDate, diagnosticCompleted: true,
@@ -172,6 +173,12 @@ export function CandidateProgram() {
         <p className="diagnosticDisclaimer">{program.positioning?.basis === "mixed"
           ? "Tes disponibilités, ton auto-positionnement et le diagnostic objectif de cette préparation orientent les priorités. Le diagnostic reste indicatif et ne certifie pas la maîtrise des chapitres."
           : "Programme généré à partir de tes disponibilités et de ton auto-positionnement déclaratif. Un diagnostic objectif terminé et associé à ta préparation pourra orienter une nouvelle proposition. Ton programme actif ne sera jamais modifié sans ton accord."}</p>
+        {program.weeklyAdaptation && <div className="candidateProgramWarnings">
+          <h3>Adaptation hebdomadaire · version {program.weeklyAdaptation.sourcePlanVersion} → {record.planVersion}</h3>
+          <p>Cette semaine : {program.weeklyAdaptation.beforeMinutes} → {program.weeklyAdaptation.afterMinutes} min réservées sur {program.weeklyAdaptation.budgetMinutes} min. Toutes tes séances existantes et leurs états sont conservés.</p>
+          <ul>{program.weeklyAdaptation.additions.map(item=><li key={item.sessionId}><strong>{formatDate(item.date)} : {item.title} ({item.minutes} min)</strong><p>{item.reason}</p></li>)}</ul>
+          {proposed && <p>Si ton suivi ou tes résultats changent, l'adaptation doit être recalculée avant approbation.</p>}
+        </div>}
         {program.warnings.length > 0 && <div className="candidateProgramWarnings"><strong>Points de vigilance</strong><ul>{program.warnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul></div>}
         {(program.unscheduledChapterIds.length > 0 || program.unscheduledReviewChapterIds.length > 0 || program.unscheduledMockExamWeeks.length > 0) && (
           <div className="candidateProgramWarnings"><strong>Éléments non planifiés</strong><p>{program.unscheduledChapterIds.length} chapitre(s), {program.unscheduledReviewChapterIds.length} révision(s), {program.unscheduledMockExamWeeks.length} examen(s) blanc(s).</p></div>
@@ -229,6 +236,12 @@ export function CandidateProgram() {
               <Link className="primaryLink" href="/candidat/diagnostic">Faire mon auto-positionnement</Link>
             </section>
           )}
+          {!data.proposed && data.approved && <section className="qcmCard candidateProgramGenerate" id="adaptation">
+            <p className="eyebrow">BILAN ET ADAPTATION</p>
+            <h2>Adapter cette semaine</h2>
+            <p>Ajoute des révisions ciblées à partir de tes résultats QCM, uniquement dans les créneaux libres. Les séances déjà prévues, terminées, manquées et ignorées restent en place.</p>
+            <button type="button" className="primaryLink" disabled={busy} onClick={()=>void generate(true)}>Préparer une adaptation</button>
+          </section>}
           {!data.proposed && data.diagnosticCompleted && (
             <section className="qcmCard candidateProgramGenerate">
               <p className="eyebrow">{data.approved ? "ÉVOLUTION DU PROGRAMME" : "PROCHAINE ÉTAPE"}</p>
@@ -237,7 +250,7 @@ export function CandidateProgram() {
               <label htmlFor="candidate-program-date">Date cible de ce programme</label>
               <input id="candidate-program-date" type="date" value={targetDate} min={new Date().toISOString().slice(0,10)} onChange={event => setTargetDate(event.target.value)}  />
               {data.targetExamDate && <p className="onboardingHint">Tu peux ajuster cette date avant chaque nouvelle proposition. La date de ton profil n’est pas modifiée.</p>}
-              <button className="primaryLink" type="button" disabled={busy || !targetDate} onClick={generate}>{busy ? "Génération…" : "Générer une proposition"}</button>
+              <button className="primaryLink" type="button" disabled={busy || !targetDate} onClick={() => void generate()}>{busy ? "Génération…" : "Générer une proposition"}</button>
             </section>
           )}
           <p className="diagnosticDisclaimer">L'approbation enregistre la version du programme et son historique. Tu peux renseigner tes séances de façon manuelle ; aucune séance n’est marquée comme réalisée ou déplacée automatiquement.</p>

@@ -5,6 +5,8 @@ import type { CandidatePreparation } from "./candidate-account";
 import type { CandidateDiagnosticRecord } from "./candidate-diagnostic-service";
 import type { ObjectiveDiagnosticEvidence } from "./candidate-initial-program";
 import { getTrackPedagogicalCatalog } from "./catalog";
+import { buildLearningProgress, type LearningProgress } from "./learning-progress";
+import { recordPracticeAnswer } from "./practice-session";
 
 const candidateId = "10000000-0000-4000-8000-000000000001";
 const preparation: CandidatePreparation = {
@@ -31,6 +33,8 @@ function fixture(authenticatedUserId: string | null = candidateId, evidence: Obj
   const history: CandidateProgramRecord[] = [];
   const sessionStates: CandidateProgramSessionState[] = [];
   let activePreparation = { ...preparation };
+  let weeklyProgress: LearningProgress = buildLearningProgress("external-classic",[],[],"2026-12-14");
+  let currentDate = "2026-12-14";
   const calls = { transactions: 0, inserts: 0, approvals: 0, rejections: 0 };
   const repository: CandidateProgramRepository = {
     async withCandidateTransaction(candidate, operation) {
@@ -51,7 +55,8 @@ function fixture(authenticatedUserId: string | null = candidateId, evidence: Obj
         async listProgramHistory() { return [...history].sort((a,b) => b.planVersion-a.planVersion); },
         async getNextPlanVersion() { return history.length + 1; },
         async insertProgram(program) { proposed = { ...program }; history.push(proposed); calls.inserts++; },
-        async approveProgram(_preparationId, programId, updatedAt) {
+        async getWeeklyProgress() { return weeklyProgress; },
+        async approveProgram(_preparationId, programId, updatedAt, preservedStates) {
           if (!proposed || proposed.id !== programId) throw new Error("Stale programme proposal not found");
           if (approved) {
             approved = { ...approved, status: "archived", updatedAt };
@@ -61,6 +66,8 @@ function fixture(authenticatedUserId: string | null = candidateId, evidence: Obj
           approved = { ...proposed, status: "approved", approvedAt: updatedAt, updatedAt };
           proposed = null; Object.assign(history.find(item => item.id === programId)!, approved);
           for (const week of approved.program.weeks) for (const session of week.sessions) {
+            const old = preservedStates?.find(state=>state.sessionId===session.id);
+            if (old) { sessionStates.push({...old,programId:approved.id}); continue; }
             sessionStates.push({
               programId: approved.id, sessionId: session.id, status: "pending",
               originalDate: session.date, scheduledDate: session.date, title: session.title,
@@ -96,9 +103,9 @@ function fixture(authenticatedUserId: string | null = candidateId, evidence: Obj
   const service = createCandidateProgramService({
     authenticator: { async getAuthenticatedUserId() { return authenticatedUserId; } },
     repository,
-    today: () => "2026-12-14"
+    today: () => currentDate
   });
-  return { service, calls, setPreparation(value: CandidatePreparation) { activePreparation = value; }, getProposed: () => proposed, getApproved: () => approved, history, sessionStates };
+  return { service, calls, setProgress(value:LearningProgress){weeklyProgress=value;}, setToday(value:string){currentDate=value;}, setPreparation(value: CandidatePreparation) { activePreparation = value; }, getProposed: () => proposed, getApproved: () => approved, history, sessionStates };
 }
 
 describe("candidate initial programme service", () => {
@@ -228,4 +235,67 @@ describe("candidate initial programme service", () => {
     expect((await db.service.updateSessionStatus({ programId: "30000000-0000-4000-8000-000000000099", sessionId: state.sessionId, status: "missed" })).status).toBe(409);
   });
 
+});
+
+async function weeklyFixture() {
+  const db = fixture();
+  await db.service.generateProposal({});
+  const original = db.getProposed()!;
+  const currentWeek = original.program.weeks[0];
+  const oldSession = {...currentWeek.sessions[0],id:"original-session",date:"2026-12-14",chapterId:"MATH-02",durationMinutes:20,title:"Original"};
+  currentWeek.sessions=[oldSession];currentWeek.plannedMinutes=20;currentWeek.availableMinutes=120;
+  original.program.weeks=[currentWeek];original.program.totalPlannedMinutes=20;
+  await db.service.decideProposal({programId:original.id,decision:"approve"});
+  const question={id:"q1",version:1,track:"external-classic" as const,chapterId:"MATH-01",difficulty:2 as const,status:"published" as const,options:[{id:"A",text:"A"},{id:"B",text:"B"},{id:"C",text:"C"},{id:"D",text:"D"}],correctOptionId:"A",explanation:"correct"};
+  const attempt=recordPracticeAnswer(question,"B","2026-12-12T12:00:00.000Z","answer","session");
+  db.setProgress(buildLearningProgress("external-classic",[attempt],[{chapterId:"MATH-01",importance:4}],"2026-12-14"));
+  return {...db,original};
+}
+describe("candidate controlled weekly adaptation",()=>{
+  it("adds a due review, preserves completed actual duration after explicit approval and archives the old plan",async()=>{
+    const db=await weeklyFixture();
+    await db.service.updateSessionStatus({programId:db.original.id,sessionId:"original-session",status:"completed",actualDurationMinutes:25});
+    const result=await db.service.generateProposal({mode:"weekly"});
+    expect(result.status).toBe(201);
+    const proposed=db.getProposed()!;
+    expect(proposed.program.weeklyAdaptation).toMatchObject({sourceProgramId:db.original.id,beforeMinutes:25,afterMinutes:45,budgetMinutes:120});
+    expect(db.getApproved()?.id).toBe(db.original.id);
+    expect(proposed.program.totalPlannedMinutes).toBe(40);
+    expect((await db.service.decideProposal({programId:proposed.id,decision:"approve"})).status).toBe(200);
+    expect(db.getApproved()?.id).toBe(proposed.id);
+    expect(db.sessionStates.find(s=>s.programId===proposed.id&&s.sessionId==="original-session")).toMatchObject({status:"completed",actualDurationMinutes:25});
+    expect(db.sessionStates.filter(s=>s.programId===proposed.id)).toHaveLength(2);
+  });
+  it("rejects stale changes and lets the candidate refuse without altering the source programme",async()=>{
+    const db=await weeklyFixture();
+    expect((await db.service.generateProposal({mode:"weekly"})).status).toBe(201);
+    const proposed=db.getProposed()!;
+    await db.service.updateSessionStatus({programId:db.original.id,sessionId:"original-session",status:"missed"});
+    expect((await db.service.decideProposal({programId:proposed.id,decision:"approve"})).status).toBe(409);
+    expect(db.getApproved()?.id).toBe(db.original.id);
+    expect((await db.service.decideProposal({programId:proposed.id,decision:"reject"})).status).toBe(200);
+    expect(db.getApproved()?.id).toBe(db.original.id);
+    expect(db.sessionStates.find(s=>s.programId===db.original.id)).toMatchObject({status:"missed"});
+  });
+  it("refuses a stale proposal on another date",async()=>{
+    const db=await weeklyFixture();
+    expect((await db.service.generateProposal({mode:"weekly"})).status).toBe(201);
+    db.setToday("2026-12-15");
+    expect((await db.service.decideProposal({programId:db.getProposed()!.id,decision:"approve"})).status).toBe(409);
+  });
+  it("uses the same preparation-bounded review on the dashboard without modifying the programme",async()=>{
+    const db=await weeklyFixture();
+    const result=await db.service.getWeeklyReview();
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({data:{suggestions:[{chapterId:"MATH-01",minutes:20}]}});
+    expect(db.getProposed()).toBeNull();
+    expect(db.getApproved()?.id).toBe(db.original.id);
+    expect((await fixture(null).service.getWeeklyReview()).status).toBe(401);
+  });
+  it("does not generate without measured QCM evidence",async()=>{
+    const db=await weeklyFixture();
+    db.setProgress(buildLearningProgress("external-classic",[],[],"2026-12-14"));
+    expect((await db.service.generateProposal({mode:"weekly"})).status).toBe(409);
+    expect(db.getProposed()).toBeNull();
+  });
 });
