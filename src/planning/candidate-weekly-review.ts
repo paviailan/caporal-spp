@@ -19,6 +19,7 @@ export interface WeeklyReviewSuggestion {
   validAttempts: number;
   confidence: "low" | "medium" | "high";
   reason: string;
+  replaces?: { sessionId: string; chapterId: string; title: string; date: string; minutes: number; reason: string };
 }
 
 /** Read-only review, not a plan revision. Never creates or moves an active session. */
@@ -49,7 +50,9 @@ export function buildCandidateWeeklyReview(input: {
   const completed = previous.filter(state => state.status === "completed");
   const validAnswers = progress.history.filter(item => item.date >= previousStart && item.date <= previousEnd && !item.invalidated && !item.technicalInterruption);
   const correct = validAnswers.filter(item => item.correct).length;
-  const titles = new Map(getTrackPedagogicalCatalog(preparation.track).domains.flatMap(domain => domain.chapters.map(chapter => [chapter.id, chapter.title] as const)));
+  const chapters = getTrackPedagogicalCatalog(preparation.track).domains.flatMap(domain => domain.chapters);
+  const titles = new Map(chapters.map(chapter => [chapter.id, chapter.title] as const));
+  const prerequisites = new Set(chapters.flatMap(chapter => chapter.prerequisiteIds));
   const alreadyScheduled = new Set(sessions.filter(session => {
     const state = stateById.get(session.id)!;
     return state.scheduledDate >= today && state.scheduledDate <= currentEnd && state.status === "pending";
@@ -71,15 +74,43 @@ export function buildCandidateWeeklyReview(input: {
     && chapter.status !== "not-evaluated" && titles.has(chapter.chapterId) && chapter.track === preparation.track)
     .sort((a,b)=>b.priorityScore-a.priorityScore || a.chapterId.localeCompare(b.chapterId));
   const suggestions: WeeklyReviewSuggestion[] = [];
+  const replaced = new Set<string>();
+  const dueIds = new Set(due.map(chapter=>chapter.chapterId));
+  // A substitution is deliberately more conservative than an addition:
+  // strictly future, equal duration, optional review only, no prerequisite
+  // chapter, and a substantial priority gap supported by QCM evidence.
+  const replaceable = sessions.filter(session => {
+    const state = stateById.get(session.id)!;
+    return session.type === "review" && !!session.chapterId && titles.has(session.chapterId)
+      && !prerequisites.has(session.chapterId) && !dueIds.has(session.chapterId)
+      && session.priority <= 50 && session.durationMinutes === 20
+      && state.status === "pending" && state.actualDurationMinutes === undefined && !state.completedAt
+      && state.scheduledDate === session.date && state.originalDate === session.date
+      && session.date > today && session.date <= currentEnd && session.date >= approved.startDate
+      && session.date < approved.targetExamDate
+      && current.filter(row=>row.scheduledDate===session.date).reduce((sum,row)=>sum+reserved(row),0)
+         <= (dayAvailability.get(new Date(dateMs(session.date)).getUTCDay()) ?? 0);
+  }).sort((a,b)=>a.priority-b.priority || a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   for (const chapter of due) {
-    if (suggestions.length >= 3 || weeklyFree < 20) break;
+    if (suggestions.length >= 3) break;
     if (alreadyScheduled.has(chapter.chapterId)) continue;
-    const slot = slots.find(item=>item.free>=20);
-    if (!slot) break;
-    slot.free-=20; weeklyFree-=20;
-    suggestions.push({chapterId:chapter.chapterId,title:titles.get(chapter.chapterId)!,date:slot.date,minutes:20,
+    const slot = weeklyFree >= 20 ? slots.find(item=>item.free>=20) : undefined;
+    const base = {chapterId:chapter.chapterId,title:titles.get(chapter.chapterId)!,minutes:20,
       accuracyPercent:chapter.accuracyPercent,validAttempts:chapter.validAttemptCount,confidence:chapter.confidence,
-      reason:chapter.explanation});
+      reason:chapter.explanation};
+    if (slot) {
+      slot.free-=20; weeklyFree-=20;
+      suggestions.push({...base,date:slot.date});
+      continue;
+    }
+    if (currentReservedMinutes > weeklyBudget || chapter.status === "mastered" || chapter.accuracyPercent >= 80) continue;
+    const replacement = replaceable.find(session=>!replaced.has(session.id)
+      && Math.min(100,chapter.priorityScore) >= session.priority + 20);
+    if (!replacement) continue;
+    replaced.add(replacement.id);
+    suggestions.push({...base,date:replacement.date,replaces:{sessionId:replacement.id,chapterId:replacement.chapterId!,
+      title:replacement.title,date:replacement.date,minutes:replacement.durationMinutes,
+      reason:"Révision future de priorité moindre, sans besoin de révision prioritaire identifié dans les résultats QCM disponibles. Même durée, sans toucher aux apprentissages ni aux séances déjà renseignées."}});
   }
   return {
     previousStart, previousEnd, currentStart,currentEnd,

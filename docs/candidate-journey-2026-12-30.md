@@ -65,3 +65,7 @@
 - À la validation, le serveur recalcule la proposition et vérifie la version source, la date, la préparation, les états et les données de révision. Si le résultat a changé, refus de la validation sans modifier le programme actif ; refuser puis recalculer la proposition.
 - Lors de l'approbation, une transaction archive l'ancien programme et copie toutes les séances et leurs états (durées réelles et dates incluses), initialisant uniquement les nouvelles séances. Une erreur entraîne une annulation totale.
 - Aucun changement de schéma ; la version originale reste dans l'historique.
+
+### Adaptation à volume constant (semaine saturée)
+
+Une adaptation peut remplacer une révision de 20 min strictement future, encore à faire, de priorité initiale ≤ 50 et au moins 20 points en dessous d’un besoin QCM mesuré. Les chapitres prérequis, besoins déjà échus, apprentissages, exercices, examens blancs, oraux et séances passées ou renseignées sont exclus. Trois changements au maximum par semaine, même durée et même date pour les substitutions; refus sans effet, approbation recalculée côté serveur. Les états des séances conservées sont copiés et le programme source archivé ne change pas. L’interface identifie chaque remplacement et sa raison. En l’absence de substitution sûre, aucune proposition.

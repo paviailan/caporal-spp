@@ -88,7 +88,7 @@ function mapFailure(error: unknown): CandidateProgramServiceResponse {
   if (error instanceof Error && /target exam date/i.test(error.message)) {
     return failure(409, "conflict", "Une date cible de concours est nécessaire pour construire le programme.");
   }
-  if (error instanceof Error && /Weekly adaptation has no useful free slot/i.test(error.message)) return failure(409, "conflict", "Aucune révision ciblée à ajouter : pas de besoin mesuré disponible ou de créneau libre suffisant.");
+  if (error instanceof Error && /Weekly adaptation has no useful free slot/i.test(error.message)) return failure(409, "conflict", "Aucune adaptation sûre : pas de besoin mesuré non planifié, de créneau libre ou de révision moins prioritaire remplaçable.");
   if (error instanceof Error && /Weekly adaptation/i.test(error.message)) return failure(409, "conflict", "Cette adaptation n’est plus disponible. Refuse la proposition si nécessaire puis actualise ton bilan.");
   if (error instanceof Error && /already has a proposed programme|catalogue version|belong to this candidate|stale programme|Stale programme|Session updates require|session is immutable|Missed candidate sessions|Completed or skipped candidate sessions|Pending candidate sessions/i.test(error.message)) {
     return failure(409, "conflict", error.message);

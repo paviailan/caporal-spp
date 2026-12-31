@@ -226,9 +226,22 @@ function createTransaction(client: NeonCandidateClient, candidateId: string): Ca
         if (!preservedStates || preservedStates.some(state=>state.programId!==revision.sourceProgramId)) throw new Error("Weekly adaptation missing source states");
         const byId = new Map(preservedStates.map(state=>[state.sessionId,state]));
         const additions = new Set(revision.additions.map(item=>item.sessionId));
-        if (byId.size !== preservedStates.length || sessions.length !== byId.size + additions.size ||
+        const removed = new Set(revision.additions.flatMap(item=>item.replaces?[item.replaces.sessionId]:[]));
+        const retainedIds = new Set(sessions.map(session=>session.session_id));
+        if (byId.size !== preservedStates.length || additions.size !== revision.additions.length ||
+          retainedIds.size !== sessions.length || sessions.length !== byId.size + additions.size - removed.size ||
+          revision.additions.some(item=>byId.has(item.sessionId) || !retainedIds.has(item.sessionId)) ||
           sessions.some(session=>!byId.has(session.session_id) && !additions.has(session.session_id)) ||
-          preservedStates.some(state=>!sessions.some(session=>session.session_id===state.sessionId))) throw new Error("Weekly adaptation state mismatch");
+          preservedStates.some(state=>!retainedIds.has(state.sessionId) && !removed.has(state.sessionId)) ||
+          revision.additions.some(item=>{
+            if (!item.replaces) return false;
+            const state=byId.get(item.replaces.sessionId);
+            const replacement=sessions.find(session=>session.session_id===item.sessionId);
+            return !state || !replacement || retainedIds.has(state.sessionId) || state.status!=="pending" ||
+              state.sessionType!=="review" || state.scheduledDate<=revision.proposedOn ||
+              state.actualDurationMinutes!==undefined || !!state.completedAt ||
+              state.scheduledDate!==replacement.scheduled_date || state.durationMinutes!==replacement.duration_minutes;
+          }) || removed.size!==revision.additions.filter(item=>item.replaces).length) throw new Error("Weekly adaptation state mismatch");
         const rows = sessions.map(session=>{
           const state=byId.get(session.session_id);
           return {...session,original_date:state?.originalDate ?? session.scheduled_date,

@@ -9,7 +9,7 @@ const now = "2026-12-31T12:00:00.000Z";
 const sessions = Array.from({ length: 150 }, (_, index) => ({
   id: "session-" + index, date: "2027-01-02", title: "Révision " + index, type: "review", durationMinutes: 20
 }));
-function fixture(count = sessions.length, persistedSessions = sessions, revision?: {sourceProgramId:string; additions: {sessionId:string}[]}) {
+function fixture(count = sessions.length, persistedSessions = sessions, revision?: {sourceProgramId:string; proposedOn?:string; additions: {sessionId:string;replaces?:{sessionId:string}}[]}) {
   const calls: { sql: string; params?: unknown[] }[] = [];
   const client: NeonCandidateClient = {
     query: vi.fn(async (sql: string, params?: unknown[]) => {
@@ -87,6 +87,24 @@ describe("Neon candidate programme approval", () => {
       {session_id:added.id,status:"pending",actual_duration_minutes:null,completed_at:null}
     ]);
     expect(db.calls.at(-1)?.sql).toBe("commit");
+  });
+  it.each(["pending","completed","missed","skipped"] as const)("only permits replacement of future pending review states: %s", async status=>{
+    const sourceProgramId="source";
+    const original=sessions[0], retained=sessions[1], replacement=sessions[2];
+    const db=fixture(2,[retained,replacement],{sourceProgramId,proposedOn:"2026-12-31",additions:[{sessionId:replacement.id,replaces:{sessionId:original.id}}]});
+    const states=[original,retained].map((s,i)=>({programId:sourceProgramId,sessionId:s.id,status:i===0?status:"completed" as const,
+      originalDate:s.date,scheduledDate:s.date,title:s.title,sessionType:s.type,durationMinutes:s.durationMinutes,
+      ...(i===1?{actualDurationMinutes:25,completedAt:now}:{}),updatedAt:now}));
+    const approval=db.repository.withCandidateTransaction(candidateId,tx=>tx.approveProgram(preparationId,programmeId,now,states));
+    if(status==="pending"){
+      await approval;
+      const write=db.calls.find(c=>c.sql.includes("insert into app_private.candidate_program_session_states"))!;
+      expect(JSON.parse(write.params?.[2] as string)).toMatchObject([{session_id:retained.id,status:"completed",actual_duration_minutes:25},{session_id:replacement.id,status:"pending"}]);
+      expect(db.calls.at(-1)?.sql).toBe("commit");
+    } else {
+      await expect(approval).rejects.toThrow("Weekly adaptation state mismatch");
+      expect(db.calls.at(-1)?.sql).toBe("rollback");
+    }
   });
   it("fails atomically when weekly state history is missing", async () => {
     const db=fixture(3,sessions.slice(0,3),{sourceProgramId:"source",additions:[{sessionId:sessions[2].id}]});

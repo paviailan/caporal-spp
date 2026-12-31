@@ -237,14 +237,19 @@ describe("candidate initial programme service", () => {
 
 });
 
-async function weeklyFixture() {
+async function weeklyFixture(saturated = false) {
   const db = fixture();
   await db.service.generateProposal({});
   const original = db.getProposed()!;
   const currentWeek = original.program.weeks[0];
   const oldSession = {...currentWeek.sessions[0],id:"original-session",date:"2026-12-14",chapterId:"MATH-02",durationMinutes:20,title:"Original"};
   currentWeek.sessions=[oldSession];currentWeek.plannedMinutes=20;currentWeek.availableMinutes=120;
-  original.program.weeks=[currentWeek];original.program.totalPlannedMinutes=20;
+  if (saturated) {
+    currentWeek.sessions.push({...oldSession,id:"later-review",date:"2026-12-16",chapterId:"MATH-05",title:"Révision partages",type:"review",priority:30},
+      {...oldSession,id:"learning",date:"2026-12-19",durationMinutes:80,chapterId:"MATH-03",type:"learning",priority:10});
+    currentWeek.plannedMinutes=120;
+  }
+  original.program.weeks=[currentWeek];original.program.totalPlannedMinutes=currentWeek.plannedMinutes;
   await db.service.decideProposal({programId:original.id,decision:"approve"});
   const question={id:"q1",version:1,track:"external-classic" as const,chapterId:"MATH-01",difficulty:2 as const,status:"published" as const,options:[{id:"A",text:"A"},{id:"B",text:"B"},{id:"C",text:"C"},{id:"D",text:"D"}],correctOptionId:"A",explanation:"correct"};
   const attempt=recordPracticeAnswer(question,"B","2026-12-12T12:00:00.000Z","answer","session");
@@ -265,6 +270,32 @@ describe("candidate controlled weekly adaptation",()=>{
     expect(db.getApproved()?.id).toBe(proposed.id);
     expect(db.sessionStates.find(s=>s.programId===proposed.id&&s.sessionId==="original-session")).toMatchObject({status:"completed",actualDurationMinutes:25});
     expect(db.sessionStates.filter(s=>s.programId===proposed.id)).toHaveLength(2);
+  });
+  it("substitutes only a strictly future lower-priority review with equal volume and preserves old history",async()=>{
+    const db=await weeklyFixture(true);
+    await db.service.updateSessionStatus({programId:db.original.id,sessionId:"original-session",status:"completed",actualDurationMinutes:20});
+    const result=await db.service.generateProposal({mode:"weekly"});
+    expect(result.status).toBe(201);
+    const proposed=db.getProposed()!;
+    expect(proposed.program.weeklyAdaptation).toMatchObject({beforeMinutes:120,afterMinutes:120,budgetMinutes:120,
+      additions:[{chapterId:"MATH-01",date:"2026-12-16",minutes:20,replaces:{sessionId:"later-review",chapterId:"MATH-05"}}]});
+    expect(proposed.program.totalPlannedMinutes).toBe(120);
+    expect(db.getApproved()?.program.weeks[0].sessions.map(s=>s.id)).toContain("later-review");
+    expect((await db.service.decideProposal({programId:proposed.id,decision:"approve"})).status).toBe(200);
+    expect(db.sessionStates.find(s=>s.programId===db.original.id&&s.sessionId==="later-review")).toMatchObject({status:"pending"});
+    expect(db.sessionStates.filter(s=>s.programId===proposed.id).map(s=>s.sessionId)).not.toContain("later-review");
+    expect(db.sessionStates.find(s=>s.programId===proposed.id&&s.sessionId==="original-session")).toMatchObject({status:"completed",actualDurationMinutes:20});
+    expect(db.sessionStates.find(s=>s.programId===proposed.id&&s.sessionId==="learning")).toMatchObject({status:"pending",sessionType:"learning"});
+  });
+  it("blocks substitution if candidate changes the replacement before approval",async()=>{
+    const db=await weeklyFixture(true);
+    expect((await db.service.generateProposal({mode:"weekly"})).status).toBe(201);
+    const proposed=db.getProposed()!;
+    await db.service.updateSessionStatus({programId:db.original.id,sessionId:"later-review",status:"missed"});
+    expect((await db.service.decideProposal({programId:proposed.id,decision:"approve"})).status).toBe(409);
+    expect((await db.service.decideProposal({programId:proposed.id,decision:"reject"})).status).toBe(200);
+    expect(db.getApproved()?.id).toBe(db.original.id);
+    expect((await db.service.generateProposal({mode:"weekly"})).status).toBe(409);
   });
   it("rejects stale changes and lets the candidate refuse without altering the source programme",async()=>{
     const db=await weeklyFixture();

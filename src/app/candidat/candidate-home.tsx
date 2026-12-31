@@ -123,8 +123,8 @@ export function CandidateHome() {
         {weeklyReview.suggestions.length > 0 ? <ul className="weeklySuggestions">{weeklyReview.suggestions.map(item=><li key={item.chapterId}>
           <strong>{item.title} · {item.minutes} min</strong>
           <small>{new Date(item.date+"T12:00:00").toLocaleDateString("fr-FR")} · {item.accuracyPercent}% sur {item.validAttempts} réponses · confiance {item.confidence==="low"?"faible":item.confidence==="medium"?"moyenne":"élevée"}</small>
-          <p>{item.reason}</p><Link className="secondaryLink" href={`/candidat/qcm?chapter=${encodeURIComponent(item.chapterId)}`}>Travailler ce chapitre</Link>
-        </li>)}</ul> : <p>Aucune révision supplémentaire proposée : pas de besoin mesuré non planifié ou pas de créneau libre suffisant.</p>}
+          <p>{item.reason}</p>{item.replaces && <p>À la place de : {item.replaces.title} ({item.replaces.minutes} min, volume inchangé).</p>}<Link className="secondaryLink" href={`/candidat/qcm?chapter=${encodeURIComponent(item.chapterId)}`}>Travailler ce chapitre</Link>
+        </li>)}</ul> : <p>Aucune adaptation sûre proposée : pas de besoin mesuré non planifié, de créneau libre ou de révision moins prioritaire remplaçable.</p>}
         <small>Suggestions indicatives : aucune séance n'est ajoutée, déplacée ou supprimée automatiquement. Le planning actif reste inchangé.</small>
         {!program?.proposed && <p><Link className="primaryLink" href="/candidat/programme#adaptation">Préparer une adaptation à valider</Link></p>}
       </section>}

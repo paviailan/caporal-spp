@@ -20,7 +20,7 @@ type ProgramSnapshot = {
   unscheduledMockExamWeeks: number[];
   unscheduledOralPracticeWeeks: number[];
   positioning?: { basis: "self-reported" | "mixed"; objectiveDiagnosticSessionId?: string };
-  weeklyAdaptation?: { sourcePlanVersion: number; beforeMinutes: number; afterMinutes: number; budgetMinutes: number; additions: { sessionId: string; title: string; date: string; minutes: number; reason: string }[] };
+  weeklyAdaptation?: { sourcePlanVersion: number; beforeMinutes: number; afterMinutes: number; budgetMinutes: number; additions: { sessionId: string; title: string; date: string; minutes: number; reason: string; replaces?: {title:string;minutes:number;reason:string} }[] };
 };
 type CandidateProgramRecord = {
   id: string; planVersion: number; status: ProgramStatus; targetExamDate: string;
@@ -175,8 +175,8 @@ export function CandidateProgram() {
           : "Programme généré à partir de tes disponibilités et de ton auto-positionnement déclaratif. Un diagnostic objectif terminé et associé à ta préparation pourra orienter une nouvelle proposition. Ton programme actif ne sera jamais modifié sans ton accord."}</p>
         {program.weeklyAdaptation && <div className="candidateProgramWarnings">
           <h3>Adaptation hebdomadaire · version {program.weeklyAdaptation.sourcePlanVersion} → {record.planVersion}</h3>
-          <p>Cette semaine : {program.weeklyAdaptation.beforeMinutes} → {program.weeklyAdaptation.afterMinutes} min réservées sur {program.weeklyAdaptation.budgetMinutes} min. Toutes tes séances existantes et leurs états sont conservés.</p>
-          <ul>{program.weeklyAdaptation.additions.map(item=><li key={item.sessionId}><strong>{formatDate(item.date)} : {item.title} ({item.minutes} min)</strong><p>{item.reason}</p></li>)}</ul>
+          <p>Cette semaine : {program.weeklyAdaptation.beforeMinutes} → {program.weeklyAdaptation.afterMinutes} min réservées sur {program.weeklyAdaptation.budgetMinutes} min. Les séances réalisées, manquées et les autres séances conservées gardent leurs états. Les révisions remplacées restent dans l’historique.</p>
+          <ul>{program.weeklyAdaptation.additions.map(item=><li key={item.sessionId}><strong>{formatDate(item.date)} : {item.title} ({item.minutes} min)</strong><p>{item.reason}</p>{item.replaces && <p><strong>Remplace :</strong> {item.replaces.title} ({item.replaces.minutes} min). {item.replaces.reason}</p>}</li>)}</ul>
           {proposed && <p>Si ton suivi ou tes résultats changent, l'adaptation doit être recalculée avant approbation.</p>}
         </div>}
         {program.warnings.length > 0 && <div className="candidateProgramWarnings"><strong>Points de vigilance</strong><ul>{program.warnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul></div>}
@@ -239,7 +239,7 @@ export function CandidateProgram() {
           {!data.proposed && data.approved && <section className="qcmCard candidateProgramGenerate" id="adaptation">
             <p className="eyebrow">BILAN ET ADAPTATION</p>
             <h2>Adapter cette semaine</h2>
-            <p>Ajoute des révisions ciblées à partir de tes résultats QCM, uniquement dans les créneaux libres. Les séances déjà prévues, terminées, manquées et ignorées restent en place.</p>
+            <p>Propose des révisions ciblées selon tes résultats QCM : dans les créneaux libres ou, à volume constant, à la place d’une révision future moins prioritaire. Les apprentissages, examens et séances déjà renseignées restent en place.</p>
             <button type="button" className="primaryLink" disabled={busy} onClick={()=>void generate(true)}>Préparer une adaptation</button>
           </section>}
           {!data.proposed && data.diagnosticCompleted && (

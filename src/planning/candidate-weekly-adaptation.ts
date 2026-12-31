@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { CandidatePreparation } from "./candidate-account";
 import type { CandidateProgramRecord, CandidateProgramSessionState } from "./candidate-program-service";
 import type { LearningProgress } from "./learning-progress";
-import { buildCandidateWeeklyReview } from "./candidate-weekly-review";
+import { buildCandidateWeeklyReview, type WeeklyReviewSuggestion } from "./candidate-weekly-review";
 import type { InitialProgram, ProgramSession } from "./program";
 
 type Input = { today: string; preparation: CandidatePreparation; approved: CandidateProgramRecord;
@@ -11,12 +11,11 @@ export type WeeklyAdaptation = {
   sourceProgramId: string; sourcePlanVersion: number; proposedOn: string;
   sourceFingerprint: string; preparationVersion: number;
   beforeMinutes: number; afterMinutes: number; budgetMinutes: number;
-  additions: { sessionId: string; chapterId: string; title: string; date: string; minutes: number; reason: string }[];
+  additions: { sessionId: string; chapterId: string; title: string; date: string; minutes: number; reason: string; replaces?: WeeklyReviewSuggestion["replaces"] }[];
 };
 
-/** Conservative first pass: add measured review sessions only in genuinely
- * free slots this week, preserve every original session and its execution state.
- * No removal, move, or automatic acceptance. */
+/** Add in free slots or replace a strictly future lower-priority review.
+ * The original snapshot stays intact; all retained states are copied. */
 export function buildWeeklyAdaptation(input: Input): InitialProgram | null {
   const { today, preparation, approved, states, progress, planVersion } = input;
   if (planVersion <= approved.planVersion || !Number.isInteger(planVersion)) throw new Error("Invalid weekly adaptation version");
@@ -39,20 +38,23 @@ export function buildWeeklyAdaptation(input: Input): InitialProgram | null {
   const additions: WeeklyAdaptation["additions"] = [];
   for (const suggestion of review.suggestions) {
     const week = weeks.find(w=>w.startDate<=suggestion.date && suggestion.date<=w.endDate);
-    if (!week || week.plannedMinutes + suggestion.minutes > week.availableMinutes) continue;
+    const netMinutes = suggestion.minutes - (suggestion.replaces?.minutes ?? 0);
+    if (!week || week.plannedMinutes + netMinutes > week.availableMinutes) continue;
+    if (suggestion.replaces && !week.sessions.some(s=>s.id===suggestion.replaces?.sessionId)) throw new Error("Missing replacement source");
     const sessionId = `weekly-${planVersion}-${suggestion.chapterId}-${suggestion.date}`;
     if (stateById.has(sessionId)) throw new Error("Duplicate weekly adaptation session");
     const title = "Révision ciblée · " + suggestion.title;
     const session: ProgramSession = { id:sessionId, track:approved.track, date:suggestion.date,
       weekNumber:week.weekNumber, chapterId:suggestion.chapterId, title, type:"review",
       durationMinutes:suggestion.minutes, priority:Math.min(100,progress.chapterAssessments.find(c=>c.chapterId===suggestion.chapterId)?.priorityScore ?? 0) };
+    if (suggestion.replaces) week.sessions = week.sessions.filter(s=>s.id!==suggestion.replaces?.sessionId);
     week.sessions.push(session);
     week.sessions.sort((a,b)=>a.date.localeCompare(b.date));
-    week.plannedMinutes += suggestion.minutes;
-    additions.push({sessionId,chapterId:suggestion.chapterId,title,date:suggestion.date,minutes:suggestion.minutes,reason:suggestion.reason});
+    week.plannedMinutes += netMinutes;
+    additions.push({sessionId,chapterId:suggestion.chapterId,title,date:suggestion.date,minutes:suggestion.minutes,reason:suggestion.reason,...(suggestion.replaces ? {replaces:suggestion.replaces} : {})});
   }
   if (!additions.length) return null;
-  const extra = additions.reduce((sum,s)=>sum+s.minutes,0);
+  const extra = additions.reduce((sum,s)=>sum+s.minutes-(s.replaces?.minutes ?? 0),0);
   return {...old,weeks,generatedAtVersion:planVersion,totalPlannedMinutes:old.totalPlannedMinutes+extra,
     weeklyAdaptation:{sourceProgramId:approved.id,sourcePlanVersion:approved.planVersion,proposedOn:today,
       sourceFingerprint,preparationVersion:preparation.version,beforeMinutes:review.currentReservedMinutes,

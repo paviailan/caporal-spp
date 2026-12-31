@@ -38,6 +38,18 @@ describe("candidate weekly review preview",()=>{
     const input=fixture();
     expect(buildCandidateWeeklyReview({...input,preparation:{...input.preparation,weeklyTargetMinutes:40}}).suggestions).toEqual([]);
   });
+  it.each(["learning","practice","mock-exam","oral-practice","prerequisite","today","completed","missed","skipped","priority","daily-overload"] as const)("does not substitute protected session: %s",kind=>{
+    const input=fixture();
+    const session={...input.approved.program.weeks[0].sessions[2],id:"d",date:"2027-01-01",chapterId:"MATH-05",durationMinutes:20,type:"review" as ProgramSession["type"],priority:20};
+    if (kind==="learning"||kind==="practice"||kind==="mock-exam"||kind==="oral-practice") session.type=kind;
+    if (kind==="prerequisite") session.chapterId="MATH-02";
+    if (kind==="today") session.date=input.today;
+    if (kind==="priority") session.priority=90;
+    input.approved.program.weeks[0].sessions.push(session);
+    input.states.push({...input.states[2],sessionId:session.id,originalDate:session.date,scheduledDate:session.date,sessionType:session.type,durationMinutes:20,status:kind==="completed"||kind==="missed"||kind==="skipped"?kind:"pending"});
+    input.preparation={...input.preparation,weeklyTargetMinutes:60,weeklyAvailability:kind==="daily-overload"?[{weekday:3,minutes:60},{weekday:5,minutes:10}]:input.preparation.weeklyAvailability};
+    expect(buildCandidateWeeklyReview(input).suggestions).toEqual([]);
+  });
   it("rejects foreign program states and cross-track evidence",()=>{
     const input=fixture();
     expect(()=>buildCandidateWeeklyReview({...input,states:[...input.states.slice(1),{...input.states[0],programId:"foreign"}]})).toThrow();
