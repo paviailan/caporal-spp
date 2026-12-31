@@ -37,3 +37,8 @@
 - Les créneaux journaliers gardent leur capacité propre ; les semaines partielles et le jour du concours ne gonflent plus le budget. Aucune séance de préparation n'est planifiée le jour du concours.
 - Les révisions espacées reportées d'un même chapitre sont placées sur des jours distincts. Les examens blancs conservent leur exigence de créneau continu.
 - Tests de régression sur les deux catalogues réels et sur les semaines à capacité résiduelle. Les programmes déjà persistés restent inchangés : une nouvelle proposition doit être générée puis approuvée explicitement.
+
+## Performance de l'approbation — 31 décembre 2026
+- Création des états de suivi en une seule requête PostgreSQL au lieu d'un aller-retour par séance.
+- Toutes les contraintes et tous les déclencheurs SQL restent actifs ; l'échec d'une insertion ou un nombre inattendu de lignes annule la transaction complète, y compris le remplacement éventuel du programme actif.
+- Aucun changement de schéma ni de programme déjà approuvé.

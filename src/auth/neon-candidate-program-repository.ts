@@ -191,13 +191,26 @@ function createTransaction(client: NeonCandidateClient, candidateId: string): Ca
       );
       if (!result.rows[0]) throw new Error("Stale programme proposal not found");
       const approved = mapProgram(result.rows[0]);
-      for (const week of approved.program.weeks) {
-        for (const session of week.sessions) {
-          await client.query(
-            "insert into app_private.candidate_program_session_states (program_id, candidate_id, session_id, original_date, scheduled_date, title, session_type, duration_minutes, updated_at) values ($1::uuid, $2::uuid, $3, $4::date, $4::date, $5, $6, $7, $8::timestamptz)",
-            [approved.id, candidateId, session.id, session.date, session.title, session.type, session.durationMinutes, updatedAt]
-          );
-        }
+      const sessions = approved.program.weeks.flatMap(week => week.sessions).map(session => ({
+        session_id: session.id,
+        scheduled_date: session.date,
+        title: session.title,
+        session_type: session.type,
+        duration_minutes: session.durationMinutes
+      }));
+      if (sessions.length > 0) {
+        // Persist the immutable snapshots in a single database round trip.
+        // Constraints and the approval guard still run for every inserted row;
+        // any conflict rolls back the entire programme approval transaction.
+        const inserted = await client.query(
+          `insert into app_private.candidate_program_session_states
+            (program_id, candidate_id, session_id, original_date, scheduled_date, title, session_type, duration_minutes, updated_at)
+            select $1::uuid, $2::uuid, item.session_id, item.scheduled_date, item.scheduled_date,
+                   item.title, item.session_type, item.duration_minutes, $4::timestamptz
+            from jsonb_to_recordset($3::jsonb) as item(session_id text, scheduled_date date, title text, session_type text, duration_minutes integer)`,
+          [approved.id, candidateId, JSON.stringify(sessions), updatedAt]
+        );
+        if (inserted.rowCount !== sessions.length) throw new Error("Incomplete programme session snapshot");
       }
       return approved;
     },
