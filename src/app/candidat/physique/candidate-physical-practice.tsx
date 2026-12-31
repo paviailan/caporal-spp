@@ -3,6 +3,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {physicalMeasureLabel,type PhysicalKind,type PhysicalWorkspace} from "@/planning/physical-practice";
+import {PhysicalAgenda} from "./physical-agenda";
 import type {PhysicalAction} from "@/auth/neon-candidate-physical-practice-repository";
 
 const endpoint="/api/candidate/physical-practice";
@@ -15,19 +16,21 @@ export function CandidatePhysicalPractice(){
   const [kind,setKind]=useState<PhysicalKind>("swim"),[performedOn,setPerformedOn]=useState(""),[a,setA]=useState(""),[b,setB]=useState("0");
   const inFlight=useRef(false),scopeRef=useRef<string|null>(null);
   const refresh=useCallback(async(action?:PhysicalAction)=>{
-    if(inFlight.current)return;
+    if(inFlight.current)return false;
     inFlight.current=true;setBusy(true);setError("");setNotice("");
     try{
       const response=await fetch(endpoint,{cache:"no-store",credentials:"same-origin",...(action?{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(action)}:{})});
-      if(response.status===401){router.replace("/connexion");return}
+      if(response.status===401){router.replace("/connexion");return false}
       const payload=await response.json();if(!response.ok)throw new Error(payload.error?.message??"Réessaie.");
       const next=payload.data as PhysicalWorkspace;
       setWorkspace(next);
       if(scopeRef.current!==next.preparationId){scopeRef.current=next.preparationId;setPerformedOn(next.today);setKind("swim");setA("");setB("0");}
       else setPerformedOn(d=>d||next.today);
       if(action?.action==="record"){setA("");setB("0");setNotice("Mesure enregistrée.");}
-      if(action?.action==="set-enabled")setNotice(next.enabled?"Suivi physique activé.":"Suivi physique désactivé ; les mesures restent conservées.");
-    }catch(e){setError(e instanceof Error?e.message:"Connexion interrompue. Actualise.")}
+      if(action?.action==="set-enabled")setNotice(next.enabled?"Suivi physique activé.":"Suivi physique désactivé ; les mesures et créneaux restent conservés.");
+      if(action?.action==="agenda-create"||action?.action==="agenda-edit"||action?.action==="agenda-status")setNotice("Agenda physique enregistré.");
+      return true;
+    }catch(e){setError(e instanceof Error?e.message:"Connexion interrompue. Actualise.");return false}
     finally{inFlight.current=false;setBusy(false)}
   },[router]);
   useEffect(()=>{void refresh()},[refresh]);
@@ -44,7 +47,7 @@ export function CandidatePhysicalPractice(){
       {!workspace&&!error&&<p role="status">Chargement…</p>}
       {workspace&&<><h2>Mon suivi physique</h2><p>{workspace.enabled?"Activé":"Désactivé"} · {workspace.track==="external-classic"?"Voie classique":"Voie SPV"}</p>
         <button type="button" className={workspace.enabled?"secondaryLink":"primaryLink"} disabled={busy} onClick={()=>void refresh({action:"set-enabled",preparationId:workspace.preparationId,expectedVersion:workspace.version,enabled:!workspace.enabled})}>{workspace.enabled?"Désactiver le suivi physique":"Activer le suivi physique"}</button>
-        {!workspace.enabled&&<p>Tu peux consulter les règles sans activer le suivi. Aucune nouvelle mesure n'est enregistrée quand il est désactivé ; tes anciennes mesures ne sont pas supprimées.</p>}
+        {!workspace.enabled&&<p>Tu peux consulter les règles sans activer le suivi. Aucune nouvelle mesure ou séance physique n'est enregistrée quand il est désactivé ; tes données précédentes restent conservées.</p>}
       </>}
     </section>
     {workspace&&<section className="qcmCard objectiveDiagnostic">
@@ -56,6 +59,7 @@ export function CandidatePhysicalPractice(){
       <p>Travaille progressivement selon ton niveau, avec récupération. Pour un parcours chargé, un test intense ou la natation chronométrée, fais-toi encadrer par un professionnel qualifié. Nage en bassin surveillé, sans apnée ni épreuve maximale en solitaire. Arrête-toi si tu te sens mal ou si une douleur apparaît.</p>
     </section>}
     {workspace?.enabled&&<>
+      <PhysicalAgenda key={workspace.preparationId} workspace={workspace} busy={busy} onAction={refresh}/>
       <section className="qcmCard objectiveDiagnostic">
         <h2>Mes dernières mesures</h2>
         <div className="candidateProgramStats">{workspace.format.events.map(e=>{const m=workspace.latest.find(x=>x.kind===e.kind);return <div key={e.kind}><span>{titles[e.kind]}</span><strong>{m?physicalMeasureLabel(m):"—"}</strong><small>{m?formatDate(m.performedOn):"Pas de mesure"}</small></div>})}</div>

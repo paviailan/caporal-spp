@@ -1,5 +1,6 @@
 import {createServerAuthContext,isAuthenticatedUserId,type ServerAuthProvider} from "./server-auth";
 import {validatePhysicalMeasure} from "./physical-practice";
+import {validateAgendaSlot} from "./physical-agenda";
 import {PhysicalPracticeError,type PhysicalAction,type createNeonCandidatePhysicalPracticeRepository} from "../auth/neon-candidate-physical-practice-repository";
 type Repo=Pick<ReturnType<typeof createNeonCandidatePhysicalPracticeRepository>,"workspace">;
 export function parsePhysicalAction(body:unknown):PhysicalAction{
@@ -11,6 +12,19 @@ export function parsePhysicalAction(body:unknown):PhysicalAction{
     return {action:b.action,preparationId:b.preparationId,expectedVersion:b.expectedVersion,enabled:b.enabled};
   if(b.action==="record"&&exact(["action","preparationId","measure"])){
     try{return {action:b.action,preparationId:b.preparationId,measure:validatePhysicalMeasure(b.measure)}}catch(e){throw new PhysicalPracticeError(400,e instanceof Error?e.message:"Mesure invalide.")}
+  }
+  const version=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=1;
+  if(version(b.expectedVersion)){
+    if(b.action==="agenda-create"&&exact(["action","preparationId","expectedVersion","slot"])){
+      try{return {action:b.action,preparationId:b.preparationId,expectedVersion:b.expectedVersion,slot:validateAgendaSlot(b.slot)}}catch(e){throw new PhysicalPracticeError(400,e instanceof Error?e.message:"Créneau invalide.")}
+    }
+    if(isAuthenticatedUserId(b.slotId)&&version(b.expectedSlotVersion)){
+      if(b.action==="agenda-edit"&&exact(["action","preparationId","expectedVersion","slotId","expectedSlotVersion","slot"])){
+        try{return {action:b.action,preparationId:b.preparationId,expectedVersion:b.expectedVersion,slotId:b.slotId,expectedSlotVersion:b.expectedSlotVersion,slot:validateAgendaSlot(b.slot)}}catch(e){throw new PhysicalPracticeError(400,e instanceof Error?e.message:"Créneau invalide.")}
+      }
+      if(b.action==="agenda-status"&&exact(["action","preparationId","expectedVersion","slotId","expectedSlotVersion","status"])&&(b.status==="completed"||b.status==="cancelled"))
+        return {action:b.action,preparationId:b.preparationId,expectedVersion:b.expectedVersion,slotId:b.slotId,expectedSlotVersion:b.expectedSlotVersion,status:b.status};
+    }
   }
   throw new PhysicalPracticeError(400,"Action ou champs non autorisés.");
 }

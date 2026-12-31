@@ -1,4 +1,5 @@
 import type { ExamTrack } from "./types";
+import type {AgendaSlot} from "./physical-agenda";
 
 /** National requirements only; no calculation of an official mark from training data. */
 export const PHYSICAL_FORMAT = {
@@ -22,6 +23,7 @@ export interface PhysicalMeasure extends PhysicalMeasureInput {id:string;recorde
 export interface PhysicalWorkspace {
   preparationId:string;track:ExamTrack;enabled:boolean;version:number;today:string;
   format:typeof PHYSICAL_FORMAT;latest:PhysicalMeasure[];recent:PhysicalMeasure[];
+  agenda:AgendaSlot[];agendaHistory:AgendaSlot[];
 }
 export function validPhysicalDate(value:unknown):value is string {
   if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
