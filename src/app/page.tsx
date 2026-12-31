@@ -20,9 +20,8 @@ export default function HomePage() {
         <div className="heroActions">
           <Link className="primaryLink" href="/inscription">Créer mon espace candidat <span>↗</span></Link>
           <Link className="secondaryLink" href="/demo/candidat">Découvrir la démonstration candidat <span>↗</span></Link>
-          <Link className="secondaryLink" href="/demo/admin">Découvrir la démonstration administration <span>↗</span></Link>
         </div>
-        <p className="demoNotice">Les démonstrations utilisent des données fictives et ne créent aucun compte.</p>
+        <p className="demoNotice">La démonstration candidat utilise des données fictives et ne crée aucun compte.</p>
       </section>
       <section className="panel">
         <div className="sectionHeading"><div><p className="panelLabel">DEUX PARCOURS</p><h2>Une préparation adaptée à ta voie</h2></div></div>

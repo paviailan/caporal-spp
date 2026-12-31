@@ -290,7 +290,6 @@ export function EditorialAdminWorkspace() {
         <Link href="/admin/signalements-contenus" style={{fontSize:12,color:"#9e0b24",fontWeight:800}}>Tous les signalements (traitement sécurisé)</Link>
         <Link href="/admin/fiches" style={{fontSize:12,color:"#9e0b24",fontWeight:800}}>Fiches de cours</Link>
         <Link href="/admin/sujets-blancs" style={{fontSize:12,color:"#9e0b24",fontWeight:800}}>Sujets blancs à relire</Link>
-        <Link href="/demo/admin" style={{fontSize:11,color:"#9e0b24",fontWeight:700}}>Voir la démo</Link>
       </div>
     </header>
     <section style={{marginBottom:22}}>

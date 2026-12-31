@@ -1,7 +1,7 @@
 # Étape 10C — espace éditorial connecté
 
 ## Objectif
-L'espace réel `/admin` est séparé de `/demo/admin`, qui reste une démonstration synthétique en lecture seule. L'espace réel utilise Better Auth pour identifier la session, puis lit les rôles dans `app_private.user_roles`. Les rôles transmis par le navigateur ne sont jamais utilisés pour autoriser une action.
+La démonstration administrative publique a été retirée. L'espace réel privé `/admin` utilise Better Auth pour identifier la session, puis lit les rôles dans `app_private.user_roles`. Les rôles transmis par le navigateur ne sont jamais utilisés pour autoriser une action.
 
 ## Accès et files
 - `GET /api/admin/access` retourne les rôles résolus côté serveur et indique si le compte peut lire l'espace éditorial.
