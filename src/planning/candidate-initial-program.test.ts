@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildCandidateDiagnosticBlueprint } from "./candidate-diagnostic";
-import { buildCandidateInitialProgram } from "./candidate-initial-program";
+import { buildCandidateInitialProgram, type ObjectiveDiagnosticEvidence } from "./candidate-initial-program";
+import { getTrackPedagogicalCatalog } from "./catalog";
 import type { CandidatePreparation } from "./candidate-account";
 import type { CandidateDiagnosticRecord } from "./candidate-diagnostic-service";
 
@@ -35,7 +36,47 @@ const diagnostic: CandidateDiagnosticRecord = {
   completedAt: "2026-12-02T10:10:00.000Z"
 };
 
+function objectiveEvidence(): ObjectiveDiagnosticEvidence {
+  const catalog = getTrackPedagogicalCatalog(preparation.track);
+  const chapters = catalog.domains.flatMap(domain => domain.chapters);
+  const objectives = chapters.flatMap((chapter, i) => chapter.learningObjectiveIds.map(objectiveId => ({
+    objectiveId, chapterId: chapter.id, questionCount: 1, answeredCount: 1,
+    correctCount: i === 0 ? 0 : 1, accuracyPercent: i === 0 ? 0 : 100, evidence: "insufficient" as const
+  })));
+  const correctAnswers = objectives.reduce((sum, item) => sum + item.correctCount, 0);
+  return { id: "objective-session", candidateId, preparationId: preparation.id, track: preparation.track, catalogVersion: catalog.version,
+    result: { track: preparation.track, totalQuestions: objectives.length, answeredQuestions: objectives.length,
+      correctAnswers, accuracyPercent: Math.round(correctAnswers / objectives.length * 100), objectives, notice: "indicatif" } };
+}
 describe("candidate initial programme adapter", () => {
+  it("uses a completed scoped objective diagnostic to adjust priorities without marking mastery or reducing effort", () => {
+    const input = { preparation, diagnostic, responses, startDate: "2026-12-14", planVersion: 1 };
+    const baseline = buildCandidateInitialProgram(input).program;
+    const mixed = buildCandidateInitialProgram({ ...input, objectiveEvidence: objectiveEvidence() });
+    expect(mixed.positioningBasis).toBe("mixed");
+    expect(mixed.program.positioning).toEqual({ basis: "mixed", objectiveDiagnosticSessionId: "objective-session" });
+    const chapter = getTrackPedagogicalCatalog(preparation.track).domains.flatMap(d => d.chapters)
+      .find((ch, index) => index > 0 && ch.learningObjectiveIds.length >= 2)!;
+    const before = baseline.weeks.flatMap(w => w.sessions).find(s => s.chapterId === chapter.id);
+    const after = mixed.program.weeks.flatMap(w => w.sessions).find(s => s.chapterId === chapter.id);
+    expect(before).toBeDefined();
+    expect(after).toBeDefined();
+    expect(after?.priority).toBeLessThan(before!.priority);
+    expect(after?.type).toBe(before?.type);
+    for (const w of mixed.program.weeks) expect(w.plannedMinutes).toBeLessThanOrEqual(w.availableMinutes);
+  });
+
+  it("rejects foreign, stale and incomplete objective evidence", () => {
+    const input = { preparation, diagnostic, responses, startDate: "2026-12-14", planVersion: 1 };
+    const evidence = objectiveEvidence();
+    for (const invalid of [{ ...evidence, candidateId: "other" }, { ...evidence, preparationId: "other" },
+      { ...evidence, catalogVersion: "stale" }, { ...evidence, track: "external-spv" as const },
+      { ...evidence, result: { ...evidence.result, answeredQuestions: 1 } },
+      { ...evidence, result: { ...evidence.result, objectives: evidence.result.objectives.slice(1) } }]) {
+      expect(() => buildCandidateInitialProgram({ ...input, objectiveEvidence: invalid })).toThrow(/Objective diagnostic/);
+    }
+  });
+
   it("generates a deterministic track-specific draft from a completed self-positioning", () => {
     const first = buildCandidateInitialProgram({ preparation, diagnostic, responses, startDate: "2026-12-14", planVersion: 1 });
     const second = buildCandidateInitialProgram({ preparation, diagnostic, responses, startDate: "2026-12-14", planVersion: 1 });

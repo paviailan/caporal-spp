@@ -86,7 +86,9 @@ export function CandidateObjectiveDiagnostic() {
             <li key={item.objectiveId}><span><strong>{objectiveTitles.get(item.objectiveId) ?? item.objectiveId}</strong><small>{item.evidence === "insufficient" ? "Indication fragile : moins de deux réponses" : "Indication initiale"}</small></span><strong>{item.correctCount}/{item.answeredCount}</strong></li>)}
         </ul>
         <div className="diagnosticReadinessLinks"><Link className="primaryLink" href="/candidat/programme">Consulter mon programme</Link><button className="secondaryLink" disabled={busy} type="button" onClick={() => void perform({ action: "start" })}>Refaire un diagnostic</button></div>
-        <p className="onboardingHint">Pour l'instant, le programme est généré à partir de l'auto-positionnement ; ce bilan ne modifie pas automatiquement ton planning.</p>
+        <p className="onboardingHint">{session.preparationId && session.catalogVersion
+          ? "Les résultats peuvent guider les priorités de ta prochaine proposition, en complément de l’auto-positionnement. Ton planning actif reste inchangé tant que tu n’as pas approuvé la proposition."
+          : "Ce diagnostic a été réalisé avant la liaison à une préparation. Tu peux conserver ton bilan ; refais un diagnostic pour orienter une nouvelle proposition."}</p>
       </> : <>
         <p>Le diagnostic est accessible uniquement si la banque de questions validées couvre les chapitres et objectifs de ta voie.</p>
         <div className="diagnosticReadinessLinks">

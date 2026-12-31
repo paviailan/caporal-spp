@@ -6,8 +6,11 @@ import {
   type DiagnosticPool
 } from "./neon-candidate-diagnostic-session-repository";
 import type { DiagnosticQuestionCandidate } from "../planning/diagnostic-session";
+import { getTrackPedagogicalCatalog } from "../planning/catalog";
 
 const candidateId = "10000000-0000-4000-8000-000000000001";
+const preparationId = "50000000-0000-4000-8000-000000000001";
+const catalogVersion = getTrackPedagogicalCatalog("external-classic").version;
 const sessionId = "20000000-0000-4000-8000-000000000001";
 const questionId = "30000000-0000-4000-8000-000000000001";
 const optionA = "40000000-0000-4000-8000-000000000001";
@@ -31,7 +34,7 @@ function poolWith(results: Array<Record<string, unknown>[]>) {
 describe("Neon candidate diagnostic session repository", () => {
   it("creates a server-side snapshot only for the candidate's active preparation track", async () => {
     const { pool, query, client } = poolWith([
-      [{ track: "external-classic" }],
+      [{ track: "external-classic", id: preparationId }],
       [{
         id: sessionId, track_id: "external-classic", status: "active",
         question_snapshot: [question], result_snapshot: null,
@@ -43,7 +46,7 @@ describe("Neon candidate diagnostic session repository", () => {
     expect(result.questions[0]).not.toHaveProperty("correctOptionId");
     expect(result.questions[0]).not.toHaveProperty("explanation");
     expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining("candidate_preparations"), [candidateId]);
-    expect(query.mock.calls[2][1]).toEqual([candidateId, "external-classic", JSON.stringify([question])]);
+    expect(query.mock.calls[2][1]).toEqual([candidateId, "external-classic", JSON.stringify([question]), preparationId, catalogVersion]);
     expect(client.release).toHaveBeenCalledOnce();
   });
 
@@ -64,7 +67,7 @@ describe("Neon candidate diagnostic session repository", () => {
   });
 
   it("does not open a published assessment when coverage is incomplete", async () => {
-    const { pool, query } = poolWith([[{ id: candidateId }], [{ track: "external-classic" }], [], []]);
+    const { pool, query } = poolWith([[{ id: candidateId }], [{ track: "external-classic", id: preparationId }], [], []]);
     await expect(createNeonCandidateDiagnosticSessionRepository(pool).startPublishedSession(candidateId))
       .rejects.toBeInstanceOf(CandidateDiagnosticConflictError);
     expect(query.mock.calls[4][0]).toContain("q.status = 'published'");
@@ -73,13 +76,22 @@ describe("Neon candidate diagnostic session repository", () => {
   });
 
   it("resumes a published session rather than creating duplicate sessions", async () => {
-    const { pool, query } = poolWith([[{ id: candidateId }], [{ track: "external-classic" }], [{
+    const { pool, query } = poolWith([[{ id: candidateId }], [{ track: "external-classic", id: preparationId }], [{
       id: sessionId, track_id: "external-classic", status: "active", question_snapshot: [question],
       started_at: new Date("2026-12-17T06:00:00.000Z")
     }], []]);
     const result = await createNeonCandidateDiagnosticSessionRepository(pool).startPublishedSession(candidateId);
     expect(result.id).toBe(sessionId);
     expect(result.questions[0]).not.toHaveProperty("correctOptionId");
+    expect(query.mock.calls.some(call => String(call[0]).includes("insert into app_private.candidate_diagnostic_sessions"))).toBe(false);
+  });
+
+  it("does not resume an active diagnostic from another preparation of the same track", async () => {
+    const { pool, query } = poolWith([[{ id: candidateId }], [{ track: "external-classic", id: preparationId }], [{
+      id: sessionId, track_id: "external-classic", preparation_id: "other", status: "active"
+    }]]);
+    await expect(createNeonCandidateDiagnosticSessionRepository(pool).startPublishedSession(candidateId))
+      .rejects.toBeInstanceOf(CandidateDiagnosticConflictError);
     expect(query.mock.calls.some(call => String(call[0]).includes("insert into app_private.candidate_diagnostic_sessions"))).toBe(false);
   });
 

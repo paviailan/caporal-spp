@@ -40,7 +40,18 @@ with expected_auth(table_name, column_name, expected_type) as (
     'table' as detail
   from app_tables e
   left join information_schema.tables a on a.table_schema = 'app_private' and a.table_name = e.table_name
+), diagnostic_columns(column_name, expected_type) as (
+  values ('preparation_id','uuid'), ('catalog_version','text')
+), diagnostic_checks as (
+  select 'app_private.candidate_diagnostic_sessions.' || e.column_name as item,
+    case when a.column_name is null then 'MISSING'
+         when a.udt_name = e.expected_type then 'OK' else 'TYPE_MISMATCH' end as status,
+    coalesce(a.data_type, 'expected: ' || e.expected_type) as detail
+  from diagnostic_columns e
+  left join information_schema.columns a on a.table_schema = 'app_private'
+      and a.table_name = 'candidate_diagnostic_sessions' and a.column_name = e.column_name
 )
 select * from auth_checks
 union all select * from app_checks
+union all select * from diagnostic_checks
 order by status desc, item;

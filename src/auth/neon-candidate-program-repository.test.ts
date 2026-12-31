@@ -32,6 +32,20 @@ function fixture(count = sessions.length, persistedSessions = sessions) {
   return { repository: createNeonCandidateProgramRepository(pool), calls, client };
 }
 describe("Neon candidate programme approval", () => {
+  it("queries only the completed objective result for the authenticated preparation, track and catalogue", async () => {
+    const db = fixture();
+    const result = await db.repository.withCandidateTransaction(candidateId, tx =>
+      tx.getLatestCompletedObjectiveDiagnostic(preparationId, "external-classic", "v1"));
+    expect(result).toBeNull();
+    const read = db.calls.find(call => call.sql.includes("candidate_diagnostic_sessions"))!;
+    expect(read.params).toEqual([candidateId, preparationId, "external-classic", "v1"]);
+    expect(read.sql).toContain("preparation_id = $2::uuid");
+    expect(read.sql).toContain("track_id = $3");
+    expect(read.sql).toContain("catalog_version = $4");
+    expect(read.sql).toContain("status = 'completed'");
+    expect(read.sql).not.toContain("question_snapshot");
+  });
+
   it("writes all session snapshots in one scoped insert and commits atomically", async () => {
     const db = fixture();
     const approved = await db.repository.withCandidateTransaction(candidateId, tx => tx.approveProgram(preparationId, programmeId, now));

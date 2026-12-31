@@ -3,6 +3,7 @@ import type { CandidatePreparation } from "../planning/candidate-account";
 import type { CandidateDiagnosticRecord } from "../planning/candidate-diagnostic-service";
 import type { CandidateDiagnosticResponse } from "../planning/candidate-diagnostic";
 import type { InitialProgram } from "../planning/program";
+import type { DiagnosticResult } from "../planning/diagnostic-session";
 import type { NeonCandidateClient, NeonCandidatePool } from "./neon-candidate-practice-repository";
 
 type Row = Record<string, unknown>;
@@ -145,6 +146,24 @@ function createTransaction(client: NeonCandidateClient, candidateId: string): Ca
         if (!["not-started", "beginner", "developing", "comfortable"].includes(level)) throw new Error("PostgreSQL returned invalid diagnostic level");
         return { chapterId: requiredString(row, "chapter_id"), level: level as CandidateDiagnosticResponse["level"] };
       });
+    },
+    async getLatestCompletedObjectiveDiagnostic(preparationId, track, catalogVersion) {
+      const result = await client.query(
+        `select id, candidate_id, preparation_id, track_id, catalog_version, result_snapshot
+           from app_private.candidate_diagnostic_sessions
+          where candidate_id = $1::uuid and preparation_id = $2::uuid and track_id = $3
+            and catalog_version = $4 and status = 'completed' and result_snapshot is not null
+          order by completed_at desc, id desc limit 1`,
+        [candidateId, preparationId, track, catalogVersion]
+      );
+      const row = result.rows[0];
+      if (!row) return null;
+      const snapshot = typeof row.result_snapshot === "string" ? JSON.parse(row.result_snapshot) : row.result_snapshot;
+      return {
+        id: requiredString(row, "id"), candidateId: requiredString(row, "candidate_id"),
+        preparationId: requiredString(row, "preparation_id"), track: requiredString(row, "track_id") as CandidatePreparation["track"],
+        catalogVersion: requiredString(row, "catalog_version"), result: snapshot as DiagnosticResult
+      };
     },
     async getProposedProgram(preparationId) {
       const result = await client.query(

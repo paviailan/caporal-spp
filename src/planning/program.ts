@@ -58,6 +58,8 @@ export interface InitialProgram {
   unscheduledReviewChapterIds: string[];
   unscheduledMockExamWeeks: number[];
   unscheduledOralPracticeWeeks: number[];
+  /** Optional provenance for candidate-generated snapshots; older plans have no metadata. */
+  positioning?: { basis: "self-reported" | "mixed"; objectiveDiagnosticSessionId?: string };
 }
 
 export interface MockExamPart {
@@ -97,6 +99,8 @@ export interface InitialProgramInput {
   assessments?: ChapterAssessment[];
   /** Declarative candidate self-positioning. Used only to prioritize chapters, never as measured mastery. */
   selfAssessment?: { chapterId: string; level: "not-started" | "beginner" | "developing" | "comfortable" }[];
+  /** Objective diagnostic results prioritize only; never imply certified mastery. */
+  objectivePriorities?: { chapterId: string; accuracyPercent: number }[];
   mockExamPolicy?: MockExamPolicy;
   oralPreparationPolicy?: OralPreparationPolicy;
 }
@@ -267,6 +271,17 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
     selfAssessmentByChapter.set(item.chapterId, item.level);
   }
 
+  const objectiveByChapter = new Map<string, number>();
+  if (input.objectivePriorities !== undefined && !Array.isArray(input.objectivePriorities)) {
+    throw new Error("objectivePriorities must be an array");
+  }
+  for (const item of input.objectivePriorities ?? []) {
+    if (!item || !chapterIds.has(item.chapterId) || !Number.isInteger(item.accuracyPercent)
+      || item.accuracyPercent < 0 || item.accuracyPercent > 100 || objectiveByChapter.has(item.chapterId)) {
+      throw new Error("Invalid objective diagnostic priority");
+    }
+    objectiveByChapter.set(item.chapterId, item.accuracyPercent);
+  }
   const selfAssessmentAdjustment = {
     "not-started": 24,
     beginner: 16,
@@ -277,9 +292,12 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
   for (const chapter of input.chapters) {
     const assessment = assessmentByChapter.get(chapter.id);
     const selfLevel = selfAssessmentByChapter.get(chapter.id);
-    const priority = assessment
-      ? assessment.priorityScore
-      : chapter.importance * 12 + (selfLevel ? selfAssessmentAdjustment[selfLevel] : 0);
+    const declared = selfLevel ? selfAssessmentAdjustment[selfLevel] : 0;
+    const accuracy = objectiveByChapter.get(chapter.id);
+    // Initial measured evidence carries more weight than the candidate's
+    // perception but never changes estimated effort or mastery status.
+    const positioning = accuracy === undefined ? declared : Math.round(declared * 0.25 + (100 - accuracy) * 0.24 * 0.75);
+    const priority = assessment ? assessment.priorityScore : chapter.importance * 12 + positioning;
     priorities.set(chapter.id, Math.max(0, Math.min(100, priority)));
   }
   const orderedChapters = orderChapters(input.chapters, priorities);

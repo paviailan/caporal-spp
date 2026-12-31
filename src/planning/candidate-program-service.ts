@@ -4,7 +4,7 @@ import type { CandidatePreparation } from "./candidate-account";
 import type { CandidateDiagnosticRecord } from "./candidate-diagnostic-service";
 import type { CandidateDiagnosticResponse } from "./candidate-diagnostic";
 import type { InitialProgram } from "./program";
-import { buildCandidateInitialProgram } from "./candidate-initial-program";
+import { buildCandidateInitialProgram, type ObjectiveDiagnosticEvidence } from "./candidate-initial-program";
 
 export type CandidateProgramStatus = "proposed" | "approved" | "rejected" | "archived";
 export interface CandidateProgramRecord {
@@ -41,6 +41,7 @@ export interface CandidateProgramTransaction {
   getActivePreparation(): Promise<CandidatePreparation | null>;
   getLatestCompletedDiagnostic(preparationId: string): Promise<CandidateDiagnosticRecord | null>;
   listDiagnosticResponses(diagnosticId: string): Promise<CandidateDiagnosticResponse[]>;
+  getLatestCompletedObjectiveDiagnostic(preparationId: string, track: CandidatePreparation["track"], catalogVersion: string): Promise<ObjectiveDiagnosticEvidence | null>;
   getProposedProgram(preparationId: string): Promise<CandidateProgramRecord | null>;
   getApprovedProgram(preparationId: string): Promise<CandidateProgramRecord | null>;
   listProgramHistory(preparationId: string): Promise<CandidateProgramRecord[]>;
@@ -147,10 +148,11 @@ export function createCandidateProgramService(input: {
           const diagnostic = await transaction.getLatestCompletedDiagnostic(preparation.id);
           if (!diagnostic) throw new Error("A completed diagnostic is required before generating a programme");
           const responses = await transaction.listDiagnosticResponses(diagnostic.id);
+          const objectiveEvidence = await transaction.getLatestCompletedObjectiveDiagnostic(preparation.id, preparation.track, diagnostic.catalogVersion);
           const planVersion = await transaction.getNextPlanVersion(preparation.id);
           const preparationForPlan: CandidatePreparation = { ...preparation, targetExamDate };
           const generated = buildCandidateInitialProgram({
-            preparation: preparationForPlan, diagnostic, responses, startDate, planVersion
+            preparation: preparationForPlan, diagnostic, responses, startDate, planVersion, objectiveEvidence
           });
           const program: CandidateProgramRecord = {
             id: randomUUID(),

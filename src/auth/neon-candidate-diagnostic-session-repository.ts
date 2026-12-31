@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import { selectPublishedDiagnosticQuestions } from "../planning/diagnostic-published-selection";
 import type { ExamTrack } from "../planning/types";
+import { getTrackPedagogicalCatalog } from "../planning/catalog";
 import {
   buildDiagnosticQuestionSet,
   scoreDiagnostic,
@@ -20,6 +21,8 @@ export type CandidateDiagnosticSessionStatus = "active" | "completed" | "abandon
 export interface CandidateDiagnosticSession {
   id: string;
   track: ExamTrack;
+  preparationId?: string;
+  catalogVersion?: string;
   status: CandidateDiagnosticSessionStatus;
   questions: DiagnosticQuestionDelivery[];
   answers: DiagnosticAnswer[];
@@ -93,6 +96,8 @@ function mapSession(row: Row, answers: DiagnosticAnswer[]): CandidateDiagnosticS
   return {
     id: String(row.id),
     track,
+    ...(row.preparation_id ? { preparationId: String(row.preparation_id) } : {}),
+    ...(row.catalog_version ? { catalogVersion: String(row.catalog_version) } : {}),
     status,
     questions: toDelivery(track, snapshot),
     answers,
@@ -115,18 +120,22 @@ export function createNeonCandidateDiagnosticSessionRepository(pool: DiagnosticP
         const owner = await client.query('select id from auth."user" where id = $1::uuid for update', [candidateId]);
         if (!owner.rows[0]) throw new CandidateDiagnosticNotFoundError("Compte candidat introuvable.");
         const preparation = await client.query(
-          "select track from app_private.candidate_preparations where candidate_id = $1::uuid and status = 'active' for share",
+          "select id, track from app_private.candidate_preparations where candidate_id = $1::uuid and status = 'active' for share",
           [candidateId]
         );
         if (!preparation.rows[0]) throw new CandidateDiagnosticConflictError("Configure d'abord ta préparation.");
         const track = parseTrack(preparation.rows[0].track);
+        const preparationId = String(preparation.rows[0].id);
+        const catalogVersion = getTrackPedagogicalCatalog(track).version;
         const existing = await client.query(
-          `select id, track_id, status, question_snapshot, result_snapshot, started_at, completed_at
+          `select id, track_id, preparation_id, catalog_version, status, question_snapshot, result_snapshot, started_at, completed_at
             from app_private.candidate_diagnostic_sessions where candidate_id = $1::uuid and status = 'active' for update`,
           [candidateId]
         );
         if (existing.rows[0]) {
-          if (existing.rows[0].track_id !== track) throw new CandidateDiagnosticConflictError("Abandonne le diagnostic de ton ancienne voie avant d'en commencer un autre.");
+          if (existing.rows[0].track_id !== track || (existing.rows[0].preparation_id && existing.rows[0].preparation_id !== preparationId)) {
+            throw new CandidateDiagnosticConflictError("Abandonne le diagnostic de ton ancienne préparation avant d'en commencer un autre.");
+          }
           const answers = await client.query(
             "select question_id, selected_option_id from app_private.candidate_diagnostic_answers where session_id = $1::uuid and candidate_id = $2::uuid order by answered_at, id",
             [existing.rows[0].id, candidateId]
@@ -160,10 +169,10 @@ export function createNeonCandidateDiagnosticSessionRepository(pool: DiagnosticP
         })));
         if (!questions) throw new CandidateDiagnosticConflictError("La banque publiée ne couvre pas encore tous les chapitres et objectifs de ta voie.");
         const inserted = await client.query(
-          `insert into app_private.candidate_diagnostic_sessions (candidate_id, track_id, question_snapshot)
-           values ($1::uuid, $2, $3::jsonb)
-           returning id, track_id, status, question_snapshot, result_snapshot, started_at, completed_at`,
-          [candidateId, track, JSON.stringify(questions)]
+          `insert into app_private.candidate_diagnostic_sessions (candidate_id, track_id, question_snapshot, preparation_id, catalog_version)
+           values ($1::uuid, $2, $3::jsonb, $4::uuid, $5)
+           returning id, track_id, preparation_id, catalog_version, status, question_snapshot, result_snapshot, started_at, completed_at`,
+          [candidateId, track, JSON.stringify(questions), preparationId, catalogVersion]
         );
         return mapSession(inserted.rows[0], []);
       });
@@ -173,10 +182,11 @@ export function createNeonCandidateDiagnosticSessionRepository(pool: DiagnosticP
       const client = await pool.connect();
       try {
         const session = await client.query(
-          `select s.id, s.track_id, s.status, s.question_snapshot, s.result_snapshot, s.started_at, s.completed_at
+          `select s.id, s.track_id, s.preparation_id, s.catalog_version, s.status, s.question_snapshot, s.result_snapshot, s.started_at, s.completed_at
             from app_private.candidate_diagnostic_sessions s
             join app_private.candidate_preparations p on p.candidate_id = s.candidate_id
               and p.track = s.track_id and p.status = 'active'
+              and (s.preparation_id = p.id or s.preparation_id is null)
             where s.candidate_id = $1::uuid and s.status = 'completed'
             order by s.completed_at desc, s.id desc limit 1`, [candidateId]);
         if (!session.rows[0]) return null;
@@ -199,7 +209,7 @@ export function createNeonCandidateDiagnosticSessionRepository(pool: DiagnosticP
       buildDiagnosticQuestionSet(track, questions, questions.length);
       return transaction(pool, async client => {
         const preparation = await client.query(
-          "select track from app_private.candidate_preparations where candidate_id = $1::uuid and status = 'active' for share",
+          "select id, track from app_private.candidate_preparations where candidate_id = $1::uuid and status = 'active' for share",
           [candidateId]
         );
         if (preparation.rows[0]?.track !== track) {
@@ -207,10 +217,10 @@ export function createNeonCandidateDiagnosticSessionRepository(pool: DiagnosticP
         }
         const inserted = await client.query(
           `insert into app_private.candidate_diagnostic_sessions
-             (candidate_id, track_id, question_snapshot)
-           values ($1::uuid, $2, $3::jsonb)
-           returning id, track_id, status, question_snapshot, result_snapshot, started_at, completed_at`,
-          [candidateId, track, JSON.stringify(questions)]
+             (candidate_id, track_id, question_snapshot, preparation_id, catalog_version)
+           values ($1::uuid, $2, $3::jsonb, $4::uuid, $5)
+           returning id, track_id, preparation_id, catalog_version, status, question_snapshot, result_snapshot, started_at, completed_at`,
+          [candidateId, track, JSON.stringify(questions), String(preparation.rows[0].id), getTrackPedagogicalCatalog(track).version]
         );
         return mapSession(inserted.rows[0], []);
       });
@@ -220,7 +230,7 @@ export function createNeonCandidateDiagnosticSessionRepository(pool: DiagnosticP
       const client = await pool.connect();
       try {
         const session = await client.query(
-          `select id, track_id, status, question_snapshot, result_snapshot, started_at, completed_at
+          `select id, track_id, preparation_id, catalog_version, status, question_snapshot, result_snapshot, started_at, completed_at
              from app_private.candidate_diagnostic_sessions
             where candidate_id = $1::uuid and status = 'active'
             order by started_at desc, id desc
@@ -245,7 +255,7 @@ export function createNeonCandidateDiagnosticSessionRepository(pool: DiagnosticP
       const client = await pool.connect();
       try {
         const session = await client.query(
-          `select id, track_id, status, question_snapshot, result_snapshot, started_at, completed_at
+          `select id, track_id, preparation_id, catalog_version, status, question_snapshot, result_snapshot, started_at, completed_at
              from app_private.candidate_diagnostic_sessions
             where id = $1::uuid and candidate_id = $2::uuid`,
           [sessionId, candidateId]

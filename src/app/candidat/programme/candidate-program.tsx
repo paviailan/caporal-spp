@@ -19,6 +19,7 @@ type ProgramSnapshot = {
   unscheduledReviewChapterIds: string[];
   unscheduledMockExamWeeks: number[];
   unscheduledOralPracticeWeeks: number[];
+  positioning?: { basis: "self-reported" | "mixed"; objectiveDiagnosticSessionId?: string };
 };
 type CandidateProgramRecord = {
   id: string; planVersion: number; status: ProgramStatus; targetExamDate: string;
@@ -168,7 +169,9 @@ export function CandidateProgram() {
           <div><strong>{formatDate(record.targetExamDate)}</strong><span>date cible</span></div>
         </div>
         {!proposed && <p className="onboardingHint" role="status">{data?.sessionStates?.filter(state => state.status === "completed").length ?? 0} / {program.weeks.reduce((sum, week) => sum + week.sessions.length, 0)} séances terminées. Les séances manquées restent en place.</p>}
-        <p className="diagnosticDisclaimer">Programme généré à partir de tes disponibilités et de ton auto-positionnement déclaratif. Celui-ci oriente les priorités, mais ne constitue pas une mesure de maîtrise. Les résultats des QCM pourront ensuite guider les ajustements.</p>
+        <p className="diagnosticDisclaimer">{program.positioning?.basis === "mixed"
+          ? "Tes disponibilités, ton auto-positionnement et le diagnostic objectif de cette préparation orientent les priorités. Le diagnostic reste indicatif et ne certifie pas la maîtrise des chapitres."
+          : "Programme généré à partir de tes disponibilités et de ton auto-positionnement déclaratif. Un diagnostic objectif terminé et associé à ta préparation pourra orienter une nouvelle proposition. Ton programme actif ne sera jamais modifié sans ton accord."}</p>
         {program.warnings.length > 0 && <div className="candidateProgramWarnings"><strong>Points de vigilance</strong><ul>{program.warnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul></div>}
         {(program.unscheduledChapterIds.length > 0 || program.unscheduledReviewChapterIds.length > 0 || program.unscheduledMockExamWeeks.length > 0) && (
           <div className="candidateProgramWarnings"><strong>Éléments non planifiés</strong><p>{program.unscheduledChapterIds.length} chapitre(s), {program.unscheduledReviewChapterIds.length} révision(s), {program.unscheduledMockExamWeeks.length} examen(s) blanc(s).</p></div>

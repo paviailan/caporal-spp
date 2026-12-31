@@ -3,6 +3,8 @@ import { createCandidateProgramService, type CandidateProgramRecord, type Candid
 import { buildCandidateDiagnosticBlueprint } from "./candidate-diagnostic";
 import type { CandidatePreparation } from "./candidate-account";
 import type { CandidateDiagnosticRecord } from "./candidate-diagnostic-service";
+import type { ObjectiveDiagnosticEvidence } from "./candidate-initial-program";
+import { getTrackPedagogicalCatalog } from "./catalog";
 
 const candidateId = "10000000-0000-4000-8000-000000000001";
 const preparation: CandidatePreparation = {
@@ -23,7 +25,7 @@ const diagnostic: CandidateDiagnosticRecord = {
   createdAt: "2026-12-02T10:00:00.000Z", updatedAt: "2026-12-02T10:10:00.000Z",
   completedAt: "2026-12-02T10:10:00.000Z"
 };
-function fixture(authenticatedUserId: string | null = candidateId) {
+function fixture(authenticatedUserId: string | null = candidateId, evidence: ObjectiveDiagnosticEvidence | null = null) {
   let proposed: CandidateProgramRecord | null = null;
   let approved: CandidateProgramRecord | null = null;
   const history: CandidateProgramRecord[] = [];
@@ -38,6 +40,12 @@ function fixture(authenticatedUserId: string | null = candidateId) {
         async getActivePreparation() { return activePreparation; },
         async getLatestCompletedDiagnostic() { return diagnostic; },
         async listDiagnosticResponses() { return responses; },
+        async getLatestCompletedObjectiveDiagnostic(requestedPreparation, track, catalogVersion) {
+          expect(requestedPreparation).toBe(activePreparation.id);
+          expect(track).toBe(activePreparation.track);
+          expect(catalogVersion).toBe(diagnostic.catalogVersion);
+          return evidence;
+        },
         async getProposedProgram() { return proposed; },
         async getApprovedProgram() { return approved; },
         async listProgramHistory() { return [...history].sort((a,b) => b.planVersion-a.planVersion); },
@@ -113,6 +121,23 @@ describe("candidate initial programme service", () => {
     expect(db.getApproved()).toBeNull();
     expect((await db.service.getProgram()).status).toBe(200);
   });
+  it("persists objective provenance only in a proposed plan and leaves approval explicit", async () => {
+    const catalogue = getTrackPedagogicalCatalog(preparation.track);
+    const objectives = catalogue.domains.flatMap(domain => domain.chapters.flatMap(chapter =>
+      chapter.learningObjectiveIds.map(objectiveId => ({ objectiveId, chapterId: chapter.id, questionCount: 1,
+        answeredCount: 1, correctCount: 0, accuracyPercent: 0, evidence: "insufficient" as const }))));
+    const evidence: ObjectiveDiagnosticEvidence = {
+      id: "objective-session", candidateId, preparationId: preparation.id, track: preparation.track, catalogVersion: catalogue.version,
+      result: { track: preparation.track, totalQuestions: objectives.length, answeredQuestions: objectives.length, correctAnswers: 0,
+        accuracyPercent: 0, objectives, notice: "indicatif" }
+    };
+    const db = fixture(candidateId, evidence);
+    expect((await db.service.generateProposal({})).status).toBe(201);
+    expect(db.getProposed()?.program.positioning).toEqual({ basis: "mixed", objectiveDiagnosticSessionId: "objective-session" });
+    expect(db.getApproved()).toBeNull();
+    expect(db.calls.approvals).toBe(0);
+  });
+
   it("requires an exam date when onboarding did not supply one", async () => {
     const db = fixture();
     db.setPreparation({ ...preparation, targetExamDate: undefined });

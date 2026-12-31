@@ -47,3 +47,9 @@
 - Le contrôle CI a ensuite détecté les nouveaux avis GHSA-ph72-6qx5-m2gq, GHSA-w4g8-mp59-hhc3 (glob) et GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525 (ws).
 - Les dépendances transitives de l'outillage Cloudflare sont épinglées à glob 15.0.14 et ws 8.23.4, sans rétrograder OpenNext/Wrangler ni modifier le seuil du contrôle.
 - L'audit npm local ne signale plus de vulnérabilité.
+
+## Liaison du diagnostic objectif à la planification — 31 décembre 2026
+- Migration additive 0011 : les nouvelles sessions objectives identifient la préparation exacte et la version du catalogue. Les bilans anciens restent consultables mais ne sont pas rattachés par déduction.
+- Une proposition de programme peut utiliser le dernier résultat terminé de cette préparation, de cette voie et de ce catalogue, en complément de l'auto-positionnement. Le moteur valide la couverture et les nombres de réponses avant de pondérer les priorités (75 % pour le résultat initial, 25 % pour le ressenti au sein de l'ajustement de priorité). Les chapitres avec moins de deux réponses conservent le ressenti seul.
+- Les objectifs mesurés n'établissent aucune maîtrise certifiée et ne réduisent pas le temps de préparation. La proposition garde sa provenance dans le snapshot ; le programme approuvé n'est pas modifié automatiquement.
+- Appliquer 0011 uniquement sur l'environnement cible autorisé avant d'y déployer ce code. La production n'est pas migrée par ce changement.
