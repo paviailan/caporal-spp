@@ -85,10 +85,10 @@ function projectCandidateQuestion(question: CandidatePracticeQuestion): Candidat
  * Creates a timed mock exam from a verified policy and candidate-safe question sets.
  * It intentionally contains no answer keys, explanations or source records.
  */
-export function createMockExamSession(input: {
+function buildTimedSession(input: {
   id: string;
   startedAt: string;
-  policy: OfficialMockExamPolicyRecord;
+  policy: Pick<OfficialMockExamPolicyRecord, "id" | "version" | "track" | "parts">;
   questionsByPart: Record<string, CandidatePracticeQuestion[]>;
 }): MockExamSession {
   if (!input || typeof input !== "object") throw new Error("Mock exam input is required");
@@ -97,7 +97,7 @@ export function createMockExamSession(input: {
   }
   parseTimestamp(input.startedAt, "startedAt");
   const policy = input.policy;
-  if (!policy || policy.verificationStatus !== "verified"
+  if (!policy
     || (policy.track !== "external-classic" && policy.track !== "external-spv")
     || typeof policy.id !== "string" || !policy.id.trim()
     || typeof policy.version !== "string" || !policy.version.trim()
@@ -150,6 +150,37 @@ export function createMockExamSession(input: {
     parts,
     answers: {}
   };
+}
+
+/** National format only; a provisional training format must never be treated as verified. */
+export function createMockExamSession(input: {
+  id: string;
+  startedAt: string;
+  policy: OfficialMockExamPolicyRecord;
+  questionsByPart: Record<string, CandidatePracticeQuestion[]>;
+}): MockExamSession {
+  if (input?.policy?.verificationStatus !== "verified") throw new Error("A verified mock exam policy is required");
+  return buildTimedSession(input);
+}
+
+/** Explicit shorter, non-regulatory training format, separate from the national exam. */
+export const TIMED_PRACTICE_COUNT = 10;
+export const TIMED_PRACTICE_MINUTES = 15;
+export type TimedPracticeSubject = "reading" | "specialty";
+export function createTimedPracticeSession(input: {
+  id: string; startedAt: string; track: ExamTrack; subject: TimedPracticeSubject; questions: CandidatePracticeQuestion[];
+}): MockExamSession {
+  if ((input.subject !== "reading" && input.subject !== "specialty")
+    || input.questions.length !== TIMED_PRACTICE_COUNT
+    || input.questions.some(q => (q.domainId === "text-document") !== (input.subject === "reading"))) {
+    throw new Error("Invalid timed practice question set");
+  }
+  const part = { id: input.subject, title: input.subject === "reading" ? "Compréhension de texte" : input.track === "external-classic" ? "Mathématiques" : "Compétences SPV", durationMinutes: TIMED_PRACTICE_MINUTES, sourceIds: [] };
+  return buildTimedSession({
+    id: input.id, startedAt: input.startedAt,
+    policy: { id: "timed-training", version: "1", track: input.track, parts: [part] },
+    questionsByPart: { [part.id]: input.questions }
+  });
 }
 
 /** Returns the current timed state without mutating the session. */

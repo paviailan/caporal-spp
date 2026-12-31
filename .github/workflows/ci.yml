@@ -104,3 +104,5 @@ jobs:
         run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/candidate_program_session_states_smoke.sql
       - name: Run Neon candidate diagnostic session persistence smoke tests
         run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/candidate_diagnostic_sessions_smoke.sql
+      - name: Run timed practice schema smoke tests
+        run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/candidate_timed_practice_smoke.sql

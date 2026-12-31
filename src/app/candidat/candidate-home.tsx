@@ -131,6 +131,7 @@ export function CandidateHome() {
       <nav className="qcmCard candidateHomeNav" aria-label="Modules de préparation">
         <Link href="/candidat/programme">Mon programme <span>→</span></Link>
         <Link href="/candidat/qcm">Mes QCM <span>→</span></Link>
+        <Link href="/candidat/examens">Examens blancs <span>→</span></Link>
         <Link href="/candidat/diagnostic">Mon auto-positionnement <span>→</span></Link>
         <Link href="/candidat/diagnostic/assessment">Diagnostic de connaissances <span>→</span></Link>
       </nav>
