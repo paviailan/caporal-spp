@@ -368,6 +368,8 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
   const warnings: string[] = [];
   let currentWeekNumber = 0;
   let week: ProgramWeek | null = null;
+  const weeklyRaw = [...availabilityByDay.values()].reduce((sum, minutes) => sum + minutes, 0);
+  const weeklyBudget = Math.min(weeklyRaw, input.weeklyTargetMinutes ?? weeklyRaw);
   let weeklyRemaining = 0;
 
   for (let day = start; day <= exam; day += DAY_MS) {
@@ -386,22 +388,24 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
         sessions: []
       };
       weeks.push(week);
-      const weeklyRaw = [...availabilityByDay.values()].reduce((sum, minutes) => sum + minutes, 0);
-      weeklyRemaining = input.weeklyTargetMinutes === undefined
-        ? weeklyRaw
-        : Math.min(weeklyRaw, input.weeklyTargetMinutes);
+      weeklyRemaining = weeklyBudget;
     }
 
-    const dayMinutes = availabilityByDay.get(weekday) ?? 0;
+    // The contest day is not a study slot. Keep the calendar week in the
+    // snapshot but allocate no workload on the day of the exam.
+    const dayMinutes = day < exam ? (availabilityByDay.get(weekday) ?? 0) : 0;
     if (dayMinutes === 0 || !week) continue;
-    const weekDayCapacity = Math.min(dayMinutes, weeklyRemaining);
-    week.availableMinutes += weekDayCapacity;
-    totalAvailableMinutes += weekDayCapacity;
-    let dayRemaining = weekDayCapacity;
+    // Capacity is the sum of actual available days, capped once per week.
+    // It must not be reconstructed from the unused learning budget each day:
+    // that would count the same residual minutes multiple times.
+    const capacityIncrease = Math.min(dayMinutes, weeklyBudget - week.availableMinutes);
+    week.availableMinutes += capacityIncrease;
+    totalAvailableMinutes += capacityIncrease;
+    let dayRemaining = dayMinutes;
 
-    while (dayRemaining >= 20 && chapterIndex < orderedChapters.length) {
+    while (dayRemaining >= 20 && weeklyRemaining >= 20 && chapterIndex < orderedChapters.length) {
       const chapter = orderedChapters[chapterIndex];
-      let duration = Math.min(MAX_SESSION_MINUTES, dayRemaining, remainingChapterMinutes);
+      let duration = Math.min(MAX_SESSION_MINUTES, dayRemaining, weeklyRemaining, remainingChapterMinutes);
       const remainder = remainingChapterMinutes - duration;
       // Never strand a sub-20-minute tail: rebalance this session so that the
       // remaining part can be scheduled as a valid future session.
@@ -559,13 +563,23 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
       || a.chapter.id.localeCompare(b.chapter.id)
       || a.offsetDays - b.offsetDays);
 
+  const lastReviewDateByChapter = new Map<string, number>();
+  const weekByDate = new Map<string, ProgramWeek>();
+  for (const item of weeks) {
+    for (let day = parseDate(item.startDate, "week start"); day <= parseDate(item.endDate, "week end"); day += DAY_MS) {
+      weekByDate.set(dateString(day), item);
+    }
+  }
   for (const candidate of reviewCandidates) {
     let scheduled = false;
-    for (let day = candidate.dueDate; day <= exam; day += DAY_MS) {
+    // If a review had to be postponed, avoid stacking the next one for
+    // the same chapter on that day. Spread retrieval over distinct days.
+    const earliest = Math.max(candidate.dueDate, (lastReviewDateByChapter.get(candidate.chapter.id) ?? -Infinity) + DAY_MS);
+    for (let day = earliest; day < exam; day += DAY_MS) {
       const date = dateString(day);
       const remaining = remainingMinutesByDate.get(date) ?? 0;
       if (remaining < REVIEW_SESSION_MINUTES) continue;
-      const targetWeek = weeks.find((item) => date >= item.startDate && date <= item.endDate);
+      const targetWeek = weekByDate.get(date);
       if (!targetWeek || targetWeek.plannedMinutes + REVIEW_SESSION_MINUTES > targetWeek.availableMinutes) continue;
       targetWeek.sessions.push({
         id: `initial-${input.planVersion}-review-${candidate.chapter.id}-d${candidate.offsetDays}`,
@@ -581,6 +595,7 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
       targetWeek.plannedMinutes += REVIEW_SESSION_MINUTES;
       totalPlannedMinutes += REVIEW_SESSION_MINUTES;
       remainingMinutesByDate.set(date, remaining - REVIEW_SESSION_MINUTES);
+      lastReviewDateByChapter.set(candidate.chapter.id, day);
       scheduled = true;
       break;
     }

@@ -54,11 +54,66 @@ describe("generateInitialProgram", () => {
     }
   });
 
+  it("caps available and scheduled minutes once per calendar week across every session type", () => {
+    const program = generateInitialProgram({
+      ...base,
+      examDate: "2027-01-03",
+      weeklyTargetMinutes: 120,
+      availability: [{ weekday: 1, minutes: 180 }, { weekday: 3, minutes: 180 }, { weekday: 6, minutes: 180 }],
+      chapters: [{ ...chapters[0], estimatedMinutes: 20 }],
+      mockExamPolicy: {
+        track: "external-classic", firstWeekNumber: 2, cadenceWeeks: 2,
+        parts: [{ id: "text", title: "Texte", durationMinutes: 60 }, { id: "maths", title: "Maths", durationMinutes: 60 }]
+      },
+      oralPreparationPolicy: {
+        track: "external-classic", firstWeekNumber: 1, cadenceWeeks: 1,
+        durationMinutes: 30, topics: [{ id: "motivation", title: "Motivation" }]
+      }
+    });
+    for (const week of program.weeks) {
+      expect(week.availableMinutes).toBe(120);
+      expect(week.plannedMinutes).toBeLessThanOrEqual(120);
+      expect(week.sessions.reduce((sum, session) => sum + session.durationMinutes, 0)).toBe(week.plannedMinutes);
+      for (const date of new Set(week.sessions.map(session => session.date))) {
+        expect(week.sessions.filter(session => session.date === date).reduce((sum, session) => sum + session.durationMinutes, 0)).toBeLessThanOrEqual(180);
+      }
+    }
+    expect(program.totalAvailableMinutes).toBe(480);
+    expect(program.totalPlannedMinutes).toBe(program.weeks.reduce((sum, week) => sum + week.plannedMinutes, 0));
+    expect(program.weeks[1].sessions.filter(session => session.type === "mock-exam")).toHaveLength(2);
+    expect(program.weeks[1].sessions.some(session => session.type === "oral-practice")).toBe(false);
+  });
+
+  it("caps partial weeks and excludes the contest day from preparation availability", () => {
+    const program = generateInitialProgram({
+      ...base,
+      startDate: "2026-12-10", examDate: "2026-12-14",
+      weeklyTargetMinutes: 90,
+      availability: [{ weekday: 1, minutes: 90 }, { weekday: 3, minutes: 90 }, { weekday: 6, minutes: 60 }],
+      chapters: [{ ...chapters[0], estimatedMinutes: 120 }]
+    });
+    expect(program.weeks.map(week => week.availableMinutes)).toEqual([60, 0]);
+    expect(program.totalPlannedMinutes).toBe(60);
+    expect(program.weeks.flatMap(week => week.sessions).every(session => session.date < program.examDate)).toBe(true);
+    expect(program.unscheduledChapterIds).toEqual(["MATH-01"]);
+  });
+
+  it("does not stack postponed spaced reviews for the same chapter on one date", () => {
+    const program = generateInitialProgram({
+      ...base, examDate: "2027-02-01",
+      availability: [{ weekday: 1, minutes: 180 }], weeklyTargetMinutes: 180,
+      chapters: [{ ...chapters[0], estimatedMinutes: 20 }]
+    });
+    const reviews = program.weeks.flatMap(week => week.sessions).filter(session => session.type === "review");
+    expect(reviews).toHaveLength(5);
+    expect(new Set(reviews.map(session => session.date)).size).toBe(reviews.length);
+  });
+
   it("never schedules sessions outside the preparation period or on unavailable days", () => {
     const program = generateInitialProgram(base);
     const allowed = new Set(base.availability.map((slot) => slot.weekday));
     for (const session of program.weeks.flatMap((week) => week.sessions)) {
-      expect(session.date >= base.startDate && session.date <= base.examDate).toBe(true);
+      expect(session.date >= base.startDate && session.date < base.examDate).toBe(true);
       expect(allowed.has(new Date(`${session.date}T00:00:00.000Z`).getUTCDay())).toBe(true);
       expect(session.durationMinutes).toBeLessThanOrEqual(60);
     }

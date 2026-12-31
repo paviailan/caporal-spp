@@ -31,3 +31,9 @@
 
 ## Correctif du contrôle de dépendances
 - La première CI a détecté GHSA-p9q2-3w37-w9wr dans la dépendance transitive `minimatch` 11.0.12. Le verrou npm a été régénéré pour la version 11.0.31 et ses dépendances compatibles ; le seuil de sécurité reste inchangé. `npm audit --audit-level=moderate` ne signale plus de vulnérabilité.
+
+## Stabilisation du volume hebdomadaire — 31 décembre 2026
+- Corrige le double comptage du temps résiduel après l'apprentissage : la capacité réelle de chaque semaine est désormais plafonnée une seule fois à l'objectif hebdomadaire choisi, y compris les examens blancs, les révisions espacées et l'oral.
+- Les créneaux journaliers gardent leur capacité propre ; les semaines partielles et le jour du concours ne gonflent plus le budget. Aucune séance de préparation n'est planifiée le jour du concours.
+- Les révisions espacées reportées d'un même chapitre sont placées sur des jours distincts. Les examens blancs conservent leur exigence de créneau continu.
+- Tests de régression sur les deux catalogues réels et sur les semaines à capacité résiduelle. Les programmes déjà persistés restent inchangés : une nouvelle proposition doit être générée puis approuvée explicitement.
