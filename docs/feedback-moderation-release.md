@@ -1,0 +1,17 @@
+# Traitement sécurisé des signalements (répétition uniquement)
+
+La vue `/admin/signalements-contenus` regroupe le QCM classique et les autres contenus, avec parcours, version exacte, note du candidat, filtre d'état et traitement confirmé. La réponse est append-only avec acteur et horodatage serveur. Un retour identique du même acteur est idempotent ; une autre réponse ne peut pas écraser la première. La clôture ne corrige, ne publie et ne qualifie aucun contenu. Pour les QCM classiques, `classic_feedback_triage` constitue une trace de traitement distincte de l'ancienne décision de révision éditoriale : le statut historique visible du candidat reste inchangé à ce stade. Ne pas annoncer une correction ou validation experte du QCM sur la seule base de ce traitement.
+
+## Frontière de privilèges
+
+- `DATABASE_URL` reste exclusivement le rôle candidat actuel (sans droits nouveaux).
+- `FEEDBACK_DATABASE_URL` doit être un rôle non propriétaire distinct, nommé `caporal_*feedback*`, même branche et base, connexion poolée TLS. Aucun droit table, aucun `CREATE`, `DELETE`, `UPDATE` ni attribution de rôles. Seulement `USAGE app_private` et `EXECUTE` sur les deux fonctions de la migration 0029 (`grant_feedback_runtime.sql`). Cloudflare exige une liaison `FEEDBACK_HYPERDRIVE` séparée, jamais de repli sur la connexion candidat.
+- Le serveur Better Auth valide le cookie et transmet uniquement le token opaque de session validée, en paramètre SQL, ni dans l'URL ni dans les réponses. Les fonctions revérifient la session active, l'expiration et les rôles en base, avec verrous sur session et rôles pour éviter une course à la révocation. Aucune entrée `actorId`, rôle ou token n'est acceptée du navigateur. Les fonctions à privilèges ont un `search_path` fixe, aucun SQL dynamique, et aucun droit PUBLIC. La fonction interne acteur n'est pas exécutable par le rôle feedback. La file ne retourne ni identifiant de reporter ni email, uniquement le contenu utile au traitement. Le POST exige même origine et JSON.
+- `editor`/`admin` peuvent traiter hors signalement propre; `expert_validator` peut consulter sans traiter; candidat, session expirée, révoquée ou rôle révoqué sont refusés. Aucun rôle n'est attribué par cette route. Même un utilisateur privilégié ne peut modifier le contenu via ce service. Les tables de traitement sont immuables par trigger ; le rôle ne peut pas les écrire directement.
+
+## Publication ultérieure (non autorisée par la seule répétition)
+
+1. Vérifier la révision de code et le test réel en environnement de répétition isolé. Conserver les grants production du candidat inchangés.
+2. Après accord pour cette fonctionnalité officielle, appliquer uniquement 0029 puis créer un rôle de service non propriétaire à mot de passe aléatoire ; vérifier tous les ACL et l'absence de droits hérités/CREATE/écriture directe. Déployer la variable sensible `FEEDBACK_DATABASE_URL` uniquement sur le projet/branche prévus. Ne jamais utiliser un compte propriétaire.
+3. Vérifier l'identité exacte du futur compte éditorial et demander l'autorisation de lui attribuer le rôle précis, via une opération nominative et auditable hors application. Aucun compte de test ni rôle de répétition ne migre.
+4. Test fonctionnel sur le site officiel avec compte synthétique et contrôle négatif, puis supprimer les secrets locaux, expirer le rôle/session de test; conserver les traces synthétiques identifiées. Ne jamais prétendre qu'un contenu est humainement validé si ce n'est pas le cas.

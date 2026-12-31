@@ -8,3 +8,14 @@ create table auth."user" (
   "createdAt" timestamptz not null default now(),
   "updatedAt" timestamptz not null default now()
 );
+-- Better Auth live session proof for feedback moderation.
+create table auth.session (
+ id uuid primary key default gen_random_uuid(),
+ "expiresAt" timestamptz not null,
+ token text not null unique,
+ "createdAt" timestamptz not null default now(),
+ "updatedAt" timestamptz not null default now(),
+ "ipAddress" text,
+ "userAgent" text,
+ "userId" uuid not null references auth."user"(id) on delete cascade
+);
