@@ -42,3 +42,8 @@
 - Création des états de suivi en une seule requête PostgreSQL au lieu d'un aller-retour par séance.
 - Toutes les contraintes et tous les déclencheurs SQL restent actifs ; l'échec d'une insertion ou un nombre inattendu de lignes annule la transaction complète, y compris le remplacement éventuel du programme actif.
 - Aucun changement de schéma ni de programme déjà approuvé.
+
+## Correctif du contrôle de dépendances — 31 décembre 2026
+- Le contrôle CI a ensuite détecté les nouveaux avis GHSA-ph72-6qx5-m2gq, GHSA-w4g8-mp59-hhc3 (glob) et GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525 (ws).
+- Les dépendances transitives de l'outillage Cloudflare sont épinglées à glob 15.0.14 et ws 8.23.4, sans rétrograder OpenNext/Wrangler ni modifier le seuil du contrôle.
+- L'audit npm local ne signale plus de vulnérabilité.
