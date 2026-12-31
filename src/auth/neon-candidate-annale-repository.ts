@@ -19,7 +19,8 @@ function mapSession(r:Row,track:ExamTrack):AnnalePracticeSession{
 const fields="id,resource_id,catalogue_version,resource_snapshot,status,started_at,finished_at";
 const table="from app_private.candidate_annale_practice where candidate_id=$1::uuid and preparation_id=$2::uuid and track_id=$3";
 async function persistClose(c:NeonCandidateClient,scope:unknown[],s:AnnalePracticeSession){
- const changed=await c.query(`update app_private.candidate_annale_practice set status=$5,finished_at=$6::timestamptz where candidate_id=$1::uuid and preparation_id=$2::uuid and track_id=$3 and id=$4::uuid and status='in-progress' returning id`,[...scope,s.id,s.status,s.finishedAt]);
+ // PostgreSQL retains microseconds that JavaScript Date truncates; compute the exact deadline in SQL.
+ const changed=await c.query(`update app_private.candidate_annale_practice set status=$5,finished_at=case when $5='expired' then started_at+interval '60 minutes' else greatest(started_at,$6::timestamptz) end where candidate_id=$1::uuid and preparation_id=$2::uuid and track_id=$3 and id=$4::uuid and status='in-progress' returning id`,[...scope,s.id,s.status,s.finishedAt]);
  if(!changed.rows[0])throw new AnnalePracticeError(409,"Ce chronomètre a changé. Actualise.");
 }
 export function createNeonCandidateAnnaleRepository(pool:NeonCandidatePool){

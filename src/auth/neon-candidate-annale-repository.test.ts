@@ -14,6 +14,7 @@ function fixture(track="external-classic"){
    expect(values?.slice(0,3)).toEqual([candidate,prep,track]);sessions.push({id:values?.[3],resource_id:values?.[4],catalogue_version:values?.[5],resource_snapshot:JSON.parse(String(values?.[6])),status:"in-progress",started_at:values?.[7],finished_at:null});
   }else if(text.startsWith("update app_private.candidate_annale_practice")){
    expect(values?.slice(0,3)).toEqual([candidate,prep,track]);
+   expect(text).toContain("when $5='expired' then started_at+interval '60 minutes'");
    const s=sessions.find(x=>x.id===values?.[3]&&x.status==="in-progress");if(s){s.status=values?.[4];s.finished_at=values?.[5];rows=[{id:s.id}];}
   }else if(text.includes("from app_private.candidate_annale_practice")){
    expect(values?.slice(0,3)).toEqual([candidate,prep,track]);
