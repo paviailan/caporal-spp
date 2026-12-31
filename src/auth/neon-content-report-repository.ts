@@ -21,6 +21,12 @@ interface Target {targetKey:string;versionRef:string;itemKey:string;title:string
 const target=(row:Row|undefined):Target=>{if(!row||row.target_key==null||row.version_ref==null||typeof row.title!=="string"||!row.title.trim())throw notFound();return {targetKey:String(row.target_key),versionRef:String(row.version_ref),itemKey:String(row.item_key??""),title:row.title.slice(0,3000)}};
 async function resolveTarget(c:NeonCandidateClient,scope:[string,string,ExamTrack],input:ContentReportSubmission):Promise<Target>{
  const track=scope[2];
+ if(input.kind==="beta-lesson"){
+  const r=await c.query(`select b.target_key,b.version::text as version_ref,l.chapter_id as item_key,l.content->>'title' as title from app_private.active_content_beta_releases b join app_private.lesson_versions l on l.id::text=b.target_key and l.track_id=b.track_id and l.version=b.version where b.kind='lesson' and b.track_id=$1 and b.target_key=$2 and b.version=$3`,[track,input.contentId,input.version]);return target(r.rows[0]);
+ }
+ if(input.kind==="beta-question"){
+  const r=await c.query(`select b.target_key,b.version::text as version_ref,'' as item_key,v.prompt as title from app_private.active_content_beta_releases b join app_private.questions q on q.id::text=b.target_key and q.track_id=b.track_id join app_private.question_versions v on v.question_id=q.id and v.version=b.version where b.kind='question' and b.track_id=$1 and b.target_key=$2 and b.version=$3`,[track,input.contentId,input.version]);return target(r.rows[0]);
+ }
  if(input.kind==="lesson"){
   const r=await c.query(`select id::text as target_key,version::text as version_ref,chapter_id as item_key,content->>'title' as title from app_private.lesson_versions where id=$1::uuid and track_id=$2 and published_at is not null and status in ('published','archived')`,[input.lessonId,track]);return target(r.rows[0]);
  }

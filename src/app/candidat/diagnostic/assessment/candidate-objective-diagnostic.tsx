@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import {INITIAL_BANK_NOTICE} from "@/planning/content-beta";
 import {ContentSources} from "../../components/content-sources";
 import {ContentReportButton} from "../../components/content-report-button";
 import type { CandidateDiagnosticSession } from "@/auth/neon-candidate-diagnostic-session-repository";
@@ -55,7 +56,7 @@ export function CandidateObjectiveDiagnostic() {
     <section className="qcmCard objectiveDiagnostic">
       <p className="eyebrow">ÉVALUATION INITIALE</p>
       <h1>Diagnostic de connaissances</h1>
-      <p className="authIntro">Évalue tes connaissances avant de commencer tes révisions. Ce test n'est pas un examen officiel et reste distinct de ta progression aux QCM.</p>
+      <p className="authIntro">Évalue tes connaissances avant de commencer tes révisions. Ce test n'est pas un examen officiel et reste distinct de ta progression aux QCM.</p><p>{INITIAL_BANK_NOTICE}</p>
       {error && <div role="alert" className="authError">{error} <button type="button" className="secondaryLink" onClick={() => void perform()} disabled={busy}>Actualiser</button> <Link href="/connexion">Connexion</Link></div>}
       {loading ? <p role="status">Chargement de ton diagnostic…</p> : session?.status === "active" ? <>
         <div className="assessmentProgress">
@@ -93,7 +94,7 @@ export function CandidateObjectiveDiagnostic() {
           ? "Les résultats peuvent guider les priorités de ta prochaine proposition, en complément de l’auto-positionnement. Ton planning actif reste inchangé tant que tu n’as pas approuvé la proposition."
           : "Ce diagnostic a été réalisé avant la liaison à une préparation. Tu peux conserver ton bilan ; refais un diagnostic pour orienter une nouvelle proposition."}</p>
       </> : <>
-        <p>Le diagnostic est accessible uniquement si la banque de questions validées couvre les chapitres et objectifs de ta voie.</p>
+        <p>Le diagnostic est accessible uniquement si la banque de questions diffusées couvre les chapitres et objectifs de ta voie.</p>
         <div className="diagnosticReadinessLinks">
           <button className="primaryLink" disabled={busy} type="button" onClick={() => void perform({ action: "start" })}>{busy ? "Préparation…" : "Commencer le diagnostic"}</button>
           <Link className="secondaryLink" href="/candidat/diagnostic/readiness">Vérifier la couverture</Link>

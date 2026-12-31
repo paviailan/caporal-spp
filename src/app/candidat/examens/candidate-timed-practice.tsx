@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import {INITIAL_BANK_NOTICE} from "@/planning/content-beta";
 import {ContentReportButton} from "../components/content-report-button";
 import { useRouter } from "next/navigation";
 import type { TimedPracticeWorkspace } from "@/planning/candidate-timed-practice";
@@ -60,7 +61,7 @@ export function CandidateTimedPractice() {
     <header className="authTop"><Link className="brand" href="/">CAPORAL<span>SPP</span></Link><Link href="/candidat" className="backLink">Mon espace</Link></header>
     <section className="qcmCard">
       <p className="eyebrow">SE PRÉPARER AUX ÉCRITS</p>
-      <h1>Examens blancs</h1>
+      <h1>Examens blancs</h1><p>{INITIAL_BANK_NOTICE}</p><Link href="/candidat/contenus-provisoires" className="secondaryLink">Contenus provisoires (bêta)</Link>
       {error && <div role="alert" className="authError">{error} <button type="button" className="secondaryLink" disabled={busy} onClick={()=>void refresh()}>Actualiser</button></div>}
       {!workspace && !error && <p role="status">Chargement…</p>}
       {workspace && <><h2>Format réglementaire national</h2>

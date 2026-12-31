@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { getTrackPedagogicalCatalog } from "@/planning/catalog";
+import {INITIAL_BANK_NOTICE} from "@/planning/content-beta";
 import { ContentSources } from "../components/content-sources";
 import type {ContentSource} from "@/planning/content-source";
 import { authClient } from "@/auth/auth-client";
@@ -320,6 +321,7 @@ export function CandidateQcmWorkspace() {
       <section className="qcmIntro">
         <p className="eyebrow">ESPACE CANDIDAT · ENTRAÎNEMENT</p>
         <h1>À toi de jouer.</h1>
+        <p>{INITIAL_BANK_NOTICE}</p><p><Link href="/candidat/contenus-provisoires" className="primaryLink">QCM provisoires (bêta)</Link></p>
         <p>Les questions sont sélectionnées dans la banque publiée correspondant à ton parcours. Le corrigé reste caché jusqu'à la validation de ta réponse.</p>
         <p><Link className="secondaryLink" href="/candidat">Mon tableau de bord</Link></p>
         <p><Link className="secondaryLink" href="/candidat/diagnostic">Faire ou consulter mon auto-positionnement initial</Link></p>

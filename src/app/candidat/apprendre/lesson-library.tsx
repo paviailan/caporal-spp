@@ -29,7 +29,7 @@ export function LessonLibrary(){
   <header className="authTop"><Link className="brand" href="/">CAPORAL<span>SPP</span></Link><Link href="/candidat" className="backLink">Mon espace</Link></header>
   <section className="qcmCard objectiveDiagnostic">
    <p className="eyebrow">APPRENDRE · MA VOIE</p><h1>Mes fiches de cours</h1>
-   <p>Cette bibliothèque suit les chapitres du programme de ta voie. Seules les fiches relues et publiées sont accessibles. Les autres chapitres sont en préparation.</p>
+   <p>Cette bibliothèque suit les chapitres du programme de ta voie. Seules les fiches relues et publiées sont accessibles. Les autres chapitres sont en préparation.</p><Link className="primaryLink" href="/candidat/contenus-provisoires">Accéder aux fiches en cours de relecture (bêta)</Link>
    {error&&<div role="alert" className="authError">{error} <button type="button" className="secondaryLink" disabled={busy} onClick={()=>void load(chapter)}>Réessayer</button> <button type="button" className="secondaryLink" disabled={busy} onClick={()=>select("")}>Tous les chapitres</button></div>}
    {busy&&<p role="status">Chargement…</p>}
    {workspace&&<p><strong>{workspace.chapters.filter(c=>c.available).length}/{workspace.chapters.length}</strong> chapitres avec fiche publiée · {workspace.track==="external-classic"?"Voie classique":"Voie SPV"}</p>}

@@ -135,6 +135,7 @@ export function CandidateHome() {
         <Link href="/candidat/qcm">Mes QCM <span>→</span></Link>
         <Link href="/candidat/apprendre">Mes fiches de cours <span>→</span></Link>
         <Link href="/candidat/signalements">Mes signalements <span>→</span></Link>
+        <Link href="/candidat/contenus-provisoires">Contenus provisoires (bêta) <span>→</span></Link>
         <Link href="/candidat/examens">Examens et séries <span>→</span></Link>
         <Link href="/candidat/sujets-blancs">Sujets blancs complets <span>→</span></Link>
         <Link href="/candidat/oral">Préparation orale <span>→</span></Link>

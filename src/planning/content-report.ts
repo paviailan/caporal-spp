@@ -1,10 +1,10 @@
 import {isAuthenticatedUserId} from "./server-auth";
-export const CONTENT_REPORT_KINDS=["lesson","timed-question","mock-question","diagnostic-question","annale","oral-topic","physical-format"] as const;
+export const CONTENT_REPORT_KINDS=["lesson","timed-question","mock-question","diagnostic-question","annale","oral-topic","physical-format","beta-lesson","beta-question"] as const;
 export type ContentReportKind=typeof CONTENT_REPORT_KINDS[number];
 export const CONTENT_REPORT_CATEGORIES=["incorrect","ambiguous","outdated","source","technical","other"] as const;
 export type ContentReportCategory=typeof CONTENT_REPORT_CATEGORIES[number];
-export const CONTENT_REPORT_LABELS:Record<ContentReportKind,string>={lesson:"Fiche de cours","timed-question":"Série chronométrée","mock-question":"Sujet blanc","diagnostic-question":"Diagnostic",annale:"Annale officielle","oral-topic":"Oral","physical-format":"Épreuves physiques"};
-export type ContentReportTarget={kind:"lesson";lessonId:string}|{kind:"timed-question"|"mock-question"|"diagnostic-question";sessionId:string;questionId:string}|{kind:"annale"|"oral-topic"|"physical-format";resourceId:string};
+export const CONTENT_REPORT_LABELS:Record<ContentReportKind,string>={lesson:"Fiche de cours","timed-question":"Série chronométrée","mock-question":"Sujet blanc","diagnostic-question":"Diagnostic",annale:"Annale officielle","oral-topic":"Oral","physical-format":"Épreuves physiques","beta-lesson":"Fiche provisoire","beta-question":"QCM provisoire"};
+export type ContentReportTarget={kind:"lesson";lessonId:string}|{kind:"beta-lesson"|"beta-question";contentId:string;version:number}|{kind:"timed-question"|"mock-question"|"diagnostic-question";sessionId:string;questionId:string}|{kind:"annale"|"oral-topic"|"physical-format";resourceId:string};
 export type ContentReportSubmission=ContentReportTarget&{category:ContentReportCategory;description:string};
 export interface ContentReportRow{id:string;kind:ContentReportKind;track:string;targetKey:string;versionRef:string;itemKey:string;title:string;category:ContentReportCategory;description:string;createdAt:string;resolution:string|null;resolvedAt:string|null;canResolve?:boolean}
 export class ContentReportError extends Error{constructor(public status:400|401|403|404|409|429,message:string){super(message)}}
@@ -15,6 +15,7 @@ export function parseContentReport(raw:unknown):ContentReportSubmission{
  const kind=b.kind;if(typeof kind!=="string"||!CONTENT_REPORT_KINDS.includes(kind as ContentReportKind)||!CONTENT_REPORT_CATEGORIES.includes(b.category as ContentReportCategory))return invalid();
  const common={category:b.category as ContentReportCategory,description:text(b.description,2000)},exact=(...keys:string[])=>Object.keys(b).length===keys.length+3&&keys.every(k=>Object.hasOwn(b,k));
  if(kind==="lesson"&&exact("lessonId")&&isAuthenticatedUserId(b.lessonId))return {...common,kind,lessonId:b.lessonId};
+ if((kind==="beta-lesson"||kind==="beta-question")&&exact("contentId","version")&&isAuthenticatedUserId(b.contentId)&&typeof b.version==="number"&&Number.isInteger(b.version)&&b.version>0&&b.version<=2147483647)return {...common,kind,contentId:b.contentId,version:b.version};
  if((kind==="timed-question"||kind==="mock-question"||kind==="diagnostic-question")&&exact("sessionId","questionId")&&isAuthenticatedUserId(b.sessionId)){
   const questionId=b.questionId;if(kind==="mock-question"?typeof questionId!=="string"||!/^[RMS][0-9]{2}$/.test(questionId):!isAuthenticatedUserId(questionId))return invalid();
   return {...common,kind,sessionId:b.sessionId,questionId:questionId as string};
