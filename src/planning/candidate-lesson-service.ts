@@ -1,3 +1,4 @@
+import {validateLessonDraft} from "./lessons";
 import {createServerAuthContext,isAuthenticatedUserId,type ServerAuthProvider} from "./server-auth";
 import {LessonError,type LessonMutation,type createNeonLessonRepository} from "../auth/neon-lesson-repository";
 import type {ExamTrack} from "./types";
@@ -9,8 +10,15 @@ function track(v:unknown):ExamTrack{if(v!=="external-classic"&&v!=="external-spv
 export function parseLessonMutation(body:unknown):LessonMutation{
  if(!body||typeof body!=="object"||Array.isArray(body))throw new LessonError(400,"Requête invalide.");
  const b=body as Record<string,unknown>,exact=(k:string[])=>Object.keys(b).length===k.length&&k.every(x=>Object.hasOwn(b,x));
- if(!isAuthenticatedUserId(b.id)||typeof b.chapterId!=="string")throw new LessonError(400,"Version ou chapitre invalide.");
+ if(typeof b.chapterId!=="string")throw new LessonError(400,"Chapitre invalide.");
  const t=track(b.track),ch=chapter(b.chapterId)!;
+ if(b.action==="create-version"&&exact(["action","track","domainId","chapterId","expectedBaseId","content"])&&(b.expectedBaseId===null||isAuthenticatedUserId(b.expectedBaseId))){
+   try{
+     const d=validateLessonDraft({track:t,domainId:b.domainId,chapterId:ch,version:1,content:b.content});
+     return {action:b.action,track:t,domainId:d.domainId,chapterId:ch,expectedBaseId:b.expectedBaseId,content:d.content};
+   }catch{throw new LessonError(400,"Vérifie les champs, objectifs, exemples et sources de la fiche.");}
+ }
+ if(!isAuthenticatedUserId(b.id))throw new LessonError(400,"Version invalide.");
  if(b.action==="publish"&&exact(["action","id","track","chapterId"]))return {action:b.action,id:b.id,track:t,chapterId:ch};
  if(b.action==="review"&&exact(["action","id","track","chapterId","stage","decision","comment"])&&(b.stage==="source"||b.stage==="pedagogical"||b.stage==="expert")&&(b.decision==="approved"||b.decision==="rejected")&&(b.comment===null||typeof b.comment==="string"&&b.comment.length<=2000)){
    const comment=typeof b.comment==="string"?b.comment.trim()||null:null;

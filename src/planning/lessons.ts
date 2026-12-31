@@ -12,10 +12,10 @@ export interface LessonContent {
 export interface LessonDraft {track:ExamTrack;domainId:string;chapterId:string;version:number;content:LessonContent}
 export interface LessonPublic extends LessonDraft {id:string;publishedAt:string}
 export interface LessonReview {stage:LessonStage;decision:"approved"|"rejected";comment:string|null;reviewedAt:string}
-export interface LessonEditorial extends LessonDraft {id:string;status:LessonStatus;publishedAt:string|null;reviews:LessonReview[];requiresExpertValidation:boolean;canReview:LessonStage[];canPublish:boolean}
+export interface LessonEditorial extends LessonDraft {id:string;status:LessonStatus;publishedAt:string|null;reviews:LessonReview[];requiresExpertValidation:boolean;isLatest:boolean;canReview:LessonStage[];canPublish:boolean}
 export interface LessonChapterCoverage {domainId:string;domainTitle:string;chapterId:string;title:string;available:boolean}
 export interface LessonCandidateWorkspace {track:ExamTrack;chapters:LessonChapterCoverage[];selected:{chapterId:string;lesson:LessonPublic|null}|null}
-export interface LessonAdminWorkspace {track:ExamTrack;chapters:(LessonChapterCoverage&{draftCount:number})[];selected:{chapterId:string;versions:LessonEditorial[]}|null}
+export interface LessonAdminWorkspace {track:ExamTrack;canAuthor:boolean;chapters:(LessonChapterCoverage&{draftCount:number})[];selected:{chapterId:string;versions:LessonEditorial[]}|null}
 function record(v:unknown,keys:string[]):Record<string,unknown>{
   if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).length!==keys.length||keys.some(k=>!Object.hasOwn(v,k)))throw new Error("Invalid lesson fields");
   return v as Record<string,unknown>;
@@ -67,4 +67,11 @@ export function filterLessonAdminCoverage(chapters:LessonAdminWorkspace["chapter
   (filter==="with-drafts"&&c.draftCount>0)||
   (filter==="published"&&c.available)||
   (filter==="missing"&&!c.available&&c.draftCount===0)));
+}
+
+
+/** Author dates describe verified sources, not a human editorial approval. */
+export function validateLessonAuthorDates(content:LessonContent,today:string):void {
+  const max=date(today);
+  if(content.verifiedAt>max||content.sources.some(s=>s.verifiedAt>max||s.verifiedAt>content.verifiedAt))throw new Error("Les dates de vérification doivent être passées ou d’aujourd’hui, et les sources vérifiées au plus tard à la date de la fiche.");
 }

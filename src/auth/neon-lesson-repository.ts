@@ -1,11 +1,13 @@
+import {isDeepStrictEqual} from "node:util";
 import type {NeonCandidateClient,NeonCandidatePool} from "./neon-candidate-practice-repository";
 import {authorizeEditorialAction,type EditorialAction,type EditorialRole} from "../planning/editorial-authorization";
-import {findLessonChapter,lessonCoverage,lessonCanPublish,requiredLessonStages,validateLessonDraft,type LessonAdminWorkspace,type LessonCandidateWorkspace,type LessonDraft,type LessonEditorial,type LessonReview,type LessonStage,type LessonStatus} from "../planning/lessons";
+import {findLessonChapter,lessonCoverage,lessonCanPublish,requiredLessonStages,validateLessonDraft,validateLessonAuthorDates,type LessonContent,type LessonAdminWorkspace,type LessonCandidateWorkspace,type LessonDraft,type LessonEditorial,type LessonReview,type LessonStage,type LessonStatus} from "../planning/lessons";
 import type {ExamTrack} from "../planning/types";
 
 export class LessonError extends Error{constructor(public status:400|403|404|409,message:string){super(message)}}
 export type LessonMutation={action:"review";id:string;track:ExamTrack;chapterId:string;stage:LessonStage;decision:"approved"|"rejected";comment:string|null}
- |{action:"publish";id:string;track:ExamTrack;chapterId:string};
+ |{action:"publish";id:string;track:ExamTrack;chapterId:string}
+ |{action:"create-version";track:ExamTrack;domainId:string;chapterId:string;expectedBaseId:string|null;content:LessonContent};
 type Row=Record<string,unknown>;
 function json<T>(v:unknown):T{return (typeof v==="string"?JSON.parse(v):v) as T}
 function date(v:unknown){return new Date(v as string|Date).toISOString()}
@@ -29,11 +31,11 @@ async function reviews(c:NeonCandidateClient,id:string):Promise<LessonReview[]>{
  const r=await c.query("select stage,decision,comment,reviewed_at from app_private.lesson_reviews where lesson_version_id=$1::uuid order by reviewed_at,stage",[id]);
  return r.rows.map(x=>({stage:x.stage as LessonStage,decision:x.decision as LessonReview["decision"],comment:x.comment==null?null:String(x.comment),reviewedAt:date(x.reviewed_at)}));
 }
-async function editorial(c:NeonCandidateClient,r:Row,userId:string,roles:readonly EditorialRole[]):Promise<LessonEditorial>{
+async function editorial(c:NeonCandidateClient,r:Row,userId:string,roles:readonly EditorialRole[],isLatest:boolean):Promise<LessonEditorial>{
  const d=draft(r),sc=findLessonChapter(d.track,d.chapterId)!,expert=sc.domain.requiresExpertValidation,rev=await reviews(c,String(r.id)),s=status(r.status),notAuthor=r.created_by!==userId;
- return {...d,id:String(r.id),status:s,publishedAt:r.published_at?date(r.published_at):null,reviews:rev,requiresExpertValidation:expert,
-  canReview:s==="draft"&&notAuthor?requiredLessonStages(expert).filter(stage=>canReview(roles,stage)&&!rev.some(x=>x.stage===stage)):[],
-  canPublish:notAuthor&&roles.includes("admin")&&lessonCanPublish(s,rev,expert)};
+ return {...d,id:String(r.id),status:s,publishedAt:r.published_at?date(r.published_at):null,reviews:rev,requiresExpertValidation:expert,isLatest,
+  canReview:s==="draft"&&notAuthor&&isLatest?requiredLessonStages(expert).filter(stage=>canReview(roles,stage)&&!rev.some(x=>x.stage===stage)):[],
+  canPublish:isLatest&&notAuthor&&roles.includes("admin")&&lessonCanPublish(s,rev,expert)};
 }
 export function createNeonLessonRepository(pool:NeonCandidatePool){
  return {
@@ -63,20 +65,41 @@ export function createNeonLessonRepository(pool:NeonCandidatePool){
     let selected:LessonAdminWorkspace["selected"]=null;
     if(chapterId){
       const list=await c.query(`select ${detailFields} from app_private.lesson_versions where track_id=$1 and chapter_id=$2 order by version desc limit 20`,[t,chapterId]);
-      const versions:LessonEditorial[]=[];for(const row of list.rows)versions.push(await editorial(c,row,userId,roles));
+      const versions:LessonEditorial[]=[];for(const [index,row] of list.rows.entries())versions.push(await editorial(c,row,userId,roles,index===0));
       selected={chapterId,versions};
     }
-    return {track:t,chapters,selected};
+    return {track:t,canAuthor:roles.includes("editor")||roles.includes("admin"),chapters,selected};
    });
   },
   async mutate(userId:string,a:LessonMutation){
    return withTransaction(pool,async c=>{
-    await authRole(c,userId,a.action==="publish"?"lessons.publish":a.stage==="source"?"lessons.approve-source":a.stage==="pedagogical"?"lessons.approve-pedagogical":"lessons.approve-expert");
+    await authRole(c,userId,a.action==="create-version"?"lessons.author":a.action==="publish"?"lessons.publish":a.stage==="source"?"lessons.approve-source":a.stage==="pedagogical"?"lessons.approve-pedagogical":"lessons.approve-expert");
     const scope=findLessonChapter(a.track,a.chapterId);
     if(!scope)throw new LessonError(404,"Chapitre introuvable.");
     // Serialize all edits to a chapter before locking its explicit version.
     const chapter=await c.query("select id from app_private.pedagogical_chapters where track_id=$1 and domain_id=$2 and id=$3 for update",[a.track,scope.domain.id,a.chapterId]);
     if(!chapter.rows[0])throw new LessonError(404,"Chapitre introuvable.");
+    const latest=await c.query(`select ${detailFields} from app_private.lesson_versions where track_id=$1 and domain_id=$2 and chapter_id=$3 order by version desc limit 1 for update`,[a.track,scope.domain.id,a.chapterId]);
+    const base=latest.rows[0];
+    if(a.action==="create-version"){
+      if(a.domainId!==scope.domain.id)throw new LessonError(400,"Le domaine ne correspond pas au chapitre.");
+      if((base?String(base.id):null)!==a.expectedBaseId)throw new LessonError(409,"Une version plus récente existe. Actualise la fiche avant de corriger.");
+      const version=base?Number(base.version)+1:1;
+      let next:LessonDraft;
+      try{
+        next=validateLessonDraft({track:a.track,domainId:a.domainId,chapterId:a.chapterId,version,content:a.content});
+        const dateRow=(await c.query("select to_char(clock_timestamp() at time zone 'Europe/Paris','YYYY-MM-DD') as today")).rows[0];
+        validateLessonAuthorDates(next.content,String(dateRow.today));
+      }catch(e){throw new LessonError(400,e instanceof Error?e.message:"Contenu invalide.");}
+      if(base&&isDeepStrictEqual(draft(base).content,next.content))throw new LessonError(409,"Modifie au moins un champ pour enregistrer une nouvelle version.");
+      const inserted=await c.query(`insert into app_private.lesson_versions(track_id,domain_id,chapter_id,version,content,status,created_by,base_version_id)
+        values ($1,$2,$3,$4,$5::jsonb,'draft',$6::uuid,$7::uuid) returning id,version`,
+        [a.track,a.domainId,a.chapterId,version,JSON.stringify(next.content),userId,a.expectedBaseId]);
+      if(!inserted.rows[0])throw new Error("Lesson draft insert failed");
+      return {id:String(inserted.rows[0].id),version:Number(inserted.rows[0].version)};
+    }
+    // Never review or publish an obsolete draft once a replacement exists.
+    if(!base||String(base.id)!==a.id)throw new LessonError(409,"Cette version est historique. Consulte la plus récente.");
     const selected=await c.query(`select ${detailFields} from app_private.lesson_versions where id=$1::uuid and track_id=$2 and domain_id=$3 and chapter_id=$4 for update`,[a.id,a.track,scope.domain.id,a.chapterId]);
     const row=selected.rows[0];if(!row)throw new LessonError(404,"Version de fiche introuvable.");
     if(row.status!=="draft"||row.created_by===userId)throw new LessonError(409,"Cette version ne peut pas être revue ou publiée par ce compte.");

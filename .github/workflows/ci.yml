@@ -112,3 +112,5 @@ jobs:
         run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/candidate_physical_practice_smoke.sql
       - name: Run lesson editorial schema smoke tests
         run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/candidate_lessons_smoke.sql
+      - name: Run lesson authoring schema smoke tests
+        run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/candidate_lesson_authoring_smoke.sql

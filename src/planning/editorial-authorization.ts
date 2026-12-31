@@ -14,6 +14,7 @@ export type EditorialAction =
   | "questions.approve-expert"
   | "questions.publish"
   | "questions.suspend"
+  | "lessons.author"
   | "lessons.read"
   | "lessons.approve-source"
   | "lessons.approve-pedagogical"
@@ -52,7 +53,7 @@ const EDITOR_ACTIONS = new Set<EditorialAction>([
   "question-reports.resolve-corrected",
   "questions.approve-source",
   "questions.approve-pedagogical",
-  "lessons.read", "lessons.approve-source", "lessons.approve-pedagogical"
+  "lessons.read", "lessons.author", "lessons.approve-source", "lessons.approve-pedagogical"
 ]);
 
 const EXPERT_ACTIONS = new Set<EditorialAction>([
@@ -76,7 +77,7 @@ const ADMIN_ACTIONS = new Set<EditorialAction>([
   "questions.approve-expert",
   "questions.publish",
   "questions.suspend",
-  "lessons.read", "lessons.approve-source", "lessons.approve-pedagogical", "lessons.approve-expert", "lessons.publish",
+  "lessons.read", "lessons.author", "lessons.approve-source", "lessons.approve-pedagogical", "lessons.approve-expert", "lessons.publish",
   "roles.manage"
 ]);
 
