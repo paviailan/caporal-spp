@@ -6,7 +6,7 @@ begin
  insert into app_private.full_mock_subject_drafts(subject_id,version,track,content) values
  ('test-original-subject',1,'external-classic','{"id":"test-original-subject","version":1,"track":"external-classic","status":"draft","parts":[]}');
  insert into app_private.full_mock_subject_drafts(subject_id,version,track,content,authored_by) values
- ('test-original-subject',2,'external-classic','{"id":"test-original-subject","version":2,"track":"external-classic","status":"draft","parts":[]}','27000000-0000-4000-8000-000000000001');
+ ('test-original-subject',2,'external-classic','{"id":"test-original-subject","version":2,"track":"external-classic","status":"draft","parts":[],"title":"fixture correction"}','27000000-0000-4000-8000-000000000001');
  begin
   update app_private.full_mock_subject_drafts set content=content where subject_id='test-original-subject';
   raise exception 'update accepted';

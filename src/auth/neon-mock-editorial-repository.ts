@@ -1,4 +1,5 @@
 import type {Pool,PoolClient} from "pg";
+import {createMockRevisedDraft,parseMockRevisionAction} from "../planning/full-mock-authoring";
 import {authorizeEditorialAction,type EditorialAction} from "../planning/editorial-authorization";
 import {validateFullMockDraft,type FullMockDraft} from "../planning/full-mock-subject";
 import {assertMockReviewAllowed,buildMockReviewState,MockReviewError,parseMockReviewAction,type MockReviewEntry} from "../planning/full-mock-review";
@@ -31,9 +32,20 @@ export function createNeonMockEditorialRepository(pool:Pool){
      not exists(select from app_private.full_mock_subject_drafts newer where newer.subject_id=d.subject_id and newer.version>d.version) as latest,
      (${reviewRows} where r.subject_id=d.subject_id and r.version=d.version) as entries
      from app_private.full_mock_subject_drafts d order by d.subject_id,d.version desc limit 50`);
-   return {drafts:result.rows.map(r=>validateFullMockDraft(r.content as FullMockDraft)),reviewStates:result.rows.map(r=>buildMockReviewState({
+   return {canAuthor:canReview,drafts:result.rows.map(r=>validateFullMockDraft(r.content as FullMockDraft)),reviewStates:result.rows.map(r=>buildMockReviewState({
       subjectId:r.subject_id,version:r.version,latest:r.latest,isOwnVersion:r.authored_by===actor,canReview,entries:mapEntries(r.entries)
    }))};
+  }),
+  revise:(actor:string,body:unknown)=>transaction(pool,async c=>{
+   await authorize(c,actor,"mock-subjects.author");
+   const action=parseMockRevisionAction(body);
+   await c.query("select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('full-mock:'||$1::text,0))",[action.subjectId]);
+   const version=await c.query("select version,authored_by,content,to_char(clock_timestamp() at time zone 'UTC','YYYY-MM-DD') as authored_at from app_private.full_mock_subject_drafts where subject_id=$1 order by version desc limit 1 for share",[action.subjectId]);
+   const row=version.rows[0];if(!row)throw new MockReviewError(404,"Sujet introuvable.");
+   if(row.version!==action.baseVersion)throw new MockReviewError(409,"Version de base obsolète. Actualise.");
+   const draft=createMockRevisedDraft(validateFullMockDraft(row.content),action.content,row.authored_at);
+   await c.query("insert into app_private.full_mock_subject_drafts(subject_id,version,track,content,authored_by) values($1,$2,$3,$4::jsonb,$5::uuid)",[draft.id,draft.version,draft.track,JSON.stringify(draft),actor]);
+   return {draft,reviewState:buildMockReviewState({subjectId:draft.id,version:draft.version,latest:true,isOwnVersion:true,canReview:true,entries:[]})};
   }),
   review:(actor:string,body:unknown)=>transaction(pool,async c=>{
    await authorize(c,actor,"mock-subjects.review");

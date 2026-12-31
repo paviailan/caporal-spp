@@ -2,6 +2,7 @@ import {describe,it,expect,vi} from "vitest";
 import type {Pool} from "pg";
 import {createNeonMockEditorialRepository} from "./neon-mock-editorial-repository";
 import {syntheticDraft} from "../planning/full-mock-subject.fixture";
+import {editableMockContent,type MockRevisionAction} from "../planning/full-mock-authoring";
 import {parseMockReviewAction,type MockReviewAction,type MockReviewEntry} from "../planning/full-mock-review";
 const actor="10000000-0000-4000-8000-000000000001",other="10000000-0000-4000-8000-000000000002",timestamp="2026-12-31T12:00:00.000Z";
 const action:MockReviewAction={action:"review",subjectId:"test-original",version:1,stage:"source",decision:"approved",comment:null,confirmed:true};
@@ -10,7 +11,7 @@ function fixture(role="editor",author=other,latest=1){
  const client={query:vi.fn(async(sql:string,params?:unknown[])=>{
   calls.push({sql,params});
   if(sql.includes("from app_private.user_roles"))return {rows:[{role}]};
-  if(sql.startsWith("select version,authored_by,content"))return {rows:[{version:latest,authored_by:author,content}]};
+  if(sql.startsWith("select version,authored_by,content"))return {rows:[{version:latest,authored_by:author,content,authored_at:"2026-12-31"}]};
   if(sql.includes("select d.content"))return {rows:[{subject_id:action.subjectId,version:latest,authored_by:author,content,latest:true,entries:[...entries]}]};
   if(sql.includes("select (select coalesce"))return {rows:[{entries:[...entries]}]};
   if(sql.includes("insert into app_private.full_mock_subject_reviews")){
@@ -58,5 +59,29 @@ describe("private mock editorial transactions",()=>{
  it("expert can inspect but cannot review; new version has no inherited states",async()=>{
   const expert=fixture("expert_validator");expect((await expert.repo.read(actor)).reviewStates[0].reviewableStage).toBeNull();
   const revised=fixture("editor",other,2);expect((await revised.repo.read(actor)).reviewStates[0]).toMatchObject({version:2,entries:[],progress:"awaiting-source",reviewableStage:"source"});
+ });
+});
+
+describe("private mock subject version authoring",()=>{
+ const content=editableMockContent(syntheticDraft());
+ const revision:MockRevisionAction={action:"create-version",subjectId:"test-original",baseVersion:1,content:{...content,title:"Correction synthétique"},confirmed:true};
+ it("locks exact subject, derives immutable new version and actor, and never copies reviews",async()=>{
+  const f=fixture();f.entries.push({stage:"source",decision:"approved",comment:null,recordedAt:timestamp});
+  const result=await f.repo.revise(actor,revision);
+  expect(result.draft).toMatchObject({version:2,title:"Correction synthétique",authoredAt:"2026-12-31",status:"draft"});
+  expect(result.reviewState).toMatchObject({progress:"awaiting-source",reviewableStage:null,isOwnVersion:true,entries:[]});
+  const insert=f.calls.find(c=>c.sql.includes("insert into app_private.full_mock_subject_drafts"))!;
+  expect(insert.params?.slice(0,3)).toEqual(["test-original",2,"external-classic"]);expect(insert.params?.[4]).toBe(actor);
+  expect(JSON.parse(String(insert.params?.[3]))).toEqual(result.draft);
+  expect(f.calls.some(c=>/update app_private.full_mock_subject|insert into app_private.full_mock_subject_reviews/.test(c.sql))).toBe(false);
+  expect(f.entries).toHaveLength(1);
+ });
+ it("rejects stale and identical revisions before insertion",async()=>{
+  const f=fixture("editor",other,2);await expect(f.repo.revise(actor,revision)).rejects.toMatchObject({status:409});
+  const same=fixture();await expect(same.repo.revise(actor,{...revision,content})).rejects.toMatchObject({status:409});
+  for(const v of [f,same])expect(v.calls.some(c=>c.sql.includes("insert into app_private.full_mock_subject_drafts"))).toBe(false);
+ });
+ it.each(["candidate","expert_validator"])("rejects authoring by %s before reading the draft",async role=>{
+  const f=fixture(role);await expect(f.repo.revise(actor,revision)).rejects.toThrow(/insufficient editorial permissions/);expect(f.calls.some(c=>c.sql.includes("full_mock_subject_drafts"))).toBe(false);
  });
 });

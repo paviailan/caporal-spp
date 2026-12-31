@@ -65,8 +65,13 @@ begin
   values(sid,3,'external-classic',jsonb_build_object('id',sid,'version',3,'track','external-classic','status','draft','parts','[]'::jsonb),author);
   raise exception 'skipped version accepted';
  exception when check_violation then null; end;
+ begin
+  insert into app_private.full_mock_subject_drafts(subject_id,version,track,content,authored_by)
+  values(sid,2,'external-classic',jsonb_build_object('id',sid,'version',2,'track','external-classic','status','draft','parts','[]'::jsonb),author);
+  raise exception 'identical revision accepted';
+ exception when check_violation then null; end;
  insert into app_private.full_mock_subject_drafts(subject_id,version,track,content,authored_by)
- values(sid,2,'external-classic',jsonb_build_object('id',sid,'version',2,'track','external-classic','status','draft','parts','[]'::jsonb),author);
+ values(sid,2,'external-classic',jsonb_build_object('id',sid,'version',2,'track','external-classic','status','draft','parts','[]'::jsonb,'title','fixture correction'),author);
  if exists(select from app_private.full_mock_subject_reviews where subject_id=sid and version=2) then raise exception 'review carried over'; end if;
  begin
   insert into app_private.full_mock_subject_reviews(subject_id,version,stage,decision,reviewer_id) values(sid,1,'source','approved',admin);

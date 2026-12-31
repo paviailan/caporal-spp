@@ -87,3 +87,6 @@ Premier sujet classique v1 : 26 questions documentaires, 22 mathématiques, deux
 
 ### Relecture des sujets blancs (0020)
 Deux étapes humaines, source puis pédagogie, décisions immuables par version. Refus motivé et correction nécessaire ; aucune publication, aucune validation fictive. Rencontre du rôle et de l’auteur contrôlée côté serveur et en base. Voir [sujets blancs complets](full-mock-subjects.md).
+
+### Correction de sujet complet (0022)
+Éditeur privé structuré, aperçu et création atomique vN+1 d’une révision réellement modifiée, validation stricte du contenu et auteur authentifié. Aucune reprise de relecture, aucune publication.
