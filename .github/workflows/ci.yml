@@ -132,3 +132,5 @@ jobs:
         run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/content_reports_smoke.sql
       - name: Run provisional content release guards
         run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/content_beta_releases_smoke.sql
+      - name: Run provisional full mock session guards
+        run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/beta_mock_sessions_smoke.sql

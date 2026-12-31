@@ -4,7 +4,7 @@ import {createContentReportService} from "./content-report-service";
 const id="11000000-0000-4000-8000-000000000001",q="22000000-0000-4000-8000-000000000002",body={category:"incorrect",description:"  La référence semble obsolète. "};
 describe("version scoped feedback input",()=>{
  it("accepts seven exact kinds, trimming description",()=>{
-  const targets=[{kind:"lesson",lessonId:id},{kind:"beta-lesson",contentId:id,version:2},{kind:"beta-question",contentId:id,version:2}, {kind:"timed-question",sessionId:id,questionId:q},{kind:"diagnostic-question",sessionId:id,questionId:q},{kind:"mock-question",sessionId:id,questionId:"S04"},{kind:"annale",resourceId:"aura-2025-reading"},{kind:"oral-topic",resourceId:"motivation"},{kind:"physical-format",resourceId:"swim"}];
+  const targets=[{kind:"lesson",lessonId:id},{kind:"beta-lesson",contentId:id,version:2},{kind:"beta-question",contentId:id,version:2}, {kind:"timed-question",sessionId:id,questionId:q},{kind:"diagnostic-question",sessionId:id,questionId:q},{kind:"mock-question",sessionId:id,questionId:"S04"},{kind:"beta-mock-question",sessionId:id,questionId:"S04"},{kind:"annale",resourceId:"aura-2025-reading"},{kind:"oral-topic",resourceId:"motivation"},{kind:"physical-format",resourceId:"swim"}];
   for(const t of targets)expect(parseContentReport({...t,...body})).toEqual({...t,category:"incorrect",description:body.description.trim()});
  });
  it("rejects injected ownership, version, title, malformed IDs and missing details",()=>{

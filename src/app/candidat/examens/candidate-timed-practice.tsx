@@ -68,7 +68,7 @@ export function CandidateTimedPractice() {
         <ul className="homeSessions">{workspace.availability.official.parts.map(p=><li key={p.title}><span>{p.title}</span><small>{p.durationMinutes} min · coefficient 1</small></li>)}</ul>
         <p><a className="secondaryLink" href="#historique">Voir mon historique</a></p>
         <p>Les sujets blancs originaux complets, les annales officielles et les séries de 15 minutes sont trois entraînements distincts. Consulte les consignes de ton organisateur.</p>
-        <p><Link className="primaryLink" href="/candidat/sujets-blancs">Sujets blancs complets · correction interactive</Link></p>
+        <p><Link className="primaryLink" href="/candidat/contenus-provisoires/sujets-blancs">Sujets blancs provisoires · correction interactive</Link></p><p><Link className="secondaryLink" href="/candidat/sujets-blancs">Sujets blancs validés</Link></p>
         <p><Link className="primaryLink" href="/candidat/annales">Annales officielles et entraînement de 60 min</Link></p>
         <p>{workspace.availability.official.sources.map(s=><span key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a><br/></span>)}</p>
       </>}

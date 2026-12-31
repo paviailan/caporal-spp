@@ -1,0 +1,44 @@
+-- Disposable synthetic CI only. No human reviews or real subject content.
+begin;
+insert into auth."user"(id,email) values ('b8000000-0000-4000-8000-000000000001','beta-mock-classic@example.test'),('b8000000-0000-4000-8000-000000000002','beta-mock-spv@example.test');
+insert into app_private.candidate_profiles(id,display_name) values ('b8000000-0000-4000-8000-000000000001','Fixture classic'),('b8000000-0000-4000-8000-000000000002','Fixture SPV');
+insert into app_private.candidate_preparations(id,candidate_id,track,target_exam_date,weekly_availability,weekly_target_minutes) values ('b8000000-0000-4000-8000-000000000003','b8000000-0000-4000-8000-000000000001','external-classic','2027-06-20','[{"weekday":1,"minutes":90}]',60),('b8000000-0000-4000-8000-000000000004','b8000000-0000-4000-8000-000000000002','external-spv','2027-06-20','[{"weekday":1,"minutes":90}]',60);
+do $$
+declare classic uuid:='b8000000-0000-4000-8000-000000000001'; spv uuid:='b8000000-0000-4000-8000-000000000002'; classic_prep uuid:='b8000000-0000-4000-8000-000000000003'; spv_prep uuid:='b8000000-0000-4000-8000-000000000004'; classic_sid uuid:=gen_random_uuid(); spv_sid uuid:=gen_random_uuid();
+ cls text:='beta-session-ci-classic'; sub text:='beta-session-ci-spv';
+ opts jsonb:='[{"id":"A","text":"Fixture A"},{"id":"B","text":"Fixture B"},{"id":"C","text":"Fixture C"},{"id":"D","text":"Fixture D"}]';
+ refs jsonb:='[{"title":"Synthetic reference 1","reference":"Section 1","url":"https://example.test/1"},{"title":"Synthetic reference 2","reference":"Section 2","url":"https://example.test/2"},{"title":"Synthetic reference 3","reference":"Section 3","url":"https://example.test/3"},{"title":"Synthetic reference 4","reference":"Section 4","url":"https://example.test/4"}]';
+ reading jsonb; specialty jsonb; payload jsonb; correction jsonb;
+begin
+ reading:=jsonb_build_object('id','text-document-qcm','durationMinutes',60,'questions',jsonb_build_array(jsonb_build_object('id','R01','prompt','Fixture lecture','options',opts,'correctOptionIds','["A","C"]'::jsonb,'explanation','Fixture correction')));
+ specialty:=jsonb_build_object('id','spv-competencies-qcm','durationMinutes',60,'questions',jsonb_build_array(jsonb_build_object('id','S01','prompt','Fixture SPV','options',opts,'correctOptionIds','["A","C"]'::jsonb,'explanation','Fixture correction')));
+ payload:=jsonb_build_object('id',cls,'version',1,'track','external-classic','status','draft','title','Fixture classic','parts',jsonb_build_array(reading),'sources',refs);
+ insert into app_private.full_mock_subject_drafts(subject_id,version,track,content) values(cls,1,'external-classic',payload);
+ payload:=jsonb_build_object('id',sub,'version',1,'track','external-spv','status','draft','title','Fixture SPV','parts',jsonb_build_array(reading,specialty),'sources',refs);
+ insert into app_private.full_mock_subject_drafts(subject_id,version,track,content) values(sub,1,'external-spv',payload);
+ begin insert into app_private.candidate_beta_mock_sessions(candidate_id,preparation_id,track_id,subject_id,version,subject_title,part_id,part_snapshot) values(spv,spv_prep,'external-spv',sub,1,'Fixture SPV','spv-competencies-qcm',specialty);raise exception 'unreleased start';exception when check_violation then null;end;
+ insert into app_private.content_beta_releases(kind,track_id,target_key,version,release_note) values('mock','external-classic',cls,1,'Fixture authorization'),('mock','external-spv',sub,1,'Fixture authorization');
+ begin insert into app_private.candidate_full_mock_sessions(candidate_id,preparation_id,track_id,subject_id,version,subject_title,part_id,part_snapshot) values(spv,spv_prep,'external-spv',sub,1,'Fixture SPV','spv-competencies-qcm',specialty);raise exception 'beta started via validated route';exception when check_violation then null;end;
+ begin insert into app_private.candidate_beta_mock_sessions(candidate_id,preparation_id,track_id,subject_id,version,subject_title,part_id,part_snapshot) values(classic,classic_prep,'external-classic',sub,1,'Fixture SPV','text-document-qcm',reading);raise exception 'cross-track start';exception when check_violation then null;end;
+ begin insert into app_private.candidate_beta_mock_sessions(candidate_id,preparation_id,track_id,subject_id,version,subject_title,part_id,part_snapshot) values(spv,classic_prep,'external-classic',cls,1,'Fixture classic','text-document-qcm',reading);raise exception 'foreign prep start';exception when check_violation then null;end;
+ begin insert into app_private.candidate_beta_mock_sessions(candidate_id,preparation_id,track_id,subject_id,version,subject_title,part_id,part_snapshot) values(spv,spv_prep,'external-spv',sub,1,'wrong title','spv-competencies-qcm',specialty);raise exception 'altered snapshot start';exception when check_violation then null;end;
+ insert into app_private.candidate_beta_mock_sessions(id,candidate_id,preparation_id,track_id,subject_id,version,subject_title,part_id,part_snapshot,started_at) values(spv_sid,spv,spv_prep,'external-spv',sub,1,'Fixture SPV','spv-competencies-qcm',specialty,statement_timestamp()-interval '10 seconds');
+ begin insert into app_private.candidate_beta_mock_sessions(candidate_id,preparation_id,track_id,subject_id,version,subject_title,part_id,part_snapshot) values(spv,spv_prep,'external-spv',sub,1,'Fixture SPV','text-document-qcm',reading);raise exception 'second active beta';exception when unique_violation then null;end;
+ insert into app_private.content_beta_withdrawals(kind,track_id,target_key,version,reason) values('mock','external-spv',sub,1,'Fixture withdrawal');
+ if exists(select from app_private.active_content_beta_releases where target_key=sub) then raise exception 'withdrawn listing';end if;
+ update app_private.candidate_beta_mock_sessions set answers='{"S01":["A","C"]}' where id=spv_sid;
+ correction:=jsonb_build_object('gradingVersion','exact-set-v1','points',1,'total',1,'percentage',100,'items',jsonb_build_array(jsonb_build_object('id','S01','prompt','Fixture SPV','options',opts,'selectedOptionIds','["A","C"]'::jsonb,'correctOptionIds','["A","C"]'::jsonb,'points',1,'explanation','Fixture correction')));
+ begin update app_private.candidate_beta_mock_sessions set status='submitted',finished_at=statement_timestamp(),result_snapshot=correction||'{"points":0}' where id=spv_sid;raise exception 'forged score accepted';exception when check_violation then null;end;
+ update app_private.candidate_beta_mock_sessions set status='submitted',finished_at=statement_timestamp(),result_snapshot=correction where id=spv_sid;
+ begin update app_private.candidate_beta_mock_sessions set result_snapshot='{}' where id=spv_sid;raise exception 'closed score edited';exception when check_violation then null;end;
+ begin insert into app_private.candidate_beta_mock_sessions(candidate_id,preparation_id,track_id,subject_id,version,subject_title,part_id,part_snapshot) values(spv,spv_prep,'external-spv',sub,1,'Fixture SPV','spv-competencies-qcm',specialty);raise exception 'withdrawn start';exception when check_violation then null;end;
+ if not exists(select from app_private.beta_mock_release_history where target_key=sub and version=1) then raise exception 'historical source reference lost';end if;
+ insert into app_private.candidate_beta_mock_sessions(id,candidate_id,preparation_id,track_id,subject_id,version,subject_title,part_id,part_snapshot,started_at) values(classic_sid,classic,classic_prep,'external-classic',cls,1,'Fixture classic','text-document-qcm',reading,statement_timestamp()-interval '61 minutes');
+ begin update app_private.candidate_beta_mock_sessions set answers='{"R01":["A"]}' where id=classic_sid;raise exception 'late answer accepted';exception when check_violation then null;end;
+ correction:=jsonb_build_object('gradingVersion','exact-set-v1','points',0,'total',1,'percentage',0,'items',jsonb_build_array(jsonb_build_object('id','R01','prompt','Fixture lecture','options',opts,'selectedOptionIds','[]'::jsonb,'correctOptionIds','["A","C"]'::jsonb,'points',0,'explanation','Fixture correction')));
+ update app_private.candidate_beta_mock_sessions set status='expired',finished_at=started_at+interval '60 minutes',result_snapshot=correction where id=classic_sid;
+ if not exists(select from app_private.candidate_beta_mock_sessions where id=classic_sid and finished_at=started_at+interval '60 minutes' and status='expired') then raise exception 'bad expiry';end if;
+ if exists(select from app_private.full_mock_subject_publications where subject_id in(cls,sub)) or exists(select from app_private.full_mock_subject_reviews where subject_id in(cls,sub)) or exists(select from app_private.candidate_full_mock_sessions where subject_id in(cls,sub)) then raise exception 'beta leaked into validated data';end if;
+ if has_table_privilege('public','app_private.candidate_beta_mock_sessions','select') then raise exception 'public read';end if;
+end $$;
+rollback;

@@ -36,8 +36,9 @@ async function resolveTarget(c:NeonCandidateClient,scope:[string,string,ExamTrac
  if(input.kind==="diagnostic-question"){
   const r=await c.query(`select q->>'id' as target_key,q->>'version' as version_ref,'' as item_key,q->>'prompt' as title from app_private.candidate_diagnostic_sessions s cross join lateral jsonb_array_elements(s.question_snapshot) q where s.candidate_id=$1::uuid and s.preparation_id=$2::uuid and s.track_id=$3 and s.id=$4::uuid and q->>'id'=$5`,[...scope,input.sessionId,input.questionId]);return target(r.rows[0]);
  }
- if(input.kind==="mock-question"){
-  const r=await c.query(`select s.subject_id as target_key,s.version::text as version_ref,q->>'id' as item_key,q->>'prompt' as title from app_private.candidate_full_mock_sessions s cross join lateral jsonb_array_elements(s.part_snapshot->'questions') q where s.candidate_id=$1::uuid and s.preparation_id=$2::uuid and s.track_id=$3 and s.id=$4::uuid and q->>'id'=$5`,[...scope,input.sessionId,input.questionId]);return target(r.rows[0]);
+ if(input.kind==="mock-question"||input.kind==="beta-mock-question"){
+  const table=input.kind==="beta-mock-question"?"app_private.candidate_beta_mock_sessions":"app_private.candidate_full_mock_sessions";
+  const r=await c.query(`select s.subject_id as target_key,s.version::text as version_ref,q->>'id' as item_key,q->>'prompt' as title from ${table} s cross join lateral jsonb_array_elements(s.part_snapshot->'questions') q where s.candidate_id=$1::uuid and s.preparation_id=$2::uuid and s.track_id=$3 and s.id=$4::uuid and q->>'id'=$5`,[...scope,input.sessionId,input.questionId]);return target(r.rows[0]);
  }
  if(input.kind==="annale"){
   const cat=getOfficialAnnaleCatalogue(track),resource=cat.sets.flatMap(s=>s.parts).find(r=>r.id===input.resourceId),ref=cat.references.find(r=>r.id===input.resourceId);

@@ -89,6 +89,7 @@ export function createRequestScopedServices(input: {
     candidateOralPracticeService: createCandidateOralPracticeService({ authenticator, repository: createNeonCandidateOralPracticeRepository(input.pool) }),
     contentBetaService:createContentBetaService({authenticator,repository:createNeonContentBetaRepository(input.pool)}),
     contentReportService:createContentReportService({authenticator,repository:createNeonContentReportRepository(input.pool)}),
+    candidateBetaMockService:createCandidateFullMockService({authenticator,repository:createNeonCandidateFullMockRepository(input.pool,"beta")}),
     candidateFullMockService: createCandidateFullMockService({authenticator,repository:createNeonCandidateFullMockRepository(input.pool)}),
     candidateAnnaleService: createCandidateAnnaleService({authenticator,repository:createNeonCandidateAnnaleRepository(input.pool)}),
     candidateTimedPracticeService: createCandidateTimedPracticeService({ authenticator, repository: createNeonCandidateTimedPracticeRepository(input.pool) }),

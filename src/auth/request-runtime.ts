@@ -2,7 +2,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { createServicesFromCloudflareBindings, type CaporalCloudflareBindings } from "./cloudflare-request-services";
 
 type RuntimeServices = ReturnType<typeof createServicesFromCloudflareBindings>;
-type ServiceScope = "auth" | "admin" | "editorial" | "candidate" | "diagnostic" | "program" | "timed-practice" | "oral-practice" | "physical-practice" | "lessons" | "annales" | "full-mock" | "content-reports" | "content-beta";
+type ServiceScope = "auth" | "admin" | "editorial" | "candidate" | "diagnostic" | "program" | "timed-practice" | "oral-practice" | "physical-practice" | "lessons" | "annales" | "full-mock" | "content-reports" | "content-beta" | "beta-mock";
 type ScopedServices = {
   auth: Pick<RuntimeServices, "auth">;
   admin: Pick<RuntimeServices, "editorialAdminService">;
@@ -18,6 +18,7 @@ type ScopedServices = {
   "full-mock": Pick<RuntimeServices, "candidateFullMockService">;
   "content-reports": Pick<RuntimeServices,"contentReportService">;
   "content-beta": Pick<RuntimeServices,"contentBetaService">;
+  "beta-mock": Pick<RuntimeServices,"candidateBetaMockService">;
 };
 
 function isMissingLocalOpenNextContext(error: unknown): boolean {
@@ -57,6 +58,10 @@ async function getNodeRequestServices<S extends ServiceScope>(scope: S): Promise
       const module=await import("./neon-content-report-service");
       return {contentReportService:module.neonContentReportService} as ScopedServices[S];
     }
+    case "beta-mock": {
+      const module=await import("./neon-candidate-beta-mock-service");
+      return {candidateBetaMockService:module.neonCandidateBetaMockService} as ScopedServices[S];
+    }
     case "full-mock": {
       const module = await import("./neon-candidate-full-mock-service");
       return { candidateFullMockService: module.neonCandidateFullMockService } as ScopedServices[S];
@@ -94,6 +99,7 @@ export function getRequestServices(request: Request, scope: "admin"): Promise<Sc
 export function getRequestServices(request: Request, scope: "editorial"): Promise<ScopedServices["editorial"]>;
 export function getRequestServices(request: Request, scope: "candidate"): Promise<ScopedServices["candidate"]>;
 export function getRequestServices(request: Request, scope: "diagnostic"): Promise<ScopedServices["diagnostic"]>;
+export function getRequestServices(request: Request, scope: "beta-mock"): Promise<ScopedServices["beta-mock"]>;
 export function getRequestServices(request: Request, scope: "content-beta"): Promise<ScopedServices["content-beta"]>;
 export function getRequestServices(request: Request, scope: "content-reports"): Promise<ScopedServices["content-reports"]>;
 export function getRequestServices(request: Request, scope: "full-mock"): Promise<ScopedServices["full-mock"]>;

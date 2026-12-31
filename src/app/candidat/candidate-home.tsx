@@ -94,9 +94,9 @@ export function CandidateHome() {
           program.proposed ? <><p>Une proposition attend ta validation. Elle ne modifie pas encore ton programme actif.</p><Link className="primaryLink" href="/candidat/programme">Consulter la proposition</Link></> :
             !program.approved ? <><p>Tu peux maintenant créer ton programme de révision.</p><Link className="primaryLink" href="/candidat/programme">Générer mon programme</Link></> : null}
         {program.approved && <>
-          <ul className="homeSessions">{todays.map(state => <li key={state.sessionId}><span>{state.title}{state.sessionType === "oral-practice" && <small><Link href={oralPracticeHref(oralTopicsBySession.get(state.sessionId))}>Préparer mon oral</Link></small>}{state.sessionType === "mock-exam" && <small><Link href="/candidat/sujets-blancs">Sujet blanc complet (si disponible)</Link> · <Link href="/candidat/annales">Annales officielles</Link></small>}</span><small>{state.durationMinutes} min · {state.status === "completed" ? "Terminée" : state.status === "missed" ? "Manquée" : state.status === "skipped" ? "Ignorée" : "À faire"}</small></li>)}</ul>
+          <ul className="homeSessions">{todays.map(state => <li key={state.sessionId}><span>{state.title}{state.sessionType === "oral-practice" && <small><Link href={oralPracticeHref(oralTopicsBySession.get(state.sessionId))}>Préparer mon oral</Link></small>}{state.sessionType === "mock-exam" && <small><Link href="/candidat/contenus-provisoires/sujets-blancs">Sujet blanc provisoire</Link> · <Link href="/candidat/annales">Annales officielles</Link></small>}</span><small>{state.durationMinutes} min · {state.status === "completed" ? "Terminée" : state.status === "missed" ? "Manquée" : state.status === "skipped" ? "Ignorée" : "À faire"}</small></li>)}</ul>
           {!todays.length && <p>Aucune séance prévue aujourd'hui.</p>}
-          {upcoming.length > 0 && <><h3>Prochaines séances</h3><ul className="homeSessions">{upcoming.map(state => <li key={state.sessionId}><span>{state.title}{state.sessionType === "oral-practice" && <small><Link href={oralPracticeHref(oralTopicsBySession.get(state.sessionId))}>Préparer mon oral</Link></small>}{state.sessionType === "mock-exam" && <small><Link href="/candidat/sujets-blancs">Sujet blanc complet (si disponible)</Link> · <Link href="/candidat/annales">Annales officielles</Link></small>}</span><small>{new Date(state.scheduledDate + "T12:00:00").toLocaleDateString("fr-FR")} · {state.durationMinutes} min</small></li>)}</ul></>}
+          {upcoming.length > 0 && <><h3>Prochaines séances</h3><ul className="homeSessions">{upcoming.map(state => <li key={state.sessionId}><span>{state.title}{state.sessionType === "oral-practice" && <small><Link href={oralPracticeHref(oralTopicsBySession.get(state.sessionId))}>Préparer mon oral</Link></small>}{state.sessionType === "mock-exam" && <small><Link href="/candidat/contenus-provisoires/sujets-blancs">Sujet blanc provisoire</Link> · <Link href="/candidat/annales">Annales officielles</Link></small>}</span><small>{new Date(state.scheduledDate + "T12:00:00").toLocaleDateString("fr-FR")} · {state.durationMinutes} min</small></li>)}</ul></>}
           <Link className="secondaryLink" href="/candidat/programme">Gérer mes séances</Link>
         </>}
       </section>}
@@ -137,7 +137,8 @@ export function CandidateHome() {
         <Link href="/candidat/signalements">Mes signalements <span>→</span></Link>
         <Link href="/candidat/contenus-provisoires">Contenus provisoires (bêta) <span>→</span></Link>
         <Link href="/candidat/examens">Examens et séries <span>→</span></Link>
-        <Link href="/candidat/sujets-blancs">Sujets blancs complets <span>→</span></Link>
+        <Link href="/candidat/contenus-provisoires/sujets-blancs">Sujets blancs provisoires <span>→</span></Link>
+        <Link href="/candidat/sujets-blancs">Sujets blancs validés <span>→</span></Link>
         <Link href="/candidat/oral">Préparation orale <span>→</span></Link>
         <Link href="/candidat/physique">Préparation physique {preparation.physicalPreparationEnabled ? "" : "(facultative)"} <span>→</span></Link>
         <Link href="/candidat/diagnostic">Mon auto-positionnement <span>→</span></Link>
