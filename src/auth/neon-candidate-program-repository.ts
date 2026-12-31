@@ -201,7 +201,7 @@ function createTransaction(client: NeonCandidateClient, candidateId: string): Ca
     },
     async getWeeklyProgress(preparation, today) {
       if (preparation.candidateId !== candidateId || preparation.status !== "active") throw new Error("Weekly adaptation preparation scope mismatch");
-      return readCandidateProgress(client,candidateId,preparation.track,today,preparation.createdAt);
+      return readCandidateProgress(client,candidateId,preparation.track,today,preparation.id);
     },
     async approveProgram(preparationId, programId, updatedAt, preservedStates) {
       await client.query(

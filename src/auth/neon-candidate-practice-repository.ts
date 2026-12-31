@@ -605,7 +605,7 @@ export function createNeonCandidatePracticeRepository(pool: NeonCandidatePool): 
 }
 
 /** Preparation-bounded evidence uses sessions started since that preparation began. */
-export async function readCandidateProgress(client: NeonCandidateClient, candidateId: string, examTrack: ExamTrack, today: string, notBefore?: string): Promise<LearningProgress> {
+export async function readCandidateProgress(client: NeonCandidateClient, candidateId: string, examTrack: ExamTrack, today: string, preparationId?: string): Promise<LearningProgress> {
   const result = await client.query(
     `select pa.id, pa.question_id, pa.question_version, q.track_id, q.chapter_id,
             q.learning_objective_id, qv.difficulty, pa.session_id, pa.selected_option_id, pa.is_correct,
@@ -617,13 +617,16 @@ export async function readCandidateProgress(client: NeonCandidateClient, candida
        join app_private.practice_sessions ps
          on ps.id = pa.session_id and ps.candidate_id = pa.candidate_id
       where pa.candidate_id = $1::uuid and q.track_id = $2
-        and ($3::timestamptz is null or (ps.started_at >= $3::timestamptz and not exists (
-          select 1 from app_private.candidate_preparations newer
-           where newer.candidate_id = $1::uuid and newer.created_at > $3::timestamptz
-             and newer.created_at <= ps.started_at
-        )))
+        and ($3::uuid is null or exists (
+          select 1 from app_private.candidate_preparations active
+           where active.id=$3::uuid and active.candidate_id=$1::uuid and active.track=$2
+             and active.status='active' and ps.started_at >= active.created_at
+             and not exists (select 1 from app_private.candidate_preparations newer
+               where newer.candidate_id=$1::uuid and newer.id<>active.id
+                 and newer.created_at>active.created_at and newer.created_at<=ps.started_at)
+        ))
       order by pa.answered_at, pa.id`,
-    [candidateId, examTrack, notBefore ?? null]
+    [candidateId, examTrack, preparationId ?? null]
   );
   const attempts: PracticeAttempt[] = result.rows.map(row => {
     const errorCategory = row.error_category;

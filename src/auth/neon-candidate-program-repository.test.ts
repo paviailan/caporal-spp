@@ -99,8 +99,9 @@ describe("Neon candidate programme approval", () => {
     const preparation={id:preparationId,candidateId,track:"external-classic" as const,status:"active" as const,createdAt:now,updatedAt:now,version:1,weeklyAvailability:[],weeklyTargetMinutes:120,physicalPreparationEnabled:false};
     await db.repository.withCandidateTransaction(candidateId,tx=>tx.getWeeklyProgress(preparation,"2026-12-31"));
     const read=db.calls.find(c=>c.sql.includes("practice_attempts"))!;
-    expect(read.params).toEqual([candidateId,"external-classic",now]);
-    expect(read.sql).toContain("ps.started_at >= $3::timestamptz");
+    expect(read.params).toEqual([candidateId,"external-classic",preparationId]);
+    expect(read.sql).toContain("ps.started_at >= active.created_at");
+    expect(read.sql).toContain("newer.id<>active.id");
     expect(read.sql).toContain("pa.candidate_id = $1::uuid");
     await expect(db.repository.withCandidateTransaction(candidateId,tx=>tx.getWeeklyProgress({...preparation,candidateId:"other"},"2026-12-31"))).rejects.toThrow("scope mismatch");
   });
