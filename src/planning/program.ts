@@ -521,47 +521,6 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
     }
   }
 
-  // Optional oral preparation uses remaining capacity after learning and mock exams,
-  // but before spaced reviews. It never exceeds declared availability.
-  if (input.oralPreparationPolicy) {
-    const policy = input.oralPreparationPolicy;
-    if (policy.firstWeekNumber > weeks.length) {
-      throw new Error("oralPreparationPolicy.firstWeekNumber exceeds the programme length");
-    }
-    let topicIndex = 0;
-    for (let weekNumber = policy.firstWeekNumber; weekNumber <= weeks.length; weekNumber += policy.cadenceWeeks) {
-      const targetWeek = weeks[weekNumber - 1];
-      if (!targetWeek) continue;
-      let scheduled = false;
-      for (let day = parseDate(targetWeek.startDate, "oral practice week start");
-        day <= parseDate(targetWeek.endDate, "oral practice week end"); day += DAY_MS) {
-        const date = dateString(day);
-        const remaining = remainingMinutesByDate.get(date) ?? 0;
-        if (remaining < policy.durationMinutes) continue;
-        if (targetWeek.plannedMinutes + policy.durationMinutes > targetWeek.availableMinutes) continue;
-        const topic = policy.topics[topicIndex % policy.topics.length];
-        targetWeek.sessions.push({
-          id: `oral-${input.planVersion}-w${weekNumber}-${topic.id}`,
-          track: input.track,
-          date,
-          weekNumber,
-          title: `Préparation orale · ${topic.title}`,
-          type: "oral-practice",
-          oralTopicId: topic.id,
-          durationMinutes: policy.durationMinutes,
-          priority: 90
-        });
-        targetWeek.plannedMinutes += policy.durationMinutes;
-        totalPlannedMinutes += policy.durationMinutes;
-        remainingMinutesByDate.set(date, remaining - policy.durationMinutes);
-        topicIndex += 1;
-        scheduled = true;
-        break;
-      }
-      if (!scheduled) unscheduledOralPracticeWeeks.push(weekNumber);
-    }
-  }
-
   // Schedule spaced retrieval only after the chapter's first learning pass is complete.
   // Remaining capacity is reused; no extra workload is placed on unavailable days.
   const reviewCandidates = orderedChapters
@@ -622,8 +581,49 @@ export function generateInitialProgram(input: InitialProgramInput): InitialProgr
     if (!scheduled) unscheduledReviewChapterIds.push(candidate.chapter.id);
   }
 
+  // Optional oral preparation uses remaining capacity only after learning, mock exams AND spaced
+  // reviews. Existing written work is unchanged and declared capacity is respected.
+  if (input.oralPreparationPolicy) {
+    const policy = input.oralPreparationPolicy;
+    if (policy.firstWeekNumber > weeks.length) {
+      throw new Error("oralPreparationPolicy.firstWeekNumber exceeds the programme length");
+    }
+    let topicIndex = 0;
+    for (let weekNumber = policy.firstWeekNumber; weekNumber <= weeks.length; weekNumber += policy.cadenceWeeks) {
+      const targetWeek = weeks[weekNumber - 1];
+      if (!targetWeek || parseDate(targetWeek.startDate, "oral practice week start") >= exam) continue;
+      let scheduled = false;
+      for (let day = parseDate(targetWeek.startDate, "oral practice week start");
+        day <= parseDate(targetWeek.endDate, "oral practice week end"); day += DAY_MS) {
+        const date = dateString(day);
+        const remaining = remainingMinutesByDate.get(date) ?? 0;
+        if (remaining < policy.durationMinutes) continue;
+        if (targetWeek.plannedMinutes + policy.durationMinutes > targetWeek.availableMinutes) continue;
+        const topic = policy.topics[topicIndex % policy.topics.length];
+        targetWeek.sessions.push({
+          id: `oral-${input.planVersion}-w${weekNumber}-${topic.id}`,
+          track: input.track,
+          date,
+          weekNumber,
+          title: `Préparation orale · ${topic.title}`,
+          type: "oral-practice",
+          oralTopicId: topic.id,
+          durationMinutes: policy.durationMinutes,
+          priority: 60
+        });
+        targetWeek.plannedMinutes += policy.durationMinutes;
+        totalPlannedMinutes += policy.durationMinutes;
+        remainingMinutesByDate.set(date, remaining - policy.durationMinutes);
+        topicIndex += 1;
+        scheduled = true;
+        break;
+      }
+      if (!scheduled) unscheduledOralPracticeWeeks.push(weekNumber);
+    }
+  }
+
   // Keep insertion order for sessions on the same day. The learning pass is
-  // prerequisite-ordered; mock-exam parts are inserted together; reviews follow.
+  // prerequisite-ordered; mock-exam parts are inserted together; reviews and then oral practice follow.
   // Sorting by priority here could incorrectly move a dependent chapter ahead of
   // its prerequisite when both are scheduled on the same date.
   for (const item of weeks) {

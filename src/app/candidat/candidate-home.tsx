@@ -8,6 +8,7 @@ import type { CandidateProgramRecord, CandidateProgramSessionState } from "@/pla
 import type { LearningProgress } from "@/planning/learning-progress";
 import type { buildCandidateWeeklyReview } from "@/planning/candidate-weekly-review";
 import { getTrackPedagogicalCatalog } from "@/planning/catalog";
+import { oralPracticeHref } from "@/planning/oral-practice";
 
 type Account = { profile: CandidateProfile | null; activePreparation: CandidatePreparation | null };
 type Program = { approved: CandidateProgramRecord | null; proposed: CandidateProgramRecord | null; diagnosticCompleted: boolean; sessionStates: CandidateProgramSessionState[] };
@@ -66,6 +67,7 @@ export function CandidateHome() {
   const preparation = account?.activePreparation;
   const today = localDate();
   const states = program?.sessionStates ?? [];
+  const oralTopicsBySession=new Map(program?.approved?.program.weeks.flatMap(week=>week.sessions.filter(session=>session.type==="oral-practice").map(session=>[session.id,session.oralTopicId] as const))??[]);
   const todays = states.filter(state => state.scheduledDate === today);
   const upcoming = states.filter(state => state.scheduledDate > today && state.status === "pending").sort((a,b) => a.scheduledDate.localeCompare(b.scheduledDate)).slice(0,3);
   const chapterNames = new Map(preparation ? getTrackPedagogicalCatalog(preparation.track).domains.flatMap(domain => domain.chapters.map(chapter => [chapter.id, chapter.title] as const)) : []);
@@ -92,9 +94,9 @@ export function CandidateHome() {
           program.proposed ? <><p>Une proposition attend ta validation. Elle ne modifie pas encore ton programme actif.</p><Link className="primaryLink" href="/candidat/programme">Consulter la proposition</Link></> :
             !program.approved ? <><p>Tu peux maintenant créer ton programme de révision.</p><Link className="primaryLink" href="/candidat/programme">Générer mon programme</Link></> : null}
         {program.approved && <>
-          <ul className="homeSessions">{todays.map(state => <li key={state.sessionId}><span>{state.title}{state.sessionType === "oral-practice" && <small><Link href="/candidat/oral">Préparer mon oral</Link></small>}{state.sessionType === "mock-exam" && <small>Sur un sujet externe · <Link href="/candidat/examens">Entraînements disponibles</Link></small>}</span><small>{state.durationMinutes} min · {state.status === "completed" ? "Terminée" : state.status === "missed" ? "Manquée" : state.status === "skipped" ? "Ignorée" : "À faire"}</small></li>)}</ul>
+          <ul className="homeSessions">{todays.map(state => <li key={state.sessionId}><span>{state.title}{state.sessionType === "oral-practice" && <small><Link href={oralPracticeHref(oralTopicsBySession.get(state.sessionId))}>Préparer mon oral</Link></small>}{state.sessionType === "mock-exam" && <small>Sur un sujet externe · <Link href="/candidat/examens">Entraînements disponibles</Link></small>}</span><small>{state.durationMinutes} min · {state.status === "completed" ? "Terminée" : state.status === "missed" ? "Manquée" : state.status === "skipped" ? "Ignorée" : "À faire"}</small></li>)}</ul>
           {!todays.length && <p>Aucune séance prévue aujourd'hui.</p>}
-          {upcoming.length > 0 && <><h3>Prochaines séances</h3><ul className="homeSessions">{upcoming.map(state => <li key={state.sessionId}><span>{state.title}{state.sessionType === "oral-practice" && <small><Link href="/candidat/oral">Préparer mon oral</Link></small>}{state.sessionType === "mock-exam" && <small>Sur un sujet externe · <Link href="/candidat/examens">Entraînements disponibles</Link></small>}</span><small>{new Date(state.scheduledDate + "T12:00:00").toLocaleDateString("fr-FR")} · {state.durationMinutes} min</small></li>)}</ul></>}
+          {upcoming.length > 0 && <><h3>Prochaines séances</h3><ul className="homeSessions">{upcoming.map(state => <li key={state.sessionId}><span>{state.title}{state.sessionType === "oral-practice" && <small><Link href={oralPracticeHref(oralTopicsBySession.get(state.sessionId))}>Préparer mon oral</Link></small>}{state.sessionType === "mock-exam" && <small>Sur un sujet externe · <Link href="/candidat/examens">Entraînements disponibles</Link></small>}</span><small>{new Date(state.scheduledDate + "T12:00:00").toLocaleDateString("fr-FR")} · {state.durationMinutes} min</small></li>)}</ul></>}
           <Link className="secondaryLink" href="/candidat/programme">Gérer mes séances</Link>
         </>}
       </section>}

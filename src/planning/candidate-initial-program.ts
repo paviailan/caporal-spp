@@ -6,6 +6,7 @@ import { getProgramChapters, getTrackPedagogicalCatalog } from "./catalog";
 import type { DiagnosticResult } from "./diagnostic-session";
 import { createOfficialMockExamPolicy } from "./official-exam-policy";
 import { generateInitialProgram, type InitialProgram } from "./program";
+import { createCandidateOralPreparationPolicy } from "./oral-practice";
 
 function validDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -105,6 +106,7 @@ export function buildCandidateInitialProgram(input: {
     chapters: getProgramChapters(preparation.track),
     selfAssessment: responses,
     objectivePriorities,
+    oralPreparationPolicy: createCandidateOralPreparationPolicy(preparation.track, startDate, preparation.targetExamDate),
     ...(mockExam ? { mockExamPolicy: mockExam.policy } : {})
   });
   const positioningBasis = objectivePriorities.length > 0 ? "mixed" : "self-reported";

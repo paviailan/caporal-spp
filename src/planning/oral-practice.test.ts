@@ -1,5 +1,5 @@
 import {describe,it,expect,vi} from "vitest";
-import {createOralSession,oralView,oralDeadline,endOralPresentation,expireOralSession,submitOralSession,validateOralAssessment,oralTopics} from "./oral-practice";
+import {createOralSession,oralView,oralDeadline,endOralPresentation,expireOralSession,submitOralSession,validateOralAssessment,oralTopics,createCandidateOralPreparationPolicy,isOralTopicId,oralPracticeHref} from "./oral-practice";
 import {createCandidateOralPracticeService,parseOralAction} from "./candidate-oral-practice-service";
 const id="11000000-0000-4000-8000-000000000001";
 const start="2026-12-31T09:00:00.000Z";
@@ -43,5 +43,28 @@ describe("guided oral practice",()=>{
     expect(workspace).not.toHaveBeenCalled();
     workspace.mockResolvedValue({current:null});expect((await service.performAction({action:"start",topicId:"motivation"})).status).toBe(200);
     expect(workspace).toHaveBeenCalledWith(id,{action:"start",topicId:"motivation"});
+  });
+});
+
+describe("candidate oral planning and links",()=>{
+  it("anchors sessions to the final actual study week, including a partial first week and Monday exam",()=>{
+    const p=createCandidateOralPreparationPolicy("external-classic","2026-12-31","2027-02-08");
+    expect(p.firstWeekNumber).toBe(2); // 6 study weeks: 2,4,6; week 7 is exam only
+    expect(p.cadenceWeeks).toBe(2);expect(p.durationMinutes).toBe(20);
+    expect(p.topics).toEqual(oralTopics("external-classic").map(({id,title})=>({id,title})));
+    expect(createCandidateOralPreparationPolicy("external-spv","2026-12-31","2027-01-01").firstWeekNumber).toBe(1);
+    expect(createCandidateOralPreparationPolicy("external-spv","2026-12-31","2027-01-04").firstWeekNumber).toBe(1);
+    expect(createCandidateOralPreparationPolicy("external-spv","2026-12-31","2027-01-05").firstWeekNumber).toBe(2);
+    expect(()=>createCandidateOralPreparationPolicy("external-spv","2026-12-31","2026-12-31")).toThrow();
+    expect(()=>createCandidateOralPreparationPolicy("external-spv","2026-12-31","2027-02-30")).toThrow();
+  });
+  it("uses only known theme IDs for links, never turning a query into an automatic action",()=>{
+    for(const topic of oralTopics("external-spv")){
+      expect(isOralTopicId(topic.id)).toBe(true);
+      expect(oralPracticeHref(topic.id)).toBe("/candidat/oral?theme="+topic.id);
+    }
+    for(const invalid of [undefined,null,["motivation"],"https://other.invalid","environment&action=start","unknown"]){
+      expect(isOralTopicId(invalid)).toBe(false);expect(oralPracticeHref(invalid)).toBe("/candidat/oral");
+    }
   });
 });

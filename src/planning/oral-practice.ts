@@ -1,5 +1,6 @@
 import { getOfficialOralExamFormat } from "./official-exam-policy";
 import type { ExamTrack } from "./types";
+import type { OralPreparationPolicy } from "./program";
 
 export const ORAL_GUIDE_VERSION = "2026-12-31.1";
 export const ORAL_CRITERIA = [
@@ -31,6 +32,31 @@ export function oralTopics(track:ExamTrack):OralTopic[] {
       "Pourquoi la formation continue et le retour d’expérience comptent-ils dans le métier ?",
       "Comment présente-t-on selon toi les valeurs du service public à une personne qui ne connaît pas les sapeurs-pompiers ?"]}
   ];
+}
+/** A URL may suggest a theme, but never start or replace a simulation. */
+export function isOralTopicId(value:unknown):value is OralTopicId {
+  return value==="motivation"||value==="teamwork"||value==="environment";
+}
+export function oralPracticeHref(topicId:unknown):string {
+  return isOralTopicId(topicId)?"/candidat/oral?theme="+encodeURIComponent(topicId):"/candidat/oral";
+}
+/** Up to three sessions, every two calendar weeks ending with the last study
+ * week. A target exam date is only an anchor, not an actual admission date.
+ * The engine places these sessions solely in residual capacity. */
+export function createCandidateOralPreparationPolicy(track:ExamTrack,startDate:string,examDate:string):OralPreparationPolicy {
+  const day=86_400_000;
+  const parse=(value:string)=>{
+    const t=Date.parse(value+"T00:00:00.000Z");
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(t)||new Date(t).toISOString().slice(0,10)!==value)throw new Error("Invalid oral planning date");
+    return t;
+  };
+  const start=parse(startDate),exam=parse(examDate);
+  if(exam<=start)throw new Error("Invalid oral planning horizon");
+  const firstMonday=start-((new Date(start).getUTCDay()+6)%7)*day;
+  const lastStudyWeek=Math.floor((exam-day-firstMonday)/(7*day))+1;
+  const firstWeekNumber=lastStudyWeek-2*Math.min(2,Math.floor((lastStudyWeek-1)/2));
+  return {track,firstWeekNumber,cadenceWeeks:2,durationMinutes:getOfficialOralExamFormat(track).durationMinutes+5,
+    topics:oralTopics(track).map(({id,title})=>({id,title}))};
 }
 export interface OralSession {
   id:string;track:ExamTrack;topic:OralTopic;guideVersion:string;

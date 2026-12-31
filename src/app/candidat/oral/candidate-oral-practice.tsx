@@ -2,13 +2,13 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {ORAL_CRITERIA,type OralAssessment,type OralLevel,type OralWorkspace} from "@/planning/oral-practice";
+import {ORAL_CRITERIA,type OralAssessment,type OralLevel,type OralWorkspace,type OralTopicId} from "@/planning/oral-practice";
 import type {OralAction} from "@/auth/neon-candidate-oral-practice-repository";
 const endpoint="/api/candidate/oral-practice";
 const levels:Record<OralLevel,string>={"work-on":"À travailler","developing":"En progression","comfortable":"À l'aise"};
 function displayTime(n:number){return `${Math.floor(n/60)}:${String(n%60).padStart(2,"0")}`}
 function formatDate(s:string){return new Intl.DateTimeFormat("fr-FR",{dateStyle:"medium",timeStyle:"short"}).format(new Date(s))}
-export function CandidateOralPractice(){
+export function CandidateOralPractice({preferredTopicId}:{preferredTopicId?:OralTopicId}){
   const router=useRouter();
   const [workspace,setWorkspace]=useState<OralWorkspace|null>(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
@@ -43,6 +43,8 @@ export function CandidateOralPractice(){
     document.addEventListener("visibilitychange",onVisible);
     return()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",onVisible)};
   },[active,error,refresh]);
+  const suggested=workspace?.topics.find(topic=>topic.id===preferredTopicId);
+  const orderedTopics=workspace? (suggested?[suggested,...workspace.topics.filter(topic=>topic.id!==suggested.id)]:workspace.topics):[];
   const complete=ORAL_CRITERIA.every(c=>assessment[c.id]!==undefined);
   return <main className="qcmShell">
     <header className="authTop"><Link className="brand" href="/">CAPORAL<span>SPP</span></Link><Link href="/candidat" className="backLink">Mon espace</Link></header>
@@ -58,7 +60,7 @@ export function CandidateOralPractice(){
     {workspace&&<section className="qcmCard objectiveDiagnostic" id="simulation">
       <p className="eyebrow">SIMULATION GUIDÉE NON OFFICIELLE</p>
       {active&&current&&session?<>
-        <h2>{session.topic.title}</h2><div className="assessmentProgress">
+        <h2>{session.topic.title}</h2>{suggested&&suggested.id!==session.topic.id&&<p role="status">Une simulation est déjà en cours. Le thème prévu ({suggested.title}) reste accessible ensuite ; aucun changement automatique.</p>}<div className="assessmentProgress">
           <strong role="timer" aria-label="Temps total restant">{displayTime(remaining)}</strong><small>Temps total restant</small>
           <strong>{current.phase==="presentation"?"Présentation":"Entretien guidé"} · {displayTime(phaseRemaining)}</strong>
           <progress aria-label="Temps écoulé" value={workspace.format.durationMinutes*60-remaining} max={workspace.format.durationMinutes*60}/>
@@ -83,12 +85,12 @@ export function CandidateOralPractice(){
         </>}
         <h2>Choisir un thème</h2><p>15 minutes au total. Le chronomètre commence dès que tu démarres.</p>
         {session&&!session.assessment&&<small>Tu peux aussi passer l'auto-évaluation et commencer une autre séance.</small>}
-        {workspace.topics.map(topic=><div key={topic.id} className="qcmCard"><h3>{topic.title}</h3><p>Présentation puis quatre questions d'entretien guidé.</p><button type="button" className="primaryLink" disabled={busy} onClick={()=>void refresh({action:"start",topicId:topic.id})}>Démarrer : {topic.title}</button></div>)}
+        {orderedTopics.map(topic=><div key={topic.id} className="qcmCard">{topic.id===suggested?.id&&<p className="eyebrow">THÈME PRÉVU AU PLANNING</p>}<h3>{topic.title}</h3><p>Présentation puis quatre questions d'entretien guidé.</p><button type="button" className="primaryLink" disabled={busy} onClick={()=>void refresh({action:"start",topicId:topic.id})}>Démarrer : {topic.title}</button></div>)}
       </>}
     </section>}
     {workspace&&<section className="qcmCard objectiveDiagnostic"><h2>Dernières simulations</h2>
       {workspace.recent.length===0?<p>Aucune simulation terminée dans cette préparation.</p>:<ul className="weeklySuggestions">{workspace.recent.map(r=><li key={r.id}><strong>{r.topicTitle}</strong><small>{r.finishedAt&&formatDate(r.finishedAt)} · {r.status==="expired"?"Temps écoulé":"Terminée"}</small>{r.assessment?<p>{ORAL_CRITERIA.map(c=>c.title+" : "+levels[r.assessment![c.id]]).join(" · ")}</p>:<p>Auto-évaluation non renseignée.</p>}</li>)}</ul>}
-      <p>Les résultats déclarés ne changent ni tes QCM, ni ton diagnostic, ni ton planning.</p>
+      <p>Les résultats déclarés ne changent ni tes QCM, ni ton diagnostic, ni ton planning. Consigne la séance réalisée dans ton programme manuellement.</p>
     </section>}
   </main>;
 }

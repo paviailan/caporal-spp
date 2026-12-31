@@ -128,6 +128,23 @@ describe("candidate initial programme service", () => {
     expect(db.getApproved()).toBeNull();
     expect((await db.service.getProgram()).status).toBe(200);
   });
+
+  it("keeps oral slots pending until manual tracking and existing approved states until explicit decision",async()=>{
+    const db=fixture();
+    db.setPreparation({...preparation,weeklyAvailability:[{weekday:1,minutes:180},{weekday:3,minutes:180},{weekday:6,minutes:180}],weeklyTargetMinutes:480});
+    expect((await db.service.generateProposal({})).status).toBe(201);
+    const first=db.getProposed()!;
+    const oral=first.program.weeks.flatMap(w=>w.sessions).find(s=>s.type==="oral-practice")!;
+    expect(oral.oralTopicId).toBe("motivation");
+    expect(db.getApproved()).toBeNull();expect(db.sessionStates).toHaveLength(0);
+    expect((await db.service.decideProposal({programId:first.id,decision:"approve"})).status).toBe(200);
+    expect(db.sessionStates.find(s=>s.sessionId===oral.id)?.status).toBe("pending");
+    const previous=structuredClone(db.getApproved()),states=structuredClone(db.sessionStates);
+    expect((await db.service.generateProposal({targetExamDate:"2027-07-20"})).status).toBe(201);
+    expect(db.getApproved()).toEqual(previous);expect(db.sessionStates).toEqual(states);
+    expect((await db.service.decideProposal({programId:db.getProposed()!.id,decision:"reject"})).status).toBe(200);
+    expect(db.getApproved()).toEqual(previous);expect(db.sessionStates).toEqual(states);
+  });
   it("persists objective provenance only in a proposed plan and leaves approval explicit", async () => {
     const catalogue = getTrackPedagogicalCatalog(preparation.track);
     const objectives = catalogue.domains.flatMap(domain => domain.chapters.flatMap(chapter =>

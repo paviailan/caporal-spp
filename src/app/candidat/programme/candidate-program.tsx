@@ -2,9 +2,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { oralPracticeHref } from "@/planning/oral-practice";
 
 type ProgramStatus = "proposed" | "approved" | "rejected" | "archived";
-type ProgramSession = { id: string; date: string; title: string; type: string; chapterId?: string; durationMinutes: number; priority: number };
+type ProgramSession = { id: string; date: string; title: string; type: string; chapterId?: string; oralTopicId?: string; durationMinutes: number; priority: number };
 type ProgramWeek = { weekNumber: number; phase: string; startDate: string; endDate: string; plannedMinutes: number; availableMinutes: number; sessions: ProgramSession[] };
 type ProgramSnapshot = {
   track: "external-classic" | "external-spv";
@@ -138,7 +139,7 @@ export function CandidateProgram() {
     return <li key={session.id} className="programSessionRow">
       <span><strong>{formatDate(session.date)}</strong> · {session.title}<small>{sessionTypeLabels[session.type] || session.type}</small>
         {session.type==="learning" && session.chapterId && <small><Link href={"/candidat/apprendre?chapter="+encodeURIComponent(session.chapterId)}>Voir la fiche du chapitre</Link></small>}
-        {session.type==="oral-practice" && <small><Link href="/candidat/oral">Simulation guidée (auto-évaluation)</Link></small>}
+        {session.type==="oral-practice" && <small><Link href={oralPracticeHref(session.oralTopicId)}>Simulation guidée (auto-évaluation)</Link></small>}
         {session.type==="mock-exam" && <small>À réaliser sur un sujet externe. <Link href="/candidat/examens">Voir les entraînements disponibles</Link></small>}
         {state && <small className={"programSessionStatus " + state.status}>{sessionStatusLabels[state.status]}{state.actualDurationMinutes ? " · " + state.actualDurationMinutes + " min réalisées" : ""}</small>}</span>
       <b>{session.durationMinutes} min</b>
@@ -161,6 +162,8 @@ export function CandidateProgram() {
   }
   function renderProgram(record: CandidateProgramRecord, proposed: boolean) {
     const program = record.program;
+    const oralCount=program.weeks.reduce((sum,week)=>sum+week.sessions.filter(session=>session.type==="oral-practice").length,0);
+    const missedOral=program.unscheduledOralPracticeWeeks?.length??0;
     return (
       <section className="qcmCard candidateProgramCard" key={record.id}>
         <div className="candidateProgramHeading">
@@ -182,9 +185,10 @@ export function CandidateProgram() {
           <ul>{program.weeklyAdaptation.additions.map(item=><li key={item.sessionId}><strong>{formatDate(item.date)} : {item.title} ({item.minutes} min)</strong><p>{item.reason}</p>{item.replaces && <p><strong>Remplace :</strong> {item.replaces.title} ({item.replaces.minutes} min). {item.replaces.reason}</p>}</li>)}</ul>
           {proposed && <p>Si ton suivi ou tes résultats changent, l'adaptation doit être recalculée avant approbation.</p>}
         </div>}
+        {(oralCount>0||missedOral>0)&&<p className="onboardingHint">{oralCount} simulation(s) orale(s) planifiée(s){missedOral>0?" · "+missedOral+" créneau(x) oral(aux) non disponible(s)":""}. Elles utilisent uniquement les créneaux libres après le travail écrit ; elles n’indiquent pas la date réelle de ton entretien. La validation des séances reste manuelle.</p>}
         {program.warnings.length > 0 && <div className="candidateProgramWarnings"><strong>Points de vigilance</strong><ul>{program.warnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul></div>}
-        {(program.unscheduledChapterIds.length > 0 || program.unscheduledReviewChapterIds.length > 0 || program.unscheduledMockExamWeeks.length > 0) && (
-          <div className="candidateProgramWarnings"><strong>Éléments non planifiés</strong><p>{program.unscheduledChapterIds.length} chapitre(s), {program.unscheduledReviewChapterIds.length} révision(s), {program.unscheduledMockExamWeeks.length} examen(s) blanc(s).</p></div>
+        {(program.unscheduledChapterIds.length > 0 || program.unscheduledReviewChapterIds.length > 0 || program.unscheduledMockExamWeeks.length > 0 || missedOral>0) && (
+          <div className="candidateProgramWarnings"><strong>Éléments non planifiés</strong><p>{program.unscheduledChapterIds.length} chapitre(s), {program.unscheduledReviewChapterIds.length} révision(s), {program.unscheduledMockExamWeeks.length} examen(s) blanc(s), {missedOral} séance(s) orale(s).</p></div>
         )}
         <div className="candidateProgramWeeks">
           {program.weeks.map(week => (
@@ -250,7 +254,7 @@ export function CandidateProgram() {
             <section className="qcmCard candidateProgramGenerate">
               <p className="eyebrow">{data.approved ? "ÉVOLUTION DU PROGRAMME" : "PROCHAINE ÉTAPE"}</p>
               <h2>{data.approved ? "Faire une nouvelle proposition" : "Générer ton premier programme"}</h2>
-              <p>La génération est possible après un auto-positionnement complet. Une date cible est nécessaire pour construire les semaines jusqu'au concours.</p>
+              <p>La génération est possible après un auto-positionnement complet. Une date cible est nécessaire pour construire les semaines jusqu'au concours. Nous proposons jusqu’à trois entraînements oraux de 20 minutes, toutes les deux semaines en fin de période, seulement si le travail écrit laisse un créneau libre.</p>
               <label htmlFor="candidate-program-date">Date cible de ce programme</label>
               <input id="candidate-program-date" type="date" value={targetDate} min={new Date().toISOString().slice(0,10)} onChange={event => setTargetDate(event.target.value)}  />
               {data.targetExamDate && <p className="onboardingHint">Tu peux ajuster cette date avant chaque nouvelle proposition. La date de ton profil n’est pas modifiée.</p>}

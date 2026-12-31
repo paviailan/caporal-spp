@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { buildCandidateDiagnosticBlueprint } from "./candidate-diagnostic";
 import { buildCandidateInitialProgram, type ObjectiveDiagnosticEvidence } from "./candidate-initial-program";
-import { getTrackPedagogicalCatalog } from "./catalog";
+import { getProgramChapters, getTrackPedagogicalCatalog } from "./catalog";
+import { oralTopics } from "./oral-practice";
+import { generateInitialProgram } from "./program";
+import { createOfficialMockExamPolicy } from "./official-exam-policy";
 import type { CandidatePreparation } from "./candidate-account";
 import type { CandidateDiagnosticRecord } from "./candidate-diagnostic-service";
 
@@ -146,5 +149,44 @@ describe("candidate initial programme adapter", () => {
       preparation: shortPreparation, diagnostic: shortDiagnostic, responses, startDate: "2026-12-14", planVersion: 1
     });
     expect(result.mockExamPolicyIncluded).toBe(false);
+  });
+});
+
+describe("oral preparation in new candidate programmes",()=>{
+  it.each(["external-classic","external-spv"] as const)("adds only free-capacity oral slots, preserving all written sessions for %s",track=>{
+    const bp=buildCandidateDiagnosticBlueprint(track);
+    const answers=bp.domains.flatMap(d=>d.chapters.map(c=>({chapterId:c.id,level:"beginner" as const})));
+    const prep={...preparation,track,weeklyAvailability:[{weekday:1,minutes:180},{weekday:3,minutes:180},{weekday:5,minutes:180},{weekday:6,minutes:120}],weeklyTargetMinutes:600};
+    const startDate="2026-12-31";
+    const generated=buildCandidateInitialProgram({preparation:prep,diagnostic:{...diagnostic,track,catalogVersion:bp.catalogVersion},responses:answers,startDate,planVersion:1}).program;
+    const baseline=generateInitialProgram({track,startDate,examDate:prep.targetExamDate!,planVersion:1,availability:prep.weeklyAvailability,weeklyTargetMinutes:prep.weeklyTargetMinutes,chapters:getProgramChapters(track),selfAssessment:answers,mockExamPolicy:createOfficialMockExamPolicy(track,{firstWeekNumber:4,cadenceWeeks:4}).policy});
+    const all=generated.weeks.flatMap(w=>w.sessions),oral=all.filter(s=>s.type==="oral-practice");
+    expect(all.filter(s=>s.type!=="oral-practice")).toEqual(baseline.weeks.flatMap(w=>w.sessions));
+    expect(generated.unscheduledChapterIds).toEqual(baseline.unscheduledChapterIds);
+    expect(generated.unscheduledReviewChapterIds).toEqual(baseline.unscheduledReviewChapterIds);
+    expect(generated.unscheduledMockExamWeeks).toEqual(baseline.unscheduledMockExamWeeks);
+    expect(oral).toHaveLength(3);
+    expect(oral.map(s=>s.oralTopicId)).toEqual(oralTopics(track).map(t=>t.id));
+    const last=generated.weeks.filter(w=>w.startDate<prep.targetExamDate!).at(-1)!.weekNumber;
+    expect(oral.map(s=>s.weekNumber)).toEqual([last-4,last-2,last]);
+    expect(oral.every(s=>s.durationMinutes===20&&s.date<prep.targetExamDate!&&s.track===track)).toBe(true);
+    for(const week of generated.weeks){
+      expect(week.plannedMinutes).toBeLessThanOrEqual(week.availableMinutes);
+      expect(week.plannedMinutes).toBe(week.sessions.reduce((sum,s)=>sum+s.durationMinutes,0));
+      for(const date of new Set(week.sessions.map(s=>s.date))){
+        const day=new Date(date+"T00:00:00Z").getUTCDay();
+        const capacity=prep.weeklyAvailability.find(slot=>slot.weekday===day)?.minutes??0;
+        expect(week.sessions.filter(s=>s.date===date).reduce((sum,s)=>sum+s.durationMinutes,0)).toBeLessThanOrEqual(capacity);
+      }
+    }
+  });
+  it("reports missing oral time instead of displacing written work in a saturated short horizon",()=>{
+    const prep={...preparation,targetExamDate:"2027-01-04",weeklyAvailability:[{weekday:4,minutes:20}],weeklyTargetMinutes:20};
+    const result=buildCandidateInitialProgram({preparation:prep,diagnostic,responses,startDate:"2026-12-31",planVersion:1}).program;
+    const baseline=generateInitialProgram({track:prep.track,startDate:"2026-12-31",examDate:prep.targetExamDate,planVersion:1,availability:prep.weeklyAvailability,weeklyTargetMinutes:20,chapters:getProgramChapters(prep.track),selfAssessment:responses});
+    expect(result.weeks).toEqual(baseline.weeks);
+    expect(result.unscheduledOralPracticeWeeks).toEqual([1]);
+    expect(result.warnings.some(w=>w.includes("préparation orale"))).toBe(true);
+    expect(result.weeks.at(-1)?.availableMinutes).toBe(0);
   });
 });
