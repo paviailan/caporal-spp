@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { TimedPracticeWorkspace } from "@/planning/candidate-timed-practice";
+import { TimedPracticeCorrection } from "./timed-practice-correction";
+import { TimedPracticeHistory } from "./timed-practice-history";
 import type { TimedPracticeAction } from "@/auth/neon-candidate-timed-practice-repository";
 
 const endpoint = "/api/candidate/timed-practice";
@@ -62,11 +64,12 @@ export function CandidateTimedPractice() {
       {!workspace && !error && <p role="status">Chargement…</p>}
       {workspace && <><h2>Format réglementaire national</h2>
         <ul className="homeSessions">{workspace.availability.official.parts.map(p=><li key={p.title}><span>{p.title}</span><small>{p.durationMinutes} min · coefficient 1</small></li>)}</ul>
+        <p><a className="secondaryLink" href="#historique">Voir mon historique</a></p>
         <p><strong>Examen blanc complet : pas encore disponible.</strong> {workspace.availability.official.notice} Consulte les consignes de ton organisateur.</p>
         <p>{workspace.availability.official.sources.map(s=><span key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a><br/></span>)}</p>
       </>}
     </section>
-    {workspace && <section className="qcmCard objectiveDiagnostic">
+    {workspace && <section className="qcmCard objectiveDiagnostic" id="serie">
       <p className="eyebrow">ENTRAÎNEMENT NON OFFICIEL</p><h2>Série chronométrée</h2>
       <p>10 questions, 15 minutes. Pas de note officielle ni de modification automatique de ton programme. La correction est accessible uniquement après remise ou expiration.</p>
       {active && session && question ? <>
@@ -97,15 +100,7 @@ export function CandidateTimedPractice() {
           :<button type="button" className="primaryLink" disabled={busy||remaining===0} onClick={()=>setConfirmSubmit(true)}>Remettre ma série</button>}
         {remaining===0 && <p role="status">Temps écoulé. Récupération du bilan enregistré par le serveur…</p>}
       </>:<>
-        {result && <><div className="diagnosticReadinessSummary"><strong>{result.scoredQuestions?result.accuracyPercent+"%":"—"}</strong>
-          <span>{result.correctAnswers}/{result.scoredQuestions} bonnes réponses · {result.unansweredQuestions} sans réponse</span>
-          <small>{result.status==="expired"?"Temps écoulé":"Série remise"} · score pédagogique, pas une note de concours.</small>
-          {result.invalidatedQuestions>0 && <small>{result.invalidatedQuestions} question(s) neutralisée(s), hors score.</small>}</div>
-          <h3>Correction</h3>
-          <ul className="weeklySuggestions">{result.answers.map(q=><li key={q.questionId}><strong style={{whiteSpace:"pre-wrap"}}>{q.prompt}</strong>
-            <p>{q.status==="correct"?"Correct":q.status==="incorrect"?"Incorrect":q.status==="invalidated"?"Neutralisée":"Sans réponse"}</p>
-            <p>Ton choix : {q.options.find(o=>o.id===q.selectedOptionId)?.text ?? "Aucun"}</p>
-            {q.correctOptionId && <p>Réponse attendue : {q.options.find(o=>o.id===q.correctOptionId)?.text}</p>}<p>{q.explanation}</p></li>)}</ul></>}
+        {result && <TimedPracticeCorrection result={result}/>}
         {workspace.availability.practice.map(p=><div key={p.subject} className="qcmCard">
           <h3>{p.title}</h3><p>{p.publishedCount} question(s) publiée(s) · {p.available?"série disponible":"banque insuffisante"}</p>
           <ul className="homeSessions">{p.domains.map(d=><li key={d.id}><span>{d.title}</span><small>{d.publishedCount} publiée(s)</small></li>)}</ul>
@@ -113,5 +108,6 @@ export function CandidateTimedPractice() {
         </div>)}
       </>}
     </section>}
+    {workspace && <TimedPracticeHistory revision={workspace.availability.track+":"+(result?.sessionId??(active?"active":"none"))} active={active}/>}
   </main>;
 }

@@ -49,3 +49,30 @@ export function timedPracticeView(subject: TimedPracticeSubject, session: MockEx
   if (session.status !== "in-progress" && !result) throw new Error("Missing training correction");
   return { mode: "non-official-training", subject, session, progress, result, serverTime: now };
 }
+
+/** History is deliberately smaller than a correction, and only contains closed sessions. */
+export const TIMED_HISTORY_PAGE_SIZE = 10;
+export interface TimedPracticeHistoryEntry {
+  sessionId: string;
+  track: ExamTrack;
+  subject: TimedPracticeSubject;
+  status: "submitted" | "expired";
+  startedAt: string;
+  finalizedAt: string;
+  scorePercent: number | null;
+  correctAnswers: number;
+  scoredQuestions: number;
+  invalidatedQuestions: number;
+}
+export interface TimedPracticeHistoryPage {
+  entries: TimedPracticeHistoryEntry[];
+  nextCursor: string | null;
+}
+export interface TimedPracticeHistoryDetail {
+  entry: TimedPracticeHistoryEntry;
+  result: TimedPracticeResult;
+}
+
+export function timedPracticeSubjectLabel(track: ExamTrack, subject: TimedPracticeSubject): string {
+  return subject === "reading" ? "Compréhension de texte" : track === "external-classic" ? "Mathématiques" : "Compétences SPV";
+}

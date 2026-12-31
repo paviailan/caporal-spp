@@ -52,14 +52,14 @@ describe("non-official timed practice",()=>{
   });
   it("does not call storage without a valid authenticated user",async()=>{
     const workspace=vi.fn();
-    const service=createCandidateTimedPracticeService({authenticator:{getAuthenticatedUserId:async()=>null},repository:{workspace}});
+    const service=createCandidateTimedPracticeService({authenticator:{getAuthenticatedUserId:async()=>null},repository:{workspace,history:vi.fn(),historyDetail:vi.fn()}});
     expect((await service.getWorkspace()).status).toBe(401);
     expect((await service.performAction({action:"start",subject:"reading"})).status).toBe(401);
     expect(workspace).not.toHaveBeenCalled();
   });
   it("uses only the authenticated user and parses before storage",async()=>{
     const workspace=vi.fn(async()=>({availability:buildTimedPracticeAvailability("external-classic",{}),current:null}));
-    const service=createCandidateTimedPracticeService({authenticator:{getAuthenticatedUserId:async()=>uuid},repository:{workspace}});
+    const service=createCandidateTimedPracticeService({authenticator:{getAuthenticatedUserId:async()=>uuid},repository:{workspace,history:vi.fn(),historyDetail:vi.fn()}});
     expect((await service.performAction({action:"start",subject:"reading",candidateId:"other"})).status).toBe(400);
     expect(workspace).not.toHaveBeenCalled();
     expect((await service.performAction({action:"start",subject:"reading"})).status).toBe(200);

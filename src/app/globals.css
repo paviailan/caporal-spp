@@ -438,3 +438,8 @@ footer { border-top:1px solid var(--line); padding-top:22px; color:var(--muted);
 .weeklySuggestions li { display:grid; gap:7px; padding:13px; border:1px solid var(--line); border-radius:12px; }
 .weeklySuggestions small { color:var(--muted); }
 .weeklySuggestions li p { font-size:12px; }
+
+/* Training history remains readable without horizontal scrolling on a phone. */
+#historique .homeSessions li>div { min-width:0; flex:1 1 200px; display:grid; gap:4px; }
+#historique .homeSessions li>button { flex:0 0 auto; align-self:center; }
+.homeSessions li>span>small { display:block; margin-top:4px; }
