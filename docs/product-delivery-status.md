@@ -93,3 +93,6 @@ Deux étapes humaines, source puis pédagogie, décisions immuables par version.
 
 ### Moteur des examens complets (0023)
 Registre de publication privé (aucune activation), backend candidat, deux durées séparées, réponses multiples, expiration et résultat figé. Catalogue vide tant qu’aucun sujet original n’est réellement publié. Interface et publication administrative restent à construire.
+
+### Interface des sujets originaux
+Page candidat mobile, choix multiples avec confirmation serveur, chrono et reprise, dossier et navigation, remise explicite et historique corrigé fermé. Aucun sujet réel publié ; afficher les annales/séries en solution d'attente. La publication administrative reste à construire.

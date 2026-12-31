@@ -450,3 +450,25 @@ footer { border-top:1px solid var(--line); padding-top:22px; color:var(--muted);
 .lessonEditorForm legend { font-weight:800; padding:0 6px; }
 .lessonEditorForm label { min-width:0; }
 .lessonEditorForm textarea { width:100%; min-width:0; min-height:70px; padding:10px; border:1px solid var(--line); border-radius:9px; font:inherit; resize:vertical; }
+
+/* Original full mock player: keep long documents and mobile choice navigation readable. */
+.fullMockShell { display:grid; gap:16px; }
+.fullMockShell .qcmCard { min-width:0; overflow-wrap:anywhere; }
+.fullMockShell h3,.fullMockShell h4 { margin:0; }
+.fullMockLinks { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.fullMockText { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.55; }
+.fullMockTimer { display:grid; gap:6px; position:sticky; top:0; z-index:2; padding:12px; border:1px solid var(--line); border-radius:12px; background:white; }
+.fullMockTimer strong { font-size:clamp(24px,6vw,36px); font-variant-numeric:tabular-nums; }
+.fullMockTimer small { color:var(--muted); }
+.fullMockTimer progress { width:100%; accent-color:var(--accent); }
+.fullMockDossier,.fullMockResultQuestion { min-width:0; border:1px solid var(--line); border-radius:12px; padding:12px; }
+.fullMockDossier summary,.fullMockResultQuestion summary { cursor:pointer; font-weight:800; }
+.fullMockDossier article { padding-top:14px; display:grid; gap:8px; }
+.fullMockResultQuestion p,.fullMockResultQuestion ul { margin:10px 0 0; }
+.fullMockQuestionNav { display:grid; grid-template-columns:repeat(auto-fit,minmax(45px,1fr)); gap:6px; }
+.fullMockQuestionNav button { min-height:44px; border:1px solid var(--line); border-radius:9px; background:white; color:var(--ink); font:inherit; font-weight:700; cursor:pointer; }
+.fullMockQuestionNav button.answered { background:#edf5e9; border-color:#5a8650; }
+.fullMockQuestionNav button[aria-current="step"] { outline:2px solid var(--accent); outline-offset:1px; }
+.fullMockOptions .qcmOption { min-height:52px; overflow-wrap:anywhere; }
+.fullMockCheck { margin-left:auto; }
+.fullMockHistory>div { display:grid; gap:4px; min-width:0; flex:1 1 190px; }

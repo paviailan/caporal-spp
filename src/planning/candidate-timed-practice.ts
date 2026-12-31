@@ -17,7 +17,7 @@ export function buildTimedPracticeAvailability(track: ExamTrack, counts: Record<
       available: false as const,
       parts: policy.parts.map(({ title, durationMinutes }) => ({ title, durationMinutes })),
       sources: policy.sources.map(({ title, url }) => ({ title, url })),
-      notice: "Les annales authentiques sont consultables à part, avec un chronomètre personnel. L'examen interactif corrigé et son barème ne sont pas validés. Les questions ci-dessous restent une banque pédagogique."
+      notice: "Les annales authentiques sont consultables à part avec un chronomètre personnel. Les sujets blancs originaux complets sont disponibles seulement après publication. Cette banque propose des séries pédagogiques de 15 minutes, pas une note officielle."
     },
     practice: (["reading", "specialty"] as const).map((subject, index) => {
       const domains = catalog.domains.filter(d => (d.id === "text-document") === (subject === "reading"))
