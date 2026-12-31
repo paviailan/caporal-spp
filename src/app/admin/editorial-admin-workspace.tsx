@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { buildEditorialCoverage } from "@/planning/editorial-coverage";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 type Role = "candidate" | "editor" | "expert_validator" | "admin";
@@ -60,6 +61,7 @@ export function EditorialAdminWorkspace() {
   const [questions,setQuestions] = useState<QuestionRow[]>([]);
   const [reports,setReports] = useState<Report[]>([]);
   const [questionTotal,setQuestionTotal] = useState(0);
+  const [coverage,setCoverage] = useState<ReturnType<typeof buildEditorialCoverage>>([]);
   const [reportTotal,setReportTotal] = useState(0);
   const [questionOffset,setQuestionOffset] = useState(0);
   const [reportOffset,setReportOffset] = useState(0);
@@ -95,11 +97,12 @@ export function EditorialAdminWorkspace() {
     params.set("limit","50");
     params.set("offset",String(questionOffset));
     const [questionPayload,reportPayload] = await Promise.all([
-      readJson<{data:{items:QuestionRow[];total:number}}>(await fetch("/api/admin/questions?"+params.toString(),{cache:"no-store"})),
+      readJson<{data:{items:QuestionRow[];total:number;coverage:ReturnType<typeof buildEditorialCoverage>}}>(await fetch("/api/admin/questions?"+params.toString(),{cache:"no-store"})),
       readJson<{data:{items:Report[];total:number}}>(await fetch("/api/admin/question-reports?"+new URLSearchParams({limit:"50",offset:String(reportOffset),...(reportStatus!=="all"?{status:reportStatus}:{})}).toString(),{cache:"no-store"}))
     ]);
     setQuestions(questionPayload.data.items);
     setQuestionTotal(questionPayload.data.total);
+    setCoverage(questionPayload.data.coverage ?? []);
     setReports(reportPayload.data.items);
     setReportTotal(reportPayload.data.total);
     if (selectedId && !questionPayload.data.items.some(item=>item.id===selectedId)) setSelectedId("");
@@ -239,6 +242,22 @@ export function EditorialAdminWorkspace() {
       <p style={{maxWidth:760,color:"#77766d",fontSize:13,lineHeight:1.6}}>Examine les questions, contrôle les sources et valide chaque version avant publication. Les permissions sont contrôlées côté serveur à chaque action.</p>
     </section>
     {(error||notice)&&<div role="status" style={{...panelStyle,marginBottom:16,borderColor:error?"#e6b5ad":"#d6e5cf",background:error?"#fff4f1":"#f2f7ef",color:error?"#8e3028":"#3f6236"}}>{error||notice}</div>}
+    {coverage.length > 0 && <section style={{...panelStyle,marginBottom:18}}>
+      <h2 style={{fontSize:19,margin:"0 0 6px"}}>Couverture pédagogique</h2>
+      <p style={{fontSize:12,color:"#77766d"}}>Un objectif compte une seule fois. Seuls les objectifs avec une question publiée alimentent le diagnostic ; un brouillon n'est pas une validation. Les chiffres couvrent toute la voie, indépendamment du filtre de statut et de la pagination.</p>
+      {coverage.map(item=><div key={item.track} style={{marginTop:16}}>
+        <h3 style={{fontSize:15}}>{trackLabels[item.track]} · {item.published}/{item.total} objectifs publiés</h3>
+        <progress value={item.published} max={item.total} aria-label={"Objectifs publiés : "+trackLabels[item.track]} style={{width:"100%",accentColor:"#426b39"}} />
+        <p style={{fontSize:12}}>{item.pendingOnly} à valider · {item.missing} sans question active</p>
+        {item.domains.map(domain=><details key={domain.id} style={{borderTop:"1px solid #eee9df",padding:"9px 0"}}>
+          <summary style={{cursor:"pointer",fontSize:12,fontWeight:700}}>{domain.title} · {domain.published}/{domain.total} publiés · {domain.pendingOnly} à valider · {domain.missing} manquants</summary>
+          {domain.chapters.map(chapter=><div key={chapter.id} style={{margin:"12px 0 4px 12px"}}>
+            <strong style={{fontSize:12}}>{chapter.title}</strong>
+            <ul style={{fontSize:11,lineHeight:1.55,paddingLeft:20,margin:"5px 0"}}>{chapter.objectives.map(objective=><li key={objective.id}>{objective.title} : {objective.published>0?`${objective.published} publiée(s)`:objective.inReview>0?`${objective.inReview} à valider`:"à rédiger"}</li>)}</ul>
+          </div>)}
+        </details>)}
+      </div>)}
+    </section>}
     <section style={{...panelStyle,marginBottom:18}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
         <div><h2 style={{fontSize:19,margin:"0 0 5px"}}>Banque de questions</h2><p style={{fontSize:11,color:"#77766d",margin:0}}>{questionTotal===0?"Aucune question":`Questions ${questionOffset+1} à ${questionOffset+questions.length} sur ${questionTotal}`}</p></div>

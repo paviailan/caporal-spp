@@ -13,5 +13,5 @@ export async function GET(request: Request): Promise<Response> {
     limit: url.searchParams.get("limit") ?? undefined,
     offset: url.searchParams.get("offset") ?? undefined
   });
-  return Response.json(result.body, { status: result.status });
+  return Response.json(result.body, { status: result.status, headers:{"Cache-Control":"private, no-store"} });
 }

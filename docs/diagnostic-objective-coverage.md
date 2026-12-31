@@ -27,3 +27,23 @@ Cette règle est une règle de qualité éditoriale interne. Elle n'est ni une e
 ## Limites
 
 Le seuil d'une question publiée par objectif est un garde-fou éditorial interne, pas une validation psychométrique. L'écran mesure la disponibilité de la banque ; il ne lance pas encore le diagnostic interactif objectif. Aucun contenu n'est automatiquement publié.
+
+## Pilotage éditorial — 31 décembre 2026
+
+La banque éditoriale réelle (/admin) affiche par voie, domaine, chapitre et objectif :
+- couverture publiée (version courante) ;
+- objectifs non publiés avec au moins une question active en préparation ;
+- objectifs sans question active.
+
+Ces chiffres sont indépendants du filtre de statut et de la pagination. Les versions retirées ou historiques ne contribuent pas à la couverture. L'API est réservée aux rôles éditoriaux ; une question en préparation ne rend pas le diagnostic disponible.
+
+Le lot SAP contient 30 questions originales, une par objectif des quinze chapitres, fondées sur les [références techniques nationales PSE de juillet 2026](https://www.securite-civile.interieur.gouv.fr/sites/securitecivile/files/medias/documents/2026-07/References-techniques-nationales-PSE_juillet-2026.pdf), avec la fiche et la page exactes. Avec les 12 brouillons de culture administrative existants, 42 brouillons couvrent 36 objectifs SPV. Importés **uniquement en base Preview isolée**, ils restent au statut brouillon, sans aucune validation préremplie. La couverture candidate ne change pas (15 objectifs publiés sur 91). Les 40 autres objectifs (incendie, opérations diverses, techniques opérationnelles) constituent le chantier suivant. Les questions opérationnelles et sanitaires doivent être relues et approuvées par un expert qualifié avant toute publication.
+
+Export reproductible hors ligne des brouillons :
+
+```sh
+npx tsc --module commonjs --moduleResolution node --target ES2022 --skipLibCheck --esModuleInterop --outDir /tmp/spp-draft-build scripts/export-spv-drafts.ts
+node /tmp/spp-draft-build/scripts/export-spv-drafts.js > /tmp/spv-draft-import.json
+```
+
+Le fichier contient `text` (requête SQL paramétrée) et `values` (JSON). Exécuter explicitement dans une transaction sur la seule base de prévisualisation choisie. L'import vérifie la structure et les liens au catalogue avant l'export, insère les versions/options/sources ensemble, ne crée aucune revue et ne met jamais à jour une clé stable déjà présente. Les clés existantes ne sont pas écrasées, y compris si elles ont été validées ou modifiées depuis un précédent import. Aucun déploiement ne lance automatiquement cet import ; aucune écriture en production n'est autorisée par cet export.

@@ -2,6 +2,7 @@ import type { Pool } from "pg";
 import type { ServerAuthProvider } from "../planning/server-auth";
 import { createServerAuthContext } from "../planning/server-auth";
 import { authorizeEditorialAction, type EditorialRole } from "../planning/editorial-authorization";
+import { buildEditorialCoverage, type ObjectiveQuestionCounts } from "../planning/editorial-coverage";
 import { getTrackPedagogicalCatalog } from "../planning/catalog";
 import { createNeonEditorialReportRepository } from "./neon-editorial-report-repository";
 import type { EditorialQcmServiceResponse } from "../planning/editorial-qcm-service";
@@ -76,7 +77,7 @@ export function createNeonEditorialAdminService(pool: Pool, authProvider: Server
           action: "question-reports.read"
         });
         const values = [status ? status.replaceAll("-", "_") : null, track ?? null, limit, offset];
-        const [items, count] = await Promise.all([
+        const [items, count, coverageCounts] = await Promise.all([
           client.query(
             `select id, track_id, domain_id, chapter_id, status, current_version, updated_at
                from app_private.questions
@@ -91,8 +92,23 @@ export function createNeonEditorialAdminService(pool: Pool, authProvider: Server
               where ($1::text is null or status = $1)
                 and ($2::text is null or track_id = $2)`,
             values.slice(0, 2)
+          ),
+          client.query(
+            `select q.track_id,q.learning_objective_id,
+                count(*) filter (where q.status='published')::int as published,
+                count(*) filter (where q.status in ('draft','source_check','pedagogical_review','expert_validation'))::int as in_review
+              from app_private.questions q
+              join app_private.question_versions v on v.question_id=q.id and v.version=q.current_version
+              where ($1::text is null or q.track_id=$1)
+              group by q.track_id,q.learning_objective_id`,
+            [track ?? null]
           )
         ]);
+        const coverage = buildEditorialCoverage(track ? [track as typeof TRACKS[number]] : TRACKS,
+          coverageCounts.rows.map((row:Record<string,unknown>):ObjectiveQuestionCounts=>({
+            track:String(row.track_id) as typeof TRACKS[number],objectiveId:String(row.learning_objective_id),
+            published:Number(row.published),inReview:Number(row.in_review)
+          })));
         await client.query("commit");
         return {
           items: items.rows.map((row: Record<string, unknown>) => ({
@@ -105,6 +121,7 @@ export function createNeonEditorialAdminService(pool: Pool, authProvider: Server
             updatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : new Date(String(row.updated_at)).toISOString()
           })),
           total: Number(count.rows[0]?.total ?? 0),
+          coverage,
           limit,
           offset
         };
