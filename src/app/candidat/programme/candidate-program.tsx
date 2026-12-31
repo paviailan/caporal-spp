@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { oralPracticeHref } from "@/planning/oral-practice";
 
 type ProgramStatus = "proposed" | "approved" | "rejected" | "archived";
-type ProgramSession = { id: string; date: string; title: string; type: string; chapterId?: string; oralTopicId?: string; durationMinutes: number; priority: number };
+type ProgramSession = { id: string; date: string; title: string; type: string; chapterId?: string; oralTopicId?: string; examPartId?: string; durationMinutes: number; priority: number };
 type ProgramWeek = { weekNumber: number; phase: string; startDate: string; endDate: string; plannedMinutes: number; availableMinutes: number; sessions: ProgramSession[] };
 type ProgramSnapshot = {
   track: "external-classic" | "external-spv";
@@ -140,7 +140,7 @@ export function CandidateProgram() {
       <span><strong>{formatDate(session.date)}</strong> · {session.title}<small>{sessionTypeLabels[session.type] || session.type}</small>
         {session.type==="learning" && session.chapterId && <small><Link href={"/candidat/apprendre?chapter="+encodeURIComponent(session.chapterId)}>Voir la fiche du chapitre</Link></small>}
         {session.type==="oral-practice" && <small><Link href={oralPracticeHref(session.oralTopicId)}>Simulation guidée (auto-évaluation)</Link></small>}
-        {session.type==="mock-exam" && <small>À réaliser sur un sujet externe. <Link href="/candidat/examens">Voir les entraînements disponibles</Link></small>}
+        {session.type==="mock-exam" && <small>À réaliser sur un sujet externe. <Link href={"/candidat/annales"+(session.examPartId==="text-document-qcm"?"?part=reading":session.examPartId==="maths-qcm"?"?part=maths":session.examPartId==="spv-competencies-qcm"?"?part=spv":"")}>Ouvrir les annales officielles</Link></small>}
         {state && <small className={"programSessionStatus " + state.status}>{sessionStatusLabels[state.status]}{state.actualDurationMinutes ? " · " + state.actualDurationMinutes + " min réalisées" : ""}</small>}</span>
       <b>{session.durationMinutes} min</b>
       {editable && <div className="programSessionControls">
@@ -213,7 +213,7 @@ export function CandidateProgram() {
         <p className="eyebrow">ESPACE CANDIDAT · PLANIFICATION</p>
         <h1>Ton programme de préparation.</h1>
         <p>Une proposition construite à partir de ta voie, de tes disponibilités et de ton auto-positionnement. Tu gardes la décision finale.</p>
-        <p>Les examens blancs planifiés sont à réaliser sur sujet externe tant que les sujets complets ne sont pas disponibles ici. Les séries de 15 minutes sont des entraînements distincts : elles ne valident pas ces séances. <Link href="/candidat/examens">Examens blancs et entraînements</Link>. Pour l’entretien, <Link href="/candidat/oral">préparation orale guidée</Link>. Le <Link href="/candidat/physique">suivi physique facultatif</Link> reste indépendant du programme écrit.</p>
+        <p>Les examens blancs planifiés peuvent être réalisés sur les annales officielles avec un chronomètre indépendant ; aucune correction automatique ni validation du planning. Les séries de 15 minutes sont des entraînements distincts : elles ne valident pas ces séances. <Link href="/candidat/examens">Examens blancs et entraînements</Link>. Pour l’entretien, <Link href="/candidat/oral">préparation orale guidée</Link>. Le <Link href="/candidat/physique">suivi physique facultatif</Link> reste indépendant du programme écrit.</p>
         {data && <p className="diagnosticTrack">{data.track === "external-classic" ? "Concours externe classique" : "Concours externe réservé aux SPV"}</p>}
       </section>
       {loading ? <section className="qcmCard"><p>Chargement de ton programme…</p></section> : error && !data ? <section className="qcmCard"><p className="authError" role="alert">{error}</p><Link className="secondaryLink" href="/candidat/diagnostic">Revenir au diagnostic</Link></section> : data && (

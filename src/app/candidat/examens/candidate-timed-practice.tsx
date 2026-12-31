@@ -65,7 +65,8 @@ export function CandidateTimedPractice() {
       {workspace && <><h2>Format réglementaire national</h2>
         <ul className="homeSessions">{workspace.availability.official.parts.map(p=><li key={p.title}><span>{p.title}</span><small>{p.durationMinutes} min · coefficient 1</small></li>)}</ul>
         <p><a className="secondaryLink" href="#historique">Voir mon historique</a></p>
-        <p><strong>Examen blanc complet : pas encore disponible.</strong> {workspace.availability.official.notice} Consulte les consignes de ton organisateur.</p>
+        <p><strong>Examen blanc interactif corrigé : pas encore disponible.</strong> {workspace.availability.official.notice} Consulte les consignes de ton organisateur.</p>
+        <p><Link className="primaryLink" href="/candidat/annales">Annales officielles et entraînement de 60 min</Link></p>
         <p>{workspace.availability.official.sources.map(s=><span key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a><br/></span>)}</p>
       </>}
     </section>

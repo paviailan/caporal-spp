@@ -17,7 +17,7 @@ export function buildTimedPracticeAvailability(track: ExamTrack, counts: Record<
       available: false as const,
       parts: policy.parts.map(({ title, durationMinutes }) => ({ title, durationMinutes })),
       sources: policy.sources.map(({ title, url }) => ({ title, url })),
-      notice: "Les sujets complets et le barème de l'organisateur ne sont pas encore validés. Les questions ci-dessous sont une banque pédagogique, pas des sujets d'examen."
+      notice: "Les annales authentiques sont consultables à part, avec un chronomètre personnel. L'examen interactif corrigé et son barème ne sont pas validés. Les questions ci-dessous restent une banque pédagogique."
     },
     practice: (["reading", "specialty"] as const).map((subject, index) => {
       const domains = catalog.domains.filter(d => (d.id === "text-document") === (subject === "reading"))
