@@ -208,7 +208,7 @@ export function CandidateProgram() {
         <p className="eyebrow">ESPACE CANDIDAT · PLANIFICATION</p>
         <h1>Ton programme de préparation.</h1>
         <p>Une proposition construite à partir de ta voie, de tes disponibilités et de ton auto-positionnement. Tu gardes la décision finale.</p>
-        <p>Les examens blancs planifiés sont à réaliser sur sujet externe tant que les sujets complets ne sont pas disponibles ici. Les séries de 15 minutes sont des entraînements distincts : elles ne valident pas ces séances. <Link href="/candidat/examens">Examens blancs et entraînements</Link>. Pour l’entretien, <Link href="/candidat/oral">préparation orale guidée</Link>.</p>
+        <p>Les examens blancs planifiés sont à réaliser sur sujet externe tant que les sujets complets ne sont pas disponibles ici. Les séries de 15 minutes sont des entraînements distincts : elles ne valident pas ces séances. <Link href="/candidat/examens">Examens blancs et entraînements</Link>. Pour l’entretien, <Link href="/candidat/oral">préparation orale guidée</Link>. Le <Link href="/candidat/physique">suivi physique facultatif</Link> reste indépendant du programme écrit.</p>
         {data && <p className="diagnosticTrack">{data.track === "external-classic" ? "Concours externe classique" : "Concours externe réservé aux SPV"}</p>}
       </section>
       {loading ? <section className="qcmCard"><p>Chargement de ton programme…</p></section> : error && !data ? <section className="qcmCard"><p className="authError" role="alert">{error}</p><Link className="secondaryLink" href="/candidat/diagnostic">Revenir au diagnostic</Link></section> : data && (

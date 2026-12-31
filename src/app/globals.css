@@ -443,3 +443,5 @@ footer { border-top:1px solid var(--line); padding-top:22px; color:var(--muted);
 #historique .homeSessions li>div { min-width:0; flex:1 1 200px; display:grid; gap:4px; }
 #historique .homeSessions li>button { flex:0 0 auto; align-self:center; }
 .homeSessions li>span>small { display:block; margin-top:4px; }
+.candidateProgramStats>div { min-width:0; }
+.candidateProgramStats>div>strong { overflow-wrap:anywhere; }

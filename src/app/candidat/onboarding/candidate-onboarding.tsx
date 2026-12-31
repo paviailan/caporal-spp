@@ -113,7 +113,7 @@ export function CandidateOnboarding() {
               </select>
               <span className="onboardingHint">Disponibilité déclarée : {totalAvailability} minutes par semaine.</span>
             </label>
-            <label className="onboardingChoice"><input type="checkbox" checked={physical} onChange={event => setPhysical(event.target.checked)} /> Je souhaite prévoir la préparation physique dans mon parcours (module non disponible pour le moment).</label>
+            <label className="onboardingChoice"><input type="checkbox" checked={physical} onChange={event => setPhysical(event.target.checked)} /> Je souhaite activer le suivi physique facultatif (indépendant du planning de révision).</label>
             {error && <p className="authError" role="alert">{error}</p>}
             <button className="primaryLink authSubmit" type="submit" disabled={busy || loading || selectedDays.length === 0 || weeklyTarget > totalAvailability}>
               {busy ? "Enregistrement…" : "Enregistrer ma préparation"}
