@@ -1,0 +1,12 @@
+import {describe,it,expect,vi} from "vitest";
+import {createFeedbackSessionProvider} from "./feedback-admin-session";
+import {parseFeedbackDatabaseUrl} from "./feedback-admin-environment";
+import {createNeonFeedbackAdminRepository} from "./neon-feedback-admin-repository";
+const id="10000000-0000-4000-8000-000000000001", token="synthetic-session-proof-token";
+const candidate="postgresql://caporal_rehearsal_candidate:x@ep-isolated-pooler.example.neon.tech/neondb?sslmode=require";
+const feedback="postgresql://caporal_rehearsal_feedback:x@ep-isolated-pooler.example.neon.tech/neondb?sslmode=require";
+describe("separate feedback database capability",()=>{
+ it("requires same isolated DB and different dedicated role, no fallback",()=>{expect(parseFeedbackDatabaseUrl(feedback,candidate)).toBe(feedback);for(const invalid of [undefined,candidate,feedback.replace("neondb","otherdb"),feedback.replace("ep-isolated","ep-prod"),feedback.replace("sslmode=require","sslmode=disable"),feedback.replace("caporal_rehearsal_feedback","owner")])expect(()=>parseFeedbackDatabaseUrl(invalid,candidate)).toThrow()});
+ it("gets token only from validated Better Auth session",async()=>{const headers=new Headers({cookie:"untrusted"});const getSession=vi.fn(async():Promise<unknown>=>({user:{id},session:{userId:id,token}}));const provider=createFeedbackSessionProvider({api:{getSession}},async()=>headers);expect(await provider.getVerifiedSessionToken()).toBe(token);expect(getSession).toHaveBeenCalledWith({headers});getSession.mockResolvedValueOnce(null);expect(await provider.getVerifiedSessionToken()).toBeNull();getSession.mockResolvedValueOnce({user:{id},session:{userId:"other",token}});await expect(provider.getVerifiedSessionToken()).rejects.toThrow()});
+ it("calls fixed parameterized functions only and sanitizes database failures",async()=>{const query=vi.fn(async()=>({rows:[{id,duplicate:false}],rowCount:1})),release=vi.fn();const repo=createNeonFeedbackAdminRepository({connect:async()=>({query,release})});expect(await repo.resolve(token,"classic",id,"note")).toEqual({id,duplicate:false});expect(query).toHaveBeenCalledWith("select id,duplicate from app_private.feedback_admin_resolve($1::text,$2::text,$3::uuid,$4::text)",[token,"classic",id,"note"]);query.mockRejectedValueOnce(Object.assign(new Error(`leak ${token}`),{code:"42501"}));await expect(repo.queue(token,"all",0)).rejects.toMatchObject({status:403});expect(release).toHaveBeenCalledTimes(2)});
+});

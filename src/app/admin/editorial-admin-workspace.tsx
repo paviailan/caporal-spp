@@ -276,6 +276,7 @@ export function EditorialAdminWorkspace() {
       <p style={{color:"#9e0b24",fontWeight:800}}>ACCÈS REFUSÉ</p>
       <h1 style={{fontSize:32,margin:"8px 0"}}>Espace éditorial</h1>
       <p>{accessError}</p>
+      <p><Link href="/admin/signalements-contenus" style={{color:"#9e0b24",fontWeight:700}}>Accéder au traitement sécurisé des signalements</Link></p>
       <p><Link href="/connexion" style={{color:"#9e0b24",fontWeight:700}}>Se connecter</Link> avec un compte éditeur, expert-validateur ou administrateur.</p>
     </section>
   </main>;
@@ -286,7 +287,7 @@ export function EditorialAdminWorkspace() {
         <p style={{fontSize:11,color:"#77766d",margin:"8px 0 0"}}>ESPACE ÉDITORIAL · DONNÉES CONNECTÉES</p></div>
       <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
         {roles.filter(role=>role!=="candidate").map(role=><span key={role} style={{padding:"6px 9px",borderRadius:99,background:"#f5f0e5",fontSize:10,fontWeight:800}}>{role==="expert_validator"?"EXPERT-VALIDATEUR":role.toUpperCase()}</span>)}
-        <Link href="/admin/signalements-contenus" style={{fontSize:12,color:"#9e0b24",fontWeight:800}}>Signalements fiches et examens</Link>
+        <Link href="/admin/signalements-contenus" style={{fontSize:12,color:"#9e0b24",fontWeight:800}}>Tous les signalements (traitement sécurisé)</Link>
         <Link href="/admin/fiches" style={{fontSize:12,color:"#9e0b24",fontWeight:800}}>Fiches de cours</Link>
         <Link href="/admin/sujets-blancs" style={{fontSize:12,color:"#9e0b24",fontWeight:800}}>Sujets blancs à relire</Link>
       </div>
