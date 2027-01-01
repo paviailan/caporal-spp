@@ -90,7 +90,7 @@ export function CandidateProgram() {
         method: "POST", body: JSON.stringify(weekly ? { mode: "weekly" } : targetDate ? { targetExamDate: targetDate } : {})
       });
       setData(previous => previous ? {
-        ...previous, targetExamDate: result.program.targetExamDate, diagnosticCompleted: true,
+        ...previous, diagnosticCompleted: true,
         proposed: result.program,
         history: [result.program, ...previous.history]
       } : previous);
@@ -109,12 +109,14 @@ export function CandidateProgram() {
       setData(previous => previous ? {
         ...previous,
         proposed: null,
+        targetExamDate: decision === "approve" ? updated.targetExamDate : previous.targetExamDate,
         approved: decision === "approve" ? updated : previous.approved,
         sessionStates: result.sessionStates,
         history: previous.history.map(item => item.id === updated.id ? updated : item).map(item =>
           decision === "approve" && previous.approved?.id === item.id ? { ...item, status: "archived" as const } : item
         )
       } : previous);
+      setTargetDate(decision === "approve" ? updated.targetExamDate : data.approved?.targetExamDate ?? data.targetExamDate ?? "");
       setNotice(decision === "approve" ? "Programme approuvé : il devient ton programme actif." : "Proposition refusée. Ton programme actif, s'il existe, n'a pas été modifié.");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible d'enregistrer ta décision."); }
     finally { setBusy(false); }
@@ -259,7 +261,7 @@ export function CandidateProgram() {
               <label htmlFor="candidate-program-date">Date cible de ce programme</label>
               <input id="candidate-program-date" type="date" value={targetDate} min={new Date().toISOString().slice(0,10)} onChange={event => setTargetDate(event.target.value)}  />
               <CompetitionDateNotice selected={targetDate} onSelect={setTargetDate} disabled={busy}/>
-              {data.targetExamDate && <p className="onboardingHint">Tu peux ajuster cette date avant chaque nouvelle proposition. La date de ton profil n’est pas modifiée.</p>}
+              {data.targetExamDate && <p className="onboardingHint">Tu peux modifier cette date avant chaque proposition. La date cible active change uniquement après approbation.</p>}
               <button className="primaryLink" type="button" disabled={busy || !targetDate} onClick={() => void generate()}>{busy ? "Génération…" : "Générer une proposition"}</button>
             </section>
           )}

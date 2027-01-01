@@ -210,6 +210,29 @@ describe("candidate initial programme service", () => {
     expect(db.getApproved()?.id).toBe(first.id);
     expect(db.history.find(item => item.id === second.id)?.status).toBe("rejected");
   });
+  it("keeps the approved exam date across new proposals, rejection and subsequent default generation", async () => {
+    const db = fixture();
+    const activeDate = async () => (await db.service.getProgram()).body as { data: { targetExamDate: string | null } };
+    await db.service.generateProposal({ targetExamDate: "2027-11-25" });
+    expect((await activeDate()).data.targetExamDate).toBe("2027-06-20"); // original preparation; proposal not active
+    await db.service.decideProposal({ programId: db.getProposed()!.id, decision: "approve" });
+    expect((await activeDate()).data.targetExamDate).toBe("2027-11-25");
+    await db.service.generateProposal({ targetExamDate: "2027-10-10" });
+    expect(db.getProposed()?.targetExamDate).toBe("2027-10-10");
+    expect((await activeDate()).data.targetExamDate).toBe("2027-11-25");
+    await db.service.decideProposal({ programId: db.getProposed()!.id, decision: "reject" });
+    expect((await activeDate()).data.targetExamDate).toBe("2027-11-25");
+    expect((await db.service.generateProposal({})).status).toBe(201);
+    expect(db.getProposed()?.targetExamDate).toBe("2027-11-25");
+  });
+  it("does not silently reuse the date of a rejected first proposal when no preparation date was chosen", async () => {
+    const db = fixture();
+    db.setPreparation({ ...preparation, targetExamDate: undefined });
+    expect((await db.service.generateProposal({ targetExamDate: "2027-11-25" })).status).toBe(201);
+    await db.service.decideProposal({ programId: db.getProposed()!.id, decision: "reject" });
+    expect((await db.service.getProgram()).body).toMatchObject({ data: { targetExamDate: null } });
+    expect((await db.service.generateProposal({})).status).toBe(409);
+  });
   it("creates pending execution states only after explicit approval", async () => {
     const db = fixture();
     await db.service.generateProposal({});

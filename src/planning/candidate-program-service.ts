@@ -121,7 +121,7 @@ export function createCandidateProgramService(input: {
           return {
             track: preparation.track,
             preparationId: preparation.id,
-            targetExamDate: history[0]?.targetExamDate ?? preparation.targetExamDate ?? null,
+            targetExamDate: approved?.targetExamDate ?? preparation.targetExamDate ?? null,
             diagnosticCompleted: completedDiagnostic !== null,
             proposed,
             approved,
@@ -183,8 +183,10 @@ export function createCandidateProgramService(input: {
             await transaction.insertProgram(program);
             return {program,mockExamPolicyIncluded: false};
           }
-          const history = await transaction.listProgramHistory(preparation.id);
-          const targetExamDate = (record.targetExamDate as string | undefined) ?? preparation.targetExamDate ?? history[0]?.targetExamDate;
+          const approved = await transaction.getApprovedProgram(preparation.id);
+          // A refused or pending proposal is not the active date. Reuse an approved
+          // date before the initial preparation default; only the request can override it.
+          const targetExamDate = (record.targetExamDate as string | undefined) ?? approved?.targetExamDate ?? preparation.targetExamDate;
           if (!targetExamDate) throw new Error("A target exam date is required before generating a programme");
           if (targetExamDate <= startDate) throw new Error("targetExamDate must be after the programme start date");
           const diagnostic = await transaction.getLatestCompletedDiagnostic(preparation.id);

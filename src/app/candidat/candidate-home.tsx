@@ -65,6 +65,7 @@ export function CandidateHome() {
     return () => { active = false; };
   }, [router]);
   const preparation = account?.activePreparation;
+  const activeTargetDate = program?.approved?.targetExamDate ?? preparation?.targetExamDate;
   const today = localDate();
   const states = program?.sessionStates ?? [];
   const oralTopicsBySession=new Map(program?.approved?.program.weeks.flatMap(week=>week.sessions.filter(session=>session.type==="oral-practice").map(session=>[session.id,session.oralTopicId] as const))??[]);
@@ -83,7 +84,7 @@ export function CandidateHome() {
     <section className="qcmIntro">
       <p className="eyebrow">MON ESPACE CANDIDAT</p>
       <h1>Bonjour{account?.profile?.displayName ? " " + account.profile.displayName : ""}.</h1>
-      {preparation && <p>{preparation.track === "external-classic" ? "Concours externe classique" : "Concours externe réservé aux SPV"}{preparation.targetExamDate ? " · Date cible : " + new Date(preparation.targetExamDate + "T12:00:00").toLocaleDateString("fr-FR") : ""}</p>}
+      {preparation && <p>{preparation.track === "external-classic" ? "Concours externe classique" : "Concours externe réservé aux SPV"}{activeTargetDate ? " · Date cible : " + new Date(activeTargetDate + "T12:00:00").toLocaleDateString("fr-FR") : ""}</p>}
     </section>
     {loading && <p role="status">Chargement de ta préparation…</p>}
     {errors.length > 0 && <div role="alert" className="authError">{errors.join(" ")} <button className="secondaryLink" onClick={() => window.location.reload()}>Réessayer</button></div>}
