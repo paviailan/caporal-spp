@@ -136,3 +136,5 @@ jobs:
         run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/beta_mock_sessions_smoke.sql
       - name: Run isolated feedback moderation privilege guards
         run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/tests/feedback_admin_smoke.sql
+      - name: Verify read-only content audit query against disposable schema
+        run: psql -d caporal_neon_test -v ON_ERROR_STOP=1 -f database/neon/checks/content_quality_audit.sql

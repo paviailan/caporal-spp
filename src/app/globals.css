@@ -472,3 +472,9 @@ footer { border-top:1px solid var(--line); padding-top:22px; color:var(--muted);
 .fullMockOptions .qcmOption { min-height:52px; overflow-wrap:anywhere; }
 .fullMockCheck { margin-left:auto; }
 .fullMockHistory>div { display:grid; gap:4px; min-width:0; flex:1 1 190px; }
+
+.competitionDateNotice { border:1px solid #e8c9bc; background:#fff8f4; border-radius:14px; padding:16px; margin:16px 0; color:#292a26; overflow-wrap:anywhere; }
+.competitionDateNotice p { margin:6px 0; line-height:1.55; }
+.competitionDateNotice .eyebrow { color:#9e0b24; margin-bottom:8px; }
+.competitionDateSources a { font-weight:700; color:#9e0b24; text-decoration:underline; }
+.competitionDateNotice button { white-space:normal; text-align:left; margin-top:8px; }

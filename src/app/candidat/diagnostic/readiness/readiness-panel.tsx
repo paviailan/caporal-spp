@@ -127,6 +127,7 @@ export function CandidateDiagnosticReadiness() {
             </section>
             <p className="onboardingHint">{data.notice}</p>
             <p className="onboardingHint">{data.objectiveBlueprint.notice}</p>
+            {!data.ready&&<p className="onboardingHint">En attendant la validation experte des questions manquantes, tu peux utiliser les <Link href="/candidat/contenus-provisoires">fiches et QCM provisoires</Link> pour t’entraîner. Ils ne débloquent pas le diagnostic objectif et ne valident pas tes compétences.</p>}
             <div className="diagnosticReadinessLinks">{data.ready && <Link className="primaryLink" href="/candidat/diagnostic/assessment">Commencer le diagnostic</Link>}<Link href="/candidat/diagnostic">Faire mon auto-positionnement initial</Link><Link href="/candidat/qcm">Retour aux QCM</Link></div>
           </>
         ) : null}

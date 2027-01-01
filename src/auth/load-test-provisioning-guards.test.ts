@@ -79,3 +79,29 @@ describe("staging load-test tooling safety guards", () => {
     expect(result.stderr).toContain("Database name must be");
   });
 });
+
+it("stops on HTTP 429, preserves completed sessions privately and never seeds a partial run", async () => {
+  const {mkdtemp,writeFile,readFile,readdir,stat,rm}=await import("node:fs/promises");
+  const {tmpdir}=await import("node:os");
+  const {join}=await import("node:path");
+  const folder=await mkdtemp(join(tmpdir(),"spp-load-guard-"));
+  try {
+    const hook=join(folder,"fetch-fixture.mjs"), calls=join(folder,"calls.txt"), output=join(folder,"cookies.txt");
+    await writeFile(hook,`import {appendFileSync} from 'node:fs';
+let signup=0,email='';globalThis.fetch=async (url,options={})=>{
+ const p=new URL(url).pathname,m=options.method||'GET';appendFileSync(process.env.TEST_CALLS,m+' '+p+'\\n');
+ const response=(body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json',...headers}});
+ if(p.endsWith('/sign-up/email')){signup++;email=JSON.parse(options.body).email;return signup===1?response({}):response({private:'never log this body'},429,{'retry-after':'90'});}
+ if(p.endsWith('/sign-in/email'))return response({},200,{'set-cookie':'synthetic_fixture=session; Path=/; HttpOnly'});
+ if(p.endsWith('/get-session'))return response({user:{id:'10000000-0000-4000-8000-000000000001',email}});
+ if(p.endsWith('/onboarding'))return m==='GET'?response({data:{activePreparation:null}}):response({data:{}},201);
+ throw Error('unexpected network request');};`);
+    const result=spawnSync(process.execPath,["--import",hook,provisionScript],{cwd:process.cwd(),env:{...baseEnvironment,ALLOW_STAGING_SEED:"YES",CANDIDATE_COUNT:"3",AUTH_CONCURRENCY:"1",CANDIDATE_COOKIES_FILE:output,TEST_CALLS:calls},encoding:"utf8",timeout:5000});
+    expect(result.status).toBe(1);expect(result.stderr).toContain("HTTP 429");expect(result.stderr).toContain("90 seconds");expect(result.stderr).not.toContain("never log this body");
+    const requests=(await readFile(calls,"utf8")).trim().split("\n");
+    expect(requests).toEqual(["POST /api/auth/sign-up/email","POST /api/auth/sign-in/email","GET /api/auth/get-session","GET /api/candidate/onboarding","POST /api/candidate/onboarding","POST /api/auth/sign-up/email"]);
+    const files=await readdir(folder);expect(files).not.toContain("cookies.txt");
+    const partials=files.filter(f=>f.startsWith("cookies.txt.partial-guard-test-"));expect(partials).toHaveLength(1);
+    const partial=join(folder,partials[0]);expect((await stat(partial)).mode&0o777).toBe(0o600);expect(await readFile(partial,"utf8")).toBe("synthetic_fixture=session\n");
+  }finally{await rm(folder,{recursive:true,force:true})}
+});

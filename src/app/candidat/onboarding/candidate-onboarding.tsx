@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { CompetitionDateNotice } from "../components/competition-date-notice";
 
 const DAYS = [
   { weekday: 1, label: "Lundi" }, { weekday: 2, label: "Mardi" },
@@ -91,6 +92,7 @@ export function CandidateOnboarding() {
             <label>Date prévisionnelle du concours (facultatif)
               <input type="date" value={examDate} min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)} onChange={event => setExamDate(event.target.value)} />
             </label>
+            <CompetitionDateNotice selected={examDate} onSelect={setExamDate} disabled={busy}/>
             <fieldset className="onboardingFieldset">
               <legend>Quels jours peux-tu travailler ?</legend>
               <div className="onboardingDays">

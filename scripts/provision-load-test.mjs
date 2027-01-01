@@ -57,58 +57,101 @@ function cookieHeader(response) {
   return cookies.join("; ");
 }
 
-async function authRequest(path, body) {
-  return fetch(baseUrl + "/api/auth/" + path, {
-    method: "POST",
-    headers: { "content-type": "application/json", origin: baseUrl, referer: baseUrl + "/" },
-    body: JSON.stringify(body),
-    redirect: "manual"
+// A throttled staging origin is a stop signal, not a reason to bypass its limits.
+// Share the stop state across workers and never retry automatically.
+let stopReason = null;
+function assertRunning() { if (stopReason) throw stopReason; }
+function rejectRateLimit(response, operation) {
+  if (response.status !== 429) return;
+  const raw = response.headers.get("retry-after");
+  const seconds = raw && /^\d{1,8}$/.test(raw) ? Number(raw) : null;
+  throw new Error(operation + " was rate limited (HTTP 429); stopped all provisioning. " +
+    (seconds === null ? "Respect the provider's cooldown before a manual rerun." : "Retry no earlier than " + seconds + " seconds, manually."));
+}
+async function stagingRequest(path, { body, cookie } = {}) {
+  assertRunning();
+  return fetch(baseUrl + path, {
+    ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
+    headers: { "content-type": "application/json", origin: baseUrl, referer: baseUrl + "/", ...(cookie ? { cookie } : {}) },
+    redirect: "manual", signal: AbortSignal.timeout(30_000)
   });
 }
-
 async function provisionCandidate(index) {
   const email = "caporal-load-" + runId + "-" + String(index + 1).padStart(4, "0") + "@example.invalid";
   const name = "Load Candidate " + runId + " " + (index + 1);
-  const signup = await authRequest("sign-up/email", { name, email, password });
-  if (signup.status >= 500) throw new Error("Sign-up failed for synthetic candidate " + (index + 1) + ": HTTP " + signup.status);
+  const signup = await stagingRequest("/api/auth/sign-up/email", { body: { name, email, password } });
+  rejectRateLimit(signup, "Sign-up");
+  // Reusing a prior synthetic account is allowed only after successful sign-in.
+  if (!signup.ok && ![409, 422].includes(signup.status)) throw new Error("Sign-up failed for synthetic candidate " + (index + 1) + ": HTTP " + signup.status);
   await signup.arrayBuffer();
-
-  const signin = await authRequest("sign-in/email", { email, password });
-  if (!signin.ok) {
-    const body = (await signin.text()).slice(0, 300);
-    throw new Error("Sign-in failed for synthetic candidate " + (index + 1) + ": HTTP " + signin.status + " " + body);
-  }
+  const signin = await stagingRequest("/api/auth/sign-in/email", { body: { email, password } });
+  rejectRateLimit(signin, "Sign-in");
+  if (!signin.ok) throw new Error("Sign-in failed for synthetic candidate " + (index + 1) + ": HTTP " + signin.status);
   const cookie = cookieHeader(signin);
   await signin.arrayBuffer();
-  const session = await fetch(baseUrl + "/api/auth/get-session", { headers: { cookie }, redirect: "manual" });
+  const session = await stagingRequest("/api/auth/get-session", { cookie });
+  rejectRateLimit(session, "Session verification");
   if (!session.ok) throw new Error("Session verification failed for synthetic candidate " + (index + 1) + ": HTTP " + session.status);
   const payload = await session.json();
   const userId = payload && payload.user && payload.user.id;
-  if (typeof userId !== "string" || !/^[0-9a-f-]{36}$/i.test(userId)) {
-    throw new Error("Better Auth session did not return a UUID user ID for synthetic candidate " + (index + 1));
+  if (typeof userId !== "string" || !/^[0-9a-f-]{36}$/i.test(userId) || payload.user.email !== email) {
+    throw new Error("Better Auth session did not return the expected synthetic identity for candidate " + (index + 1));
   }
-  return { index, cookie };
+  // The actual practice endpoint requires active onboarding, not merely an auth cookie.
+  const onboarding = await stagingRequest("/api/candidate/onboarding", { cookie });
+  rejectRateLimit(onboarding, "Onboarding lookup");
+  if (!onboarding.ok) throw new Error("Onboarding lookup failed: HTTP " + onboarding.status);
+  const state = (await onboarding.json()).data;
+  if (!state || !("activePreparation" in state)) throw new Error("Invalid onboarding response");
+  if (state.activePreparation) {
+    if (state.activePreparation.track !== "external-classic") throw new Error("Existing synthetic account has a different track; refusing to mutate it");
+  } else {
+    const created = await stagingRequest("/api/candidate/onboarding", { cookie, body: { displayName: name, track: "external-classic", weeklyAvailability: [{ weekday: 1, minutes: 60 }, { weekday: 3, minutes: 60 }, { weekday: 5, minutes: 60 }], weeklyTargetMinutes: 180, physicalPreparationEnabled: false } });
+    rejectRateLimit(created, "Onboarding");
+    if (created.status !== 201) throw new Error("Onboarding failed: HTTP " + created.status);
+    await created.arrayBuffer();
+  }
+  return { index, cookie, userId };
 }
 
 async function provisionAccounts() {
-  const cookies = new Array(count);
+  const accounts = new Array(count);
   let cursor = 0;
   const workers = Array.from({ length: Math.min(concurrency, count) }, async () => {
-    while (true) {
+    while (!stopReason) {
       const index = cursor++;
       if (index >= count) return;
-      const candidate = await provisionCandidate(index);
-      cookies[candidate.index] = candidate.cookie;
-      if ((candidate.index + 1) % 25 === 0 || candidate.index + 1 === count) {
-        process.stdout.write("Authenticated " + (candidate.index + 1) + "/" + count + " synthetic candidates\n");
+      try {
+        const candidate = await provisionCandidate(index);
+        accounts[candidate.index] = candidate;
+        if ((candidate.index + 1) % 25 === 0 || candidate.index + 1 === count) {
+          process.stdout.write("Authenticated and onboarded " + (candidate.index + 1) + "/" + count + " synthetic candidates\n");
+        }
+      } catch (error) {
+        stopReason ??= error instanceof Error ? error : new Error("Synthetic provisioning failed");
+        return;
       }
       await new Promise(resolve => setTimeout(resolve, 500));
     }
   });
+  // Await every worker; a failure cannot leave unbounded background HTTP calls.
   await Promise.all(workers);
-  if (new Set(cookies).size !== count) throw new Error("Better Auth returned duplicate cookie sessions");
+  const completed = accounts.filter(Boolean);
+  if (stopReason) {
+    // Never write a partial run to the normal k6 cookie file or seed questions.
+    // Preserve completed synthetic sessions in an explicitly partial, private artifact.
+    if (completed.length) {
+      const partialPath = outputFile + ".partial-" + runId + "-" + Date.now();
+      await mkdir(dirname(partialPath), { recursive: true, mode: 0o700 });
+      await writeFile(partialPath, completed.map(a => a.cookie).join("\n") + "\n", { encoding: "utf8", mode: 0o600, flag: "wx" });
+      await chmod(partialPath, 0o600);
+      console.error("Saved " + completed.length + " completed synthetic sessions in a private partial file; no full capacity run was prepared.");
+    }
+    throw stopReason;
+  }
+  if (completed.length !== count || new Set(completed.map(a => a.cookie)).size !== count || new Set(completed.map(a => a.userId)).size !== count) throw new Error("Better Auth returned duplicate or incomplete synthetic sessions");
   await mkdir(dirname(outputFile), { recursive: true, mode: 0o700 });
-  await writeFile(outputFile, cookies.join("\n") + "\n", { encoding: "utf8", mode: 0o600 });
+  await writeFile(outputFile, completed.map(a => a.cookie).join("\n") + "\n", { encoding: "utf8", mode: 0o600 });
   await chmod(outputFile, 0o600);
   return outputFile;
 }

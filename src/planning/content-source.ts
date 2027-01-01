@@ -4,7 +4,12 @@ export interface ContentSource {
 }
 export function safeSourceUrl(raw:unknown):string|undefined{
  if(typeof raw!=="string"||raw.length>2048||!/^(https:\/\/)/.test(raw)||/\s/.test(raw))return undefined;
- try{const u=new URL(raw);return u.protocol==="https:"&&u.hostname&&!u.username&&!u.password?u.href:undefined;}catch{return undefined;}
+ try{const u=new URL(raw);
+  // Preserve the bibliographic citation but do not expose links requesting
+  // copyright/watermark bypass. A verified ordinary catalogue URL may replace
+  // the source in a future editorial version; never guess one.
+  if([...u.searchParams.keys()].some(k=>/^(skipCopyright|skipWatermark)$/i.test(k)))return undefined;
+  return u.protocol==="https:"&&u.hostname&&!u.username&&!u.password?u.href:undefined;}catch{return undefined;}
 }
 export function candidateSources(raw:unknown):ContentSource[]{
  if(typeof raw==="string"){try{raw=JSON.parse(raw)}catch{return []}}

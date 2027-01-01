@@ -1,3 +1,4 @@
+import {safeSourceUrl} from "@/planning/content-source";
 import type {LessonContent} from "@/planning/lessons";
 export function LessonContentView({content}:{content:LessonContent}){
  return <>
@@ -8,6 +9,6 @@ export function LessonContentView({content}:{content:LessonContent}){
   <h3>À toi de jouer</h3><div className="qcmCard"><p>{content.exercise.text}</p><p><strong>{content.exercise.question}</strong></p>
   <details><summary>Voir la correction</summary><p>{content.exercise.answer}</p><p>{content.exercise.reasoning}</p></details></div>
   <h3>Sources et vérification</h3><p>Support original, distinct d'un sujet officiel. Références vérifiées le {content.verifiedAt.split("-").reverse().join("/")}.</p>
-  <ul className="weeklySuggestions">{content.sources.map((s,i)=><li key={i}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a><p>{s.reference}</p></li>)}</ul>
+  <ul className="weeklySuggestions">{content.sources.map((s,i)=>{const url=safeSourceUrl(s.url);return <li key={i}>{url?<a href={url} target="_blank" rel="noreferrer">{s.title}</a>:<><strong>{s.title}</strong><small> · Lien à vérifier auprès de l’organisme.</small></>}<p>{s.reference}</p></li>})}</ul>
  </>;
 }

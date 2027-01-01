@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { oralPracticeHref } from "@/planning/oral-practice";
+import { CompetitionDateNotice } from "../components/competition-date-notice";
 
 type ProgramStatus = "proposed" | "approved" | "rejected" | "archived";
 type ProgramSession = { id: string; date: string; title: string; type: string; chapterId?: string; oralTopicId?: string; examPartId?: string; durationMinutes: number; priority: number };
@@ -257,6 +258,7 @@ export function CandidateProgram() {
               <p>La génération est possible après un auto-positionnement complet. Une date cible est nécessaire pour construire les semaines jusqu'au concours. Nous proposons jusqu’à trois entraînements oraux de 20 minutes, toutes les deux semaines en fin de période, seulement si le travail écrit laisse un créneau libre.</p>
               <label htmlFor="candidate-program-date">Date cible de ce programme</label>
               <input id="candidate-program-date" type="date" value={targetDate} min={new Date().toISOString().slice(0,10)} onChange={event => setTargetDate(event.target.value)}  />
+              <CompetitionDateNotice selected={targetDate} onSelect={setTargetDate} disabled={busy}/>
               {data.targetExamDate && <p className="onboardingHint">Tu peux ajuster cette date avant chaque nouvelle proposition. La date de ton profil n’est pas modifiée.</p>}
               <button className="primaryLink" type="button" disabled={busy || !targetDate} onClick={() => void generate()}>{busy ? "Génération…" : "Générer une proposition"}</button>
             </section>

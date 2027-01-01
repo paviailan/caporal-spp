@@ -9,5 +9,7 @@ describe("candidate sources",()=>{
   for(const u of ["javascript:alert(1)","http://example.test","https://user:pass@example.test","https://example.test/a b","//example.test"])expect(safeSourceUrl(u)).toBeUndefined();
   expect(candidateSources([{title:"",reference:"x"},{title:"Valid",reference:"Page 2",url:"javascript:alert(1)"}])).toEqual([{title:"Valid",reference:"Page 2"}]);
   expect(candidateSources(null)).toEqual([]);
+  for(const u of ["https://example.test/doc?skipCopyright=true","https://example.test/doc?skipWatermark=true#page=3","https://example.test/doc?SkipCopyright=1"])expect(safeSourceUrl(u)).toBeUndefined();
+  expect(candidateSources([{title:"Référence conservée",reference:"Page 3",url:"https://example.test/doc?skipCopyright=true"}])).toEqual([{title:"Référence conservée",reference:"Page 3"}]);
  });
 });
