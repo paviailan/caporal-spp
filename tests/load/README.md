@@ -15,7 +15,7 @@ The script refuses to start if there are fewer unique cookie lines than `TARGET_
 
 ## Provisioning the synthetic staging dataset
 
-The repository includes scripts/provision-load-test.mjs. It creates or reuses up to 500 Better Auth candidate accounts through the staging HTTP API, verifies each session, writes one private cookie per account, and inserts 100 clearly-labelled synthetic questions into the Neon staging database.
+The repository includes scripts/provision-load-test.mjs. It creates or reuses up to 500 Better Auth candidate accounts through the staging HTTP API, verifies each session and active classic preparation (onboarding), writes one private cookie per account, and inserts 100 clearly-labelled synthetic questions into the Neon staging database. It stops all workers on HTTP 429; respect the provider cooldown before a manual rerun. A stopped run never seeds questions or writes the normal k6 cookie file. Already completed sessions are saved in an explicitly partial, owner-only file; do not treat it as a complete capacity run.
 
 The script has hard safety gates:
 - ALLOW_STAGING_SEED=YES is mandatory.

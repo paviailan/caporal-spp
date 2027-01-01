@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CompetitionDateNotice } from "./candidat/components/competition-date-notice";
 
 export default function HomePage() {
   return (
@@ -23,6 +24,7 @@ export default function HomePage() {
         </div>
         <p className="demoNotice">La démonstration candidat utilise des données fictives et ne crée aucun compte.</p>
       </section>
+      <CompetitionDateNotice/>
       <section className="panel">
         <div className="sectionHeading"><div><p className="panelLabel">DEUX PARCOURS</p><h2>Une préparation adaptée à ta voie</h2></div></div>
         <div className="trackGrid">
