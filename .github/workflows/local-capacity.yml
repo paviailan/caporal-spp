@@ -1,0 +1,83 @@
+name: Disposable candidate capacity smoke
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  loopback-capacity:
+    if: github.head_ref == 'local-capacity-20270102' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: caporal_capacity_ci
+      DATABASE_URL: postgresql://caporal_capacity_runtime:local-fixture-only@127.0.0.1:5432/caporal_capacity_ci
+      BETTER_AUTH_URL: http://127.0.0.1:4188
+      BETTER_AUTH_SECRET: local-ci-fixture-not-a-production-secret-0000
+      CAPORAL_LOCAL_CAPACITY: YES
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Create empty disposable database and restricted candidate runtime
+        run: |
+          createdb --maintenance-db=postgres caporal_capacity_ci
+          psql -v ON_ERROR_STOP=1 -c "create role caporal_capacity_runtime login password 'local-fixture-only'"
+          psql -v ON_ERROR_STOP=1 -f database/neon/bootstrap_better_auth.sql
+          for migration in database/neon/migrations/*.sql; do
+            psql -v ON_ERROR_STOP=1 -f "$migration"
+          done
+          psql -v ON_ERROR_STOP=1 -v runtime_role=caporal_capacity_runtime -f database/neon/grant_runtime.sql
+          psql -v ON_ERROR_STOP=1 -c 'select count(*) as initial_users from auth."user"'
+      - name: Build exact application with disposable-only temporary connection adapter
+        shell: bash
+        run: |
+          cp src/auth/environment.ts /tmp/capacity-auth-environment.ts
+          trap 'cp /tmp/capacity-auth-environment.ts src/auth/environment.ts' EXIT
+          node <<'NODE'
+          const fs = require('node:fs');
+          const file = 'src/auth/environment.ts';
+          const source = fs.readFileSync(file, 'utf8');
+          const marker = '  const pooled = parsePostgresUrl(env.DATABASE_URL, "DATABASE_URL");';
+          if (source.split(marker).length !== 2) throw Error('Environment guard changed; review before exercise');
+          const local = `  // This adapter exists in the disposable runner build only.
+            if (env.GITHUB_ACTIONS === "true" && env.CAPORAL_LOCAL_CAPACITY === "YES"
+                && env.DATABASE_URL === "postgresql://caporal_capacity_runtime:local-fixture-only@127.0.0.1:5432/caporal_capacity_ci"
+                && env.BETTER_AUTH_URL === "http://127.0.0.1:4188"
+                && !env.DIRECT_URL && env.BETTER_AUTH_SECRET && env.BETTER_AUTH_SECRET.length >= 32) {
+              return Object.freeze({databaseUrl:env.DATABASE_URL,betterAuthUrl:env.BETTER_AUTH_URL,betterAuthSecret:env.BETTER_AUTH_SECRET});
+            }
+          `;
+          fs.writeFileSync(file, source.replace(marker, local + marker));
+          NODE
+          npm run build
+      - name: Start exact loopback listener and exercise candidate journey
+        shell: bash
+        run: |
+          git diff --exit-code -- src/auth/environment.ts
+          npm run start -- --hostname 127.0.0.1 --port 4188 >/tmp/capacity-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl --silent --fail --max-time 2 http://127.0.0.1:4188/inscription >/dev/null; then break; fi
+            sleep 1
+          done
+          node --check tests/load/local-capacity.mjs
+          node tests/load/local-capacity.mjs
